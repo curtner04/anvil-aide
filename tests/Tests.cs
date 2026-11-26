@@ -48,8 +48,6 @@ public static partial class Tests
         project = args.Length > 0 ? args[0] : Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".."));
         captures = Path.Combine(project, "research", "captures");
         scroll = Path.Combine(project, "research", "scroll");
-        // The captures show real names; the tests use fictional ones (research\private-names.json, local only).
-        PrivateNames.Install(project);
         scratch = Path.Combine(project, "build", "test-scratch-" + Guid.NewGuid().ToString("N").Substring(0, 8));
         Directory.CreateDirectory(scratch);
         Paths.UseRoot(Path.Combine(scratch, "data"));

@@ -228,12 +228,10 @@ Installers are never built during development. The Daily App Installer Queue pro
 - `NOTICE.md`: the combat model is ported from the MIT-licensed `1vcian/fm` project. Game data belongs to the
   game's owners.
 
-## Public source, private captures
+## About this public copy
 
-This is Anvil Aide's source repository. It went public on 2026-11-26 with a fresh start, without the earlier
-history. Player, clan and server names in the code, tests and docs are fictional. The live game captures that many
-tests use as fixtures (`research\`) show the real names, so they stay on the author's PC and are never committed:
-on another PC the test groups that load them fail, and the other tests run. With the captures present, the tests
-translate what OCR reads through a local name map (`research\private-names.json`; see `tests\PrivateNames.cs`),
-and git hooks keep the real names out of commits (`tools\Install-GitHooks.ps1`). `Build.ps1` also needs the shared
+This repository is a public copy of Anvil Aide's source, refreshed from the author's private repository about once a
+week; its history starts on 2026-11-26. The live game captures that the tests use as fixtures (`research\`) are not
+included, so the test groups that load them fail here; the other tests run. Player, clan and server names in the
+code, tests and docs are fictional. `Build.ps1` also needs the shared
 build helpers (`Build.Common.ps1`) from the author's private maintenance kit, which are not included.

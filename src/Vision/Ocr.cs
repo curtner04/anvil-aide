@@ -106,13 +106,6 @@ namespace AnvilAide.Vision
     {
         const int Padding = 6; // source pixels of border added around every crop
 
-        /// <summary>
-        /// Rewrites every recognised line before it is returned. Null (always, in the app) returns the text as read.
-        /// The tests set it to translate the real player and clan names that the private captures show into the
-        /// fictional names the repository uses (tests\PrivateNames.cs).
-        /// </summary>
-        public static Func<OcrLine, OcrLine> LineFilter;
-
         readonly object gate = new object();
         readonly string languageTag;
         OcrEngine engine;
@@ -187,8 +180,6 @@ namespace AnvilAide.Vision
                         lines.Add(new OcrLine(line.Text, union, words.ToArray()));
                     }
                 }
-                var filter = LineFilter;
-                if (filter != null) for (int i = 0; i < lines.Count; i++) lines[i] = filter(lines[i]);
                 return lines.ToArray();
             }
         }

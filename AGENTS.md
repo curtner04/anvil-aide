@@ -4,23 +4,6 @@ Anvil Aide (AA) is a Windows companion for the mobile game Forge Master running 
 `C:\dev\AGENTS.md` (the owner's app standards) applies in full. `DESIGN.md` is the architecture contract
 and `SCREENS.md` is the screen catalog; keep both current when behaviour changes.
 
-## Public repository: fictional names only
-
-This repository (`curtner04/anvil-aide`) is public. Everything committed uses fictional player, clan and
-server names, and "the owner" instead of the owner's name.
-
-- Never commit a real in-game name, the owner's name, an email address or a path inside a Windows user profile.
-- The live game captures under `research\` show the real names. They stay local and are never committed
-  (`.gitignore`). `research\private-names.json` maps each real name to its fictional one; when you write a test
-  from a new capture, use the fictional name and add the new pair to that map (same length and same kind of
-  character in each position, and a letter of the same kind for the clan reader's capital rule: c o s v w x z).
-- The tests translate what OCR reads from the captures through that map (`tests\PrivateNames.cs`, through
-  `WindowsOcr.LineFilter`, which the app never sets). Without the captures, the test groups that load them fail.
-- The git hooks block a commit or push with a mapped name, a denied word, `research\` files, an identity other
-  than `curtner04 <curtner04@users.noreply.github.com>`, or any commit of the archived private history
-  (`refs/archive/private/*`, never pushed). Install them with `tools\Install-GitHooks.ps1`; check the whole tree
-  with `python -I tools\check_private_names.py --tree`.
-
 ## Permanent rule: never spend pink gems (diamonds)
 
 The owner's rule, carried over from the retired FM app (Oct 15, 2026) and restated Nov 4, 2026: Anvil
