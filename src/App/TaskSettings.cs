@@ -1,0 +1,129 @@
+using System;
+using AnvilAide.Core;
+using AnvilAide.Tasks;
+
+namespace AnvilAide.App
+{
+    /// <summary>
+    /// Each task's own settings, shown when its card on the Dashboard is opened (0.5.1; the owner, 2026-11-25: "make the tasks collapsible and move a lot of the
+    /// settings to the respective category ... That would allow someone to configure each category without having to bounce back and forth between tasks
+    /// and settings"). The task's on/off switch is the card's own switch, so it is not repeated here. Settings keeps what belongs to no single task.
+    /// </summary>
+    public static class TaskSettings
+    {
+        /// <summary>Adds the controls of one task to the form's current panel. Returns false when the task has no settings of its own.</summary>
+        public static bool Build(SettingsForm f, string taskId)
+        {
+            switch (taskId)
+            {
+                case TaskIds.Rewards:
+                    f.Note("The switch collects the free offline reward popup, which shows every time the game starts.");
+                    f.Check("Only collect the offline reward when it is full", "For the achievements that count full offline rewards. Anvil Aide waits until the collection time has reached its maximum (at least 4 hours, more with research) and stopped counting, then collects it. Until then the popup is closed with its X.",
+                        s => s.Automation.Rewards.OnlyWhenFull, (s, v) => s.Automation.Rewards.OnlyWhenFull = v);
+                    return true;
+
+                case TaskIds.OwnCard:
+                    f.Note("Opens your profile and the fairy popup (read only) so PvP odds, gear advice, pets and mounts use your real numbers.");
+                    f.Number("Refresh my stats every", null, "hours", 1, 72, true, s => s.Automation.OwnCard.RefreshHours, (s, v) => s.Automation.OwnCard.RefreshHours = (int)v);
+                    return true;
+
+                case TaskIds.Eggs:
+                    // 0.4.1 (the owner, 2026-11-19): hatching eggs and reading the pets are separate switches; 0.5.1 puts the pet scan under the eggs.
+                    f.Note("The switch collects ready eggs and starts a new egg in every empty slot. The extra slot that costs gems is never touched.");
+                    f.Heading("PETS");
+                    f.Check("Scan my pets and recommend the best three", "Read only: opens each pet's info popup and closes it again, then the Pets tab shows the best three for your stat goals and strength. It never hatches, upgrades or equips by itself. It works with or without hatching.",
+                        s => s.Automation.Pets.Enabled, (s, v) => s.Automation.Pets.Enabled = v);
+                    f.Number("Scan my pets again every", "A pet from a new egg is seen at the next scan. Scan pets now (below) reads them at once.", "hours", 1, 168, true, s => s.Automation.Pets.RefreshHours, (s, v) => s.Automation.Pets.RefreshHours = (int)v);
+                    f.Check("Equip the best pets by itself after each scan", "Otherwise pets are only changed when you press Equip these pets on the Pets tab. Needs 'Scan my pets'. It removes and equips pets only; it never presses Upgrade or Slot +1.",
+                        s => s.Automation.Pets.AutoEquip, (s, v) => s.Automation.Pets.AutoEquip = v);
+                    // 0.5.5 (the owner, 2026-11-25: "lock any mount that has a stat that's in the top X% of its roll potential? Same for Pets").
+                    f.Check("Lock pets with a top roll", "During each scan, presses the padlock of a pet whose substat rolled in the top share of that stat's range (below). It only ever locks: a locked pet is never unlocked. Turning it on, or raising the share, scans again at the next round.",
+                        s => s.Automation.Pets.AutoLock, (s, v) => s.Automation.Pets.AutoLock = v);
+                    f.Number("A roll counts when it is in the top", "Of the stat's roll range: 10 locks a Critical Damage of 72.1% or more (range 1 to 80%), or an Attack Speed of 36.1% or more (1 to 40%).", "%", 0.1, 50, false,
+                        s => s.Automation.Pets.LockTopPercent, (s, v) => s.Automation.Pets.LockTopPercent = v);
+                    return true;
+
+                case TaskIds.Mounts:
+                    // 0.5.0 (the owner, 2026-11-25: "a 'mount finder' so to speak like we have the 'Pets' option").
+                    f.Note("Read only: opens the Mounts popup from the home screen, opens each mount's info popup and closes it again, then the Mounts tab shows the best one for your stat goals and strength. It never summons, upgrades or equips by itself. Run now scans at once.");
+                    f.Number("Scan my mounts again every", "A newly summoned mount is seen at the next scan.", "hours", 1, 168, true, s => s.Automation.Mounts.RefreshHours, (s, v) => s.Automation.Mounts.RefreshHours = (int)v);
+                    f.Check("Equip the best mount by itself after each scan", "Otherwise the mount is only changed when you press Equip this mount on the Mounts tab. It removes and equips a mount only; it never presses Summon, which spends mount keys, or Upgrade.",
+                        s => s.Automation.Mounts.AutoEquip, (s, v) => s.Automation.Mounts.AutoEquip = v);
+                    f.Check("Lock mounts with a top roll", "During each scan, presses the padlock of a mount whose substat rolled in the top share of that stat's range (below). It only ever locks: a locked mount is never unlocked. Turning it on, or raising the share, scans again at the next round.",
+                        s => s.Automation.Mounts.AutoLock, (s, v) => s.Automation.Mounts.AutoLock = v);
+                    f.Number("A roll counts when it is in the top", "Of the stat's roll range: 10 locks a Critical Damage of 72.1% or more (range 1 to 80%), or a Double Chance of 18.1% or more (1 to 20%).", "%", 0.1, 50, false,
+                        s => s.Automation.Mounts.LockTopPercent, (s, v) => s.Automation.Mounts.LockTopPercent = v);
+                    return true;
+
+                case TaskIds.ForgeUpgrade:
+                    f.Note("Upgrades the forge itself (the level on the home screen's Forge button): presses Tier Up when you can afford it, starts the upgrade, and claims the new level when its timer ends.");
+                    f.Warning("Spends crowns. It never presses Skip and never touches gems: the upgrade timer is simply waited out. Off unless you turn it on.", 0);
+                    f.Number("Keep at least", "A Tier Up is pressed only when your crowns stay at or above this afterwards.", "crowns", 0, 1000000000000, true, s => s.Automation.ForgeUpgrade.KeepCrowns, (s, v) => s.Automation.ForgeUpgrade.KeepCrowns = (long)v);
+                    f.Check("Forge gear for crowns when an upgrade needs them", "When a Tier Up costs more than you have, it runs the game's Auto Forge (hammers above 'Hammers to keep' only) until you can pay, buys the block, and stops forging once the upgrade has started. Auto forge gear keeps its own schedule.",
+                        s => s.Automation.ForgeUpgrade.ForgeForCrowns, (s, v) => s.Automation.ForgeUpgrade.ForgeForCrowns = v);
+                    return true;
+
+                case TaskIds.Forge:
+                    f.Note("Forges items with your spare hammers and keeps the ones that make you stronger. It compares every item with what you wear, so My stats has to be on.");
+                    f.Warning("Starts the game's own Auto Forge with your spare hammers and stops it at your limits. The game sells every item that is not one of the items you chose to keep in its Auto Forge window (Anvil Aide never changes those choices); a sold item is gone for good. Of the kept items it equips one only when the estimate says you get stronger. Skill damage and skill cooldown are not counted. Anything it cannot read or compare is left on screen for you, and it stops after every Equip until My stats has read your new gear. Off unless you turn it on.", 0);
+                    f.Number("Hammers to keep", "It never spends hammers below this number.", null, 0, 1000000, true, s => s.Automation.Forge.ReserveHammers, (s, v) => s.Automation.Forge.ReserveHammers = (int)v);
+                    f.Number("Hammers per run", "The most it forges before it waits for the next run.", null, 1, 1000000, true, s => s.Automation.Forge.HammersPerRun, (s, v) => s.Automation.Forge.HammersPerRun = (int)v);
+                    f.Number("Run every", "Time between runs while you hold more hammers than you keep.", "minutes", 5, 720, true, s => s.Automation.Forge.EveryMinutes, (s, v) => s.Automation.Forge.EveryMinutes = (int)v);
+                    f.Choice("Equip for", "What a kept item has to improve before it is equipped. Both combined multiplies the two (for example +5% damage and +9% survivability is +14.5%); Either one is enough when damage or survivability reaches its own minimum. An item the Gear page marks green (better: neither gets worse) is always equipped.",
+                        EquipFocusIds.All, new[] { "Both combined", "Damage per second", "Survivability", "Either one" }, s => s.Automation.Forge.EquipFocus, (s, v) => s.Automation.Forge.EquipFocus = v);
+                    f.Number("Both combined: equip when stronger by at least", "Used with 'Both combined'.", "%", 0, 100, false, s => s.Automation.Forge.MinGainPercent, (s, v) => s.Automation.Forge.MinGainPercent = v);
+                    f.Number("Equip when damage per second rises by at least", "Used with 'Damage per second' and 'Either one'.", "%", 0, 100, false, s => s.Automation.Forge.MinDpsGainPercent, (s, v) => s.Automation.Forge.MinDpsGainPercent = v);
+                    f.Number("Equip when survivability rises by at least", "Used with 'Survivability' and 'Either one'.", "%", 0, 100, false, s => s.Automation.Forge.MinSurvivabilityGainPercent, (s, v) => s.Automation.Forge.MinSurvivabilityGainPercent = v);
+                    f.Number("Never lose more damage per second than", "An item that costs you more damage per second than this is sold, however much it adds to survivability.", "%", 0, 100, false, s => s.Automation.Forge.DpsLossLimit(), (s, v) => s.Automation.Forge.MaxDpsLossPercent = v);
+                    f.Number("Never lose more survivability than", "An item that costs you more survivability than this is sold, however much it adds to damage.", "%", 0, 100, false, s => s.Automation.Forge.SurvivabilityLossLimit(), (s, v) => s.Automation.Forge.MaxSurvivabilityLossPercent = v);
+                    f.Choice("A weapon of the other type", "A melee weapon for a ranged build, or the other way round, is never equipped automatically.", new[] { "sell", "leave" }, new[] { "Sell it", "Leave it on screen for me" },
+                        s => s.Automation.Forge.WeaponKindChange, (s, v) => s.Automation.Forge.WeaponKindChange = v);
+                    f.Check("Compare forged items with my gear", "Read only: when a forged item is on screen (for example one you forged yourself), show the change in damage and survivability. It never taps. Works with the switch off too.",
+                        s => s.Automation.Forge.Compare, (s, v) => s.Automation.Forge.Compare = v);
+                    return true;
+
+                case TaskIds.Pvp:
+                    f.Note("The switch scans the five opponents: it opens each profile (free) and works out your chance to win. No ticket is used.");
+                    f.Number("Scan again after", null, "hours", 1, 48, true, s => s.Automation.Pvp.RescanHours, (s, v) => s.Automation.Pvp.RescanHours = (int)v);
+                    f.Check("Fight the recommended opponent automatically", null, s => s.Automation.Pvp.AutoFight, (s, v) => s.Automation.Pvp.AutoFight = v);
+                    f.Warning("Uses PvP tickets for real fights. A loss can cost rank points, and the odds are estimates. Off unless you turn it on.");
+                    f.Number("Only when the chance to win is at least", null, "%", 50, 100, false, s => Math.Round(s.Automation.Pvp.MinWinProbability * 100, 1), (s, v) => s.Automation.Pvp.MinWinProbability = v / 100.0);
+                    f.Number("Tickets to leave unspent", null, null, 0, 5, true, s => s.Automation.Pvp.KeepTickets, (s, v) => s.Automation.Pvp.KeepTickets = (int)v);
+                    return true;
+
+                case TaskIds.Dungeons:
+                    f.Note("Daily keys refill at 00:00 UTC (19:00 Eastern).");
+                    f.Warning("Spends your dungeon keys. Sweep last repeats the last cleared stage. Progress tries the next stage; a loss keeps the key and falls back to sweeping.", 0);
+                    foreach (string id in DungeonIds.All)
+                    {
+                        string dungeon = id;
+                        f.Choice(DungeonIds.DisplayName(dungeon), null, DungeonModes.All, new[] { "Off", "Sweep last", "Progress" },
+                            s => s.Automation.Dungeons.ModeOf(dungeon), (s, v) => s.Automation.Dungeons.Modes[dungeon] = v);
+                    }
+                    f.Number("Failed attempts per dungeon per day", "Progress mode only: after this many losses it sweeps instead.", null, 0, 5, true, s => s.Automation.Dungeons.MaxFailedPerDay, (s, v) => s.Automation.Dungeons.MaxFailedPerDay = (int)v);
+                    return true;
+
+                case TaskIds.Clan:
+                    f.Note("Reads the member list (read only) and remembers when each member was last active.");
+                    f.Number("Inactive after", null, "days", 0.5, 60, false, s => s.Automation.Clan.InactiveDays, (s, v) => s.Automation.Clan.InactiveDays = v);
+                    f.Number("Scan every", null, "hours", 1, 72, true, s => s.Automation.Clan.ScanEveryHours, (s, v) => s.Automation.Clan.ScanEveryHours = (int)v);
+                    f.Check("Post a daily activity report to Discord", "Once a day it scans the clan, then posts the member table (member, role, power, last active, status) to a Discord channel. Needs the switch on. 'Post to Discord' on the Clan tab sends one at once.",
+                        s => s.Automation.Clan.DailyReport, (s, v) => s.Automation.Clan.DailyReport = v);
+                    f.Secret("Clan report webhook", "The channel's webhook link (in Discord: channel settings > Integrations > Webhooks > Copy Webhook URL). Only this channel gets the report; the notification webhook in Settings is separate. A secret: it is stored in settings.json and in exports (which are password protected).",
+                        s => s.Automation.Clan.ReportWebhook, (s, v) => s.Automation.Clan.ReportWebhook = v);
+                    f.Number("Post the report at", "Your local time, 0 to 23 (9 is 09:00).", "o'clock", 0, 23, true, s => s.Automation.Clan.ReportHour, (s, v) => s.Automation.Clan.ReportHour = (int)v);
+                    return true;
+
+                case TaskIds.ClanWar:
+                    f.Note("Opens the clan page's War tab, reads today's actions, Days & Results and the rewards, and closes it again. Shown on the War tab.");
+                    f.Number("Read the war every", "It is also read after the daily reset, when the war's day changes.", "hours", 1, 24, true, s => s.Automation.ClanWar.EveryHours, (s, v) => s.Automation.ClanWar.EveryHours = (int)v);
+                    f.Check("Collect the war rewards", "After a war, when the Rewards popup shows a blue Collect button with no time, price or gem on it, press it once (free). The grey 'Collect in' button is never pressed.",
+                        s => s.Automation.ClanWar.CollectRewards, (s, v) => s.Automation.ClanWar.CollectRewards = v);
+                    return true;
+
+                default:
+                    return false;
+            }
+        }
+    }
+}

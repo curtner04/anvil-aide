@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Anvil Aide</title>
+<meta name="theme-color" content="#f4f1ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15130f" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Anvil Aide">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="top" hidden>
+  <div class="brand"><img src="icon-192.png" alt="" width="28" height="28"><span id="title">Anvil Aide</span></div>
+  <span id="pill" class="pill">...</span>
+</header>
+<div id="banner" class="banner" role="status" hidden></div>
+<main id="view" aria-live="polite"></main>
+<nav id="tabs" hidden aria-label="Sections">
+  <button data-tab="status" type="button">Status</button>
+  <button data-tab="controls" type="button">Controls</button>
+  <button data-tab="pvp" type="button">PvP</button>
+  <button data-tab="screen" type="button">Screen</button>
+  <button data-tab="more" type="button">More</button>
+</nav>
+<noscript><p class="noscript">Anvil Aide on your phone needs JavaScript.</p></noscript>
+<script src="app.js"></script>
+</body>
+</html>

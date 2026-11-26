@@ -1,0 +1,8 @@
+/build/
+/test-results/
+/_shared/
+*.exe
+*.exe.previous*
+*.pdb
+*.tmp
+/.claude/
