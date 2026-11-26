@@ -276,8 +276,8 @@ namespace AnvilAide.Game
         /// <summary>
         /// <paramref name="name"/> with a capital wherever any reading of it (ignoring case) had one, for letters whose capital has its own shape. Windows
         /// OCR drops such a capital now and then but does not add one: PlumtArte read "plumtArte" in five readings of six (live 2026-11-17,
-        /// research\live-w17). Letters whose capital is only a bigger small letter (c o s v w x z) keep the majority's case: "moonrunner" was also
-        /// read "Moonrunner" (live 2026-11-15).
+        /// research\live-w17). Letters whose capital is only a bigger small letter (c o s v w x z) keep the majority's case: "windcarver" was also
+        /// read "Windcarver" (live 2026-11-15).
         /// </summary>
         internal static string MostCapitals(IList<string> readings, string name)
         {

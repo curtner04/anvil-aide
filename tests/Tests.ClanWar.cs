@@ -340,7 +340,7 @@ public static partial class Tests
         // ---- the pieces
         Check(Readers.WarTimer("ISh 11m") == new TimeSpan(15, 11, 0) && Readers.WarTimer("Ad 15h") == new TimeSpan(4, 15, 0, 0) && Readers.WarTimer("15h 11m") == new TimeSpan(15, 11, 0) && Readers.WarTimer("lOh 5m") == new TimeSpan(10, 5, 0) && Readers.WarTimer("45m 10s") == new TimeSpan(0, 45, 10) && Readers.WarTimer("soon") == null,
             "Timer glyph slips: ISh is 15h, Ad is 4d, lOh is 10h; nothing readable is null");
-        Check(Readers.SnapTag("HOLDI", "HOLD", "ASHEN") == "HOLD" && Readers.SnapTag("IQUT", "HOLD", "ASHEN") == "ASHEN" && Readers.SnapTag("ZZZZ", "HOLD", "ASHEN") == "ZZZZ" && Readers.SnapTag(null, "HOLD", "ASHEN") == null, "A winner's tag with a slip snaps to the clan's own spelling");
+        Check(Readers.SnapTag("HOLDI", "HOLD", "ASHEN") == "HOLD" && Readers.SnapTag("ASEN", "HOLD", "ASHEN") == "ASHEN" && Readers.SnapTag("ZZZZ", "HOLD", "ASHEN") == "ZZZZ" && Readers.SnapTag(null, "HOLD", "ASHEN") == null, "A winner's tag with a slip snaps to the clan's own spelling");
     }
 
     // ================================================================================================ the task

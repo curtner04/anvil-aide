@@ -42,7 +42,7 @@ public static partial class Tests
 
         ClanMembersInfo all = Readers.MergeClanPages(new[] { p0, p1, p2, p3 });
         var want = new[] { "KRV9 Leader 2h ago", "Corv058 Commander self", "Brenna R3 3h ago", "Pella R3 16h ago", "HeyYou R3 15h ago", "Marblehorni R3 30m ago",
-            "QuickArrow52741 R3 3m ago", "PlumtArte R3 1h ago", "moonrunner R3 5h ago", "Halcyon512 R4 15h ago", "Vessia R4 6h ago", "otter482 R5 12h ago", "RedHeron40271 R5 3h ago" };
+            "QuickArrow52741 R3 3m ago", "PlumtArte R3 1h ago", "windcarver R3 5h ago", "Halcyon512 R4 15h ago", "Vessia R4 6h ago", "otter482 R5 12h ago", "RedHeron40271 R5 3h ago" };
         string[] got = all.Rows.Select(r => r.Name + " " + r.Role + " " + r.LastActiveText).ToArray();
         Check(all.Rows.Count == 13 && got.SequenceEqual(want), "The four pages make the whole clan of 13, every member with a rank (" + string.Join(" | ", got) + ")");
         var powers = all.Rows.ToDictionary(r => r.Name, r => r.Power);

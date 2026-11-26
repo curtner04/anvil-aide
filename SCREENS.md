@@ -393,7 +393,7 @@ any of the menu buttons on the bottom. The red X will take you back to the game'
 A clan page whose tab bar or list cannot be read is `ClanOtherTab` (0.8): only the verified X (and an idle Members tab) can be
 tapped, and it is never read as the member list.
 **Live 2026-11-15** (`research\live-w15`, with the owner's OK): **11/50** members, Total Power 17.1b. Leader KRV9, Commander Corvo58 (own
-row), "R3 7/7" (QuickArrow52741, Pella, Brenna, HeyYou, Marblehorni, PlumtArte, moonrunner), "R4 2" (Halcyon512, Vessia). A page
+row), "R3 7/7" (QuickArrow52741, Pella, Brenna, HeyYou, Marblehorni, PlumtArte, windcarver), "R4 2" (Halcyon512, Vessia). A page
 shows about 7 cards. **The header and the announcement stay put; only the list scrolls**, in its viewport y 470..1584. Cards
 slide under the announcement, so the top card of a scrolled page is cut off. A 1.5 s drag from (640,1450) up to (640,1050) moved
 the list about 515 px. Three drags reached the end (white below Vessia), a fourth moved nothing, and no member popup opened. Drag

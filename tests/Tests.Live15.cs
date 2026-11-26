@@ -194,11 +194,11 @@ public static partial class Tests
         // ---- the pages together: all 11 members, each once, with a rank and an age
         ClanMembersInfo all = Readers.MergeClanPages(new[] { p0, p1, p2 });
         var want = new[] { "KRV9 Leader 4h ago", "Corv058 Commander self", "QuickArrow52741 R3 2h ago", "Pella R3 8h ago", "Brenna R3 2d ago", "HeyYou R3 9h ago", "Marblehorni R3 8h ago",
-            "PlumtArte R3 3h ago", "moonrunner R3 6h ago", "Halcyon512 R4 11h ago", "Vessia R4 6h ago" };
+            "PlumtArte R3 3h ago", "windcarver R3 6h ago", "Halcyon512 R4 11h ago", "Vessia R4 6h ago" };
         string[] got = all.Rows.Select(r => r.Name + " " + r.Role + " " + r.LastActiveText).ToArray();
         // Marblehorni showed 7h ago on the first page and 8h ago on both later ones: the most frequent reading wins
         Check(all.Rows.Count == 11 && all.MemberCount == 11 && all.ReachedEnd && got.SequenceEqual(want), "The three pages make the whole clan of 11 (" + string.Join(" | ", got) + ")");
-        Check(all.Rows.Single(r => r.Name == "moonrunner").Power == 727e6 && all.Rows.Single(r => r.Name == "Halcyon512").Power == 2.34e9, "Powers are kept (moonrunner 727m, Halcyon512 2.34b)");
+        Check(all.Rows.Single(r => r.Name == "windcarver").Power == 727e6 && all.Rows.Single(r => r.Name == "Halcyon512").Power == 2.34e9, "Powers are kept (windcarver 727m, Halcyon512 2.34b)");
 
         // merging rules on made-up pages: case-only differences are one member, a near name needs the same power, the section carries over
         {

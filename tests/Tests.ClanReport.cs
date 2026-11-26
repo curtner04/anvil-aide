@@ -24,7 +24,7 @@ public static partial class Tests
             LastActiveMs = days.HasValue ? Epoch.Ms(now.AddDays(-days.Value)) : (long?)null
         });
         add("Brenna", "R3", 1.72e9, "2d ago", 2.1); add("HeyYou", "R3", 1.58e9, "11h ago", 0.46); add("Pella", "R3", 1.83e9, "10h ago", 0.42);
-        add("Marblehorni", "R3", 1.54e9, "10h ago", 0.42); add("Vessia", "R4", 1.11e9, "8h ago", 0.33); add("moonrunner", "R3", 727e6, "8h ago", 0.33);
+        add("Marblehorni", "R3", 1.54e9, "10h ago", 0.42); add("Vessia", "R4", 1.11e9, "8h ago", 0.33); add("windcarver", "R3", 727e6, "8h ago", 0.33);
         add("KRV9", "Leader", 1.93e9, "6h ago", 0.25); add("plumtArte", "R3", 1.06e9, "5h ago", 0.21); add("QuickArrow52741", "R3", 2.07e9, "4h ago", 0.17);
         add("Halcyon512", "R4", 2.34e9, "22m ago", 0.02); add("Corv058", "Commander", 1.14e9, "self", 0);
         return r;
@@ -58,7 +58,7 @@ public static partial class Tests
             "Longest away first; the own row says 'at scan', not 'self'");
         int lastActive = table[0].IndexOf("Active", StringComparison.Ordinal), role = table[0].IndexOf("Role", StringComparison.Ordinal);
         Check(table.Skip(1).All(l => l.Length > lastActive && l[lastActive - 1] == ' ' && l[lastActive] != ' ' && l[role - 1] == ' ' && l[role] != ' '), "The columns line up under their headings");
-        Check(table.Any(l => l.Contains("QuickArrow52741") && l.Contains("2.07b") && l.Contains("4h ago")) && table.Any(l => l.Contains("moonrunner") && l.Contains("727m")), "Powers as the game shows them (2.07b, 727m)");
+        Check(table.Any(l => l.Contains("QuickArrow52741") && l.Contains("2.07b") && l.Contains("4h ago")) && table.Any(l => l.Contains("windcarver") && l.Contains("727m")), "Powers as the game shows them (2.07b, 727m)");
         Check(m.TrimEnd().EndsWith("Sent by Anvil Aide.", StringComparison.Ordinal) && m.Contains("\n-# "), "A small footer explains the columns");
         Check(table.Max(l => l.Length) <= 48, "The table stays narrow enough for Discord not to wrap it (" + table.Max(l => l.Length) + " characters; the Status column of 0.3.17 wrapped at about 52)");
 
