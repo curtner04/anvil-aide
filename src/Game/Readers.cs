@@ -188,6 +188,8 @@ namespace AnvilAide.Game
             // a blue button is not enough: while an egg hatches the same place may hold a paid Skip button, so the word must read "Hatch"
             info.HatchButton = Px.Fraction(f, new Rect(440, 1215, 200, 40), Px.BrightBlue) >= 0.4
                 && Rd.FirstLine(ocr, f, new Rect(440, 1195, 200, 80), t => Fuzzy.Contains(t, "hatch"), Attempt.Plain2, Attempt.White2, Attempt.Plain3) != null;
+            info.SlotsFull = Fuzzy.Contains(Rd.Text(ocr, f, new Rect(345, 1095, 560, 70), Attempt.Plain2), "slots full");
+            if (info.SlotsFull) info.HatchButton = false;   // the grey Hatch of a list egg while both slots are busy
             if (inProgress || barBlue) info.Kind = complete ? EggPopupKind.ReadyEgg : EggPopupKind.HatchingEgg;
             else info.Kind = info.HatchButton ? EggPopupKind.EmptySlot : EggPopupKind.Unknown;
             if (info.Kind != EggPopupKind.Unknown) got++; else info.Note("could not tell the popup kind");
@@ -288,10 +290,43 @@ namespace AnvilAide.Game
             TimeSpan d;
             if (TextUtil.TryFindDuration(time, out d)) { info.Duration = d; got++; } else info.Note("research time not read ('" + time + "')");
             double? cost = Rd.VoteAmount(ocr, f, new Rect(430, 1095, 230, 60), Attempt.Plain2, Attempt.Plain3, Attempt.White2, Attempt.White3, Attempt.Invert2);
+            // 0.5.9: a short cost ("1k") alone in its box comes back empty from every attempt (live 2026-11-27, research\live-w27\w27-research-cost-1k);
+            // read with the time above it, as the whole button, it is read
+            if (!cost.HasValue && info.Duration.HasValue) cost = CostAfterTime(ocr, f, new Rect(400, 1035, 280, 140), info.Duration.Value);
             if (cost.HasValue) { info.PotionCost = cost.Value; got++; } else info.Note("potion cost not read");
             info.GemIcon = Px.Count(f, new Rect(430, 1030, 230, 140), Px.PinkGem) > SafeInput.GemPixelLimit;
             info.Confidence = Share(got, 5);
             return info;
+        }
+
+        static readonly Attempt[] ButtonCostAttempts =
+        {
+            new Attempt(2, OcrPreprocess.None, InkKind.White), new Attempt(3, OcrPreprocess.None, InkKind.White), new Attempt(4, OcrPreprocess.None, InkKind.White),
+            Attempt.White3, Attempt.White2
+        };
+
+        /// <summary>
+        /// The cost printed under the time on a research button, read with the whole button ("20h 32m 1k"). A reading counts only when its last
+        /// word is an amount and the words before it still give exactly the time already read (so "20h 32m" alone never yields "32m"); the value
+        /// needs two agreeing readings and no rival that two readings also gave. Null when that does not hold.
+        /// </summary>
+        internal static double? CostAfterTime(IOcr ocr, Frame f, Rect button, TimeSpan time)
+        {
+            var votes = new Dictionary<double, int>();
+            foreach (Attempt a in ButtonCostAttempts)
+            {
+                string text = Rd.Tidy(Rd.Text(ocr, f, button, a));
+                Match m = Regex.Match(text, @"^(?<before>.*\S)\s+(?<cost>\d[\d.,]*\s?[kmbKMB]?)$");
+                if (!m.Success) continue;
+                TimeSpan t; double v;
+                if (!TextUtil.TryFindDuration(m.Groups["before"].Value, out t) || t != time) continue;
+                if (!TextUtil.TryFindAmount(m.Groups["cost"].Value, out v) || v <= 0) continue;
+                int n; votes.TryGetValue(v, out n); votes[v] = n + 1;
+            }
+            if (votes.Count == 0) return null;
+            var best = votes.OrderByDescending(kv => kv.Value).First();
+            if (best.Value < 2 || votes.Any(kv => kv.Key != best.Key && kv.Value >= 2)) return null;
+            return best.Key;
         }
 
         // ================================================================ dungeons

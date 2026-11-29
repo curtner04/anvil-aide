@@ -200,6 +200,12 @@ namespace AnvilAide.Game
         public string AnnouncementRefusal { get; internal set; }
 
         /// <summary>
+        /// Set on an Unknown answer (0.6.0) when the frame matches a screen the owner taught with "Teach this screen". The answer stays Unknown, so nothing
+        /// may be tapped on it except that screen's one taught close button, through <see cref="SafeInput.TapTaughtClose"/>.
+        /// </summary>
+        public AnvilAide.Teach.TaughtScreen Taught { get; internal set; }
+
+        /// <summary>
         /// For <see cref="ScreenId.ForgePanel"/> and <see cref="ScreenId.ForgeUpgrade"/>: the centre y of the panel's red close button as
         /// measured on this frame (the panel's height follows its content, so it is not a constant). 0 when unknown.
         /// </summary>

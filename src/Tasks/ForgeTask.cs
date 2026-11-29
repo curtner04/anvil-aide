@@ -157,6 +157,16 @@ namespace AnvilAide.Tasks
         }
 
         /// <summary>
+        /// Which of the two waiting-card targets lands on the front card now (<see cref="Catalog.Home.WaitingCardFor"/>): x 500, or x 440 for a large stack. Either is
+        /// verified again by SafeInput on its own fresh frame, so a look that is out of date only costs a refused tap.
+        /// </summary>
+        static Target WaitingCardTarget(TaskContext ctx)
+        {
+            try { Frame f; ctx.Input.Look(out f); return Catalog.Home.WaitingCardFor(f == null ? null : new FrameFacts(f, null)); }
+            catch (DeviceException) { return Catalog.Home.WaitingItem; }
+        }
+
+        /// <summary>
         /// Home shows an item card where the anvil belongs (live 2026-11-11, the game kept an item after a crash): ONE verified tap on the card (Catalog.Home.WaitingItem) opens
         /// the usual forged-item popup, which is decided by <see cref="Chain"/> like any other (Equip, Sell, left for you, queued popups). Ends with Home (<see cref="StepEnd.Sold"/>
         /// or <see cref="StepEnd.Equipped"/>), a popup left for you, a dry run or a failure (<paramref name="failure"/>). Nothing is tapped when the card cannot be verified.
@@ -165,7 +175,7 @@ namespace AnvilAide.Tasks
         {
             failure = null;
             string owner = st.Owner ?? Id;
-            InputResult tap = ctx.Input.Tap(Catalog.Home.WaitingItem, ScreenId.Home, owner);
+            InputResult tap = ctx.Input.Tap(WaitingCardTarget(ctx), ScreenId.Home, owner);
             if (!tap.Ok)
             {
                 failure = TaskOutcome.Refused(tap, Summary(st, "The forged item waiting on the anvil was not opened: " + tap.Reason + "."));

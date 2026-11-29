@@ -113,7 +113,10 @@ public static partial class Tests
             });
             try
             {
-                foreach (string id in TaskIds.Priority)
+                // Taught routines (0.6.0) run only from the Teach tab: no switch, and no row on the Dashboard or the phone.
+                CommandResult taught = host.Execute("setTaskEnabled", new Dictionary<string, object> { { "task", TaskIds.Taught }, { "enabled", true } });
+                Check(!taught.Ok && host.GetStatus().Tasks.All(t => t.Id != TaskIds.Taught), "FEA5 taught routines cannot be switched on and have no status row");
+                foreach (string id in TaskIds.Priority.Where(t => t != TaskIds.Taught))
                 {
                     foreach (bool on in new[] { true, false, true })
                     {

@@ -6,3 +6,7 @@
 *.pdb
 *.tmp
 /.claude/
+/.app-updates/
+# OCR bake-off: the third-party engines and their models stay local (about 400 MB); the report, labels, crops and harness are kept.
+/research/ocr-bakeoff/bin/
+/research/ocr-bakeoff/vendor/

@@ -1605,9 +1605,9 @@ public static partial class Tests
             Log.Warn("engine-test-marker-2");
             LogPage next = host.GetLog(last);
             Check(next.Entries.Count == 1 && next.Entries[0].Message == "engine-test-marker-2" && next.Entries[0].Level == "Warn", "Asking since an id returns only newer lines");
-            for (int i = 0; i < 700; i++) Log.Info("engine-test-bulk " + i);
+            for (int i = 0; i < EngineHost.LogRingSize + 200; i++) Log.Info("engine-test-bulk " + i);
             LogPage bulk = host.GetLog(0);
-            Check(bulk.Entries.Count == EngineHost.LogRingSize && bulk.Entries.Last().Message == "engine-test-bulk 699", "The log ring keeps the newest " + EngineHost.LogRingSize + " lines");
+            Check(bulk.Entries.Count == EngineHost.LogRingSize && bulk.Entries.Last().Message == "engine-test-bulk " + (EngineHost.LogRingSize + 199), "The log ring keeps the newest " + EngineHost.LogRingSize + " lines");
         }
 
         using (var rig = new EnRig())

@@ -106,8 +106,21 @@ namespace AnvilAide.Engine
     /// The real game link: Anvil Aide's private adb server (never 5037), one read-only connection for observation and the
     /// input-enabled SafeInput (built only by <see cref="SafeInput.ForAdb"/>).
     /// </summary>
-    public sealed class AdbGameLink : IGameLink
+    /// <summary>A game link that can watch the owner's own touches for Teach (0.6.0). Read-only: getevent never sends input.</summary>
+    public interface ITouchLink
     {
+        /// <summary>A new touch source on the connected device, or null when not connected.</summary>
+        AnvilAide.Teach.ITouchSource OpenTouchSource();
+    }
+
+    public sealed class AdbGameLink : IGameLink, ITouchLink
+    {
+        public AnvilAide.Teach.ITouchSource OpenTouchSource()
+        {
+            AdbClient c = client;
+            return connected && c != null ? new AnvilAide.Teach.AdbTouchSource(c, clock) : null;
+        }
+
         readonly Func<Settings> settings;
         readonly IClock clock;
         AdbClient client;

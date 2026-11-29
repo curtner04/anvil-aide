@@ -38,9 +38,17 @@ public static partial class Tests
         public OcrLine[] Read(Frame f, Rect r, int upscale, OcrPreprocess preprocess)
         {
             Rect clipped = r.Intersect(f.Bounds);
+            // an ink attempt reads a prepared crop of its region (the region plus Ink.Margin on every side) at the crop's origin: it is scripted
+            // like a read of that region when exactly one rule's region has that size (0.5.7's extra attempts include ink reads)
+            Rule inkRule = null;
+            if (Same(r, f.Bounds))
+            {
+                var bySize = Rules.Where(x => x.Region.Width + 2 * Ink.Margin == f.Width && x.Region.Height + 2 * Ink.Margin == f.Height).ToList();
+                if (bySize.Count == 1) inkRule = bySize[0];
+            }
             foreach (Rule rule in Rules)
             {
-                if (!Same(rule.Region, r) && !Same(rule.Region, clipped)) continue;
+                if (rule != inkRule && !Same(rule.Region, r) && !Same(rule.Region, clipped)) continue;
                 rule.Reads++;
                 if (rule.Texts.Length == 0) return new OcrLine[0];
                 string t = rule.Texts[rule.Index < rule.Texts.Length ? rule.Index : rule.Texts.Length - 1];

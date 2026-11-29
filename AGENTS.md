@@ -26,6 +26,15 @@ setting, budget, override or "advanced" switch for it, and none may be added.
   still Unknown. The target must be the round red close button under a panel with its white cross, or the red X that replaced a bottom-navigation icon,
   with no pink gem mark near it. One tap per screen: if the same X is still there afterwards the walk stops, and the frame is saved to diagnostics.
   Nothing else on an unknown screen is ever tapped.
+- The third narrow exception: **taught steps** (the owner, 2026-11-28: approved "as written"). A step or screen the owner taught by showing may be
+  tapped, but only once he has rehearsed and approved it, and only through `SafeInput.TapTaught` / `DragTaught`. Before every taught tap
+  or swipe the fresh frame must match the screen it was taught on, pass the target's own picture check, be clear of forbidden zones,
+  show no pink gem mark on or near the target, and show no buying or spending words or prices nearby. Long presses are never taught.
+  Editing a routine un-approves it. Any Skip, pets Slot +1, research Cancel, AUTO OFF, chat, and any Yes / Confirm / Buy stay refused
+  even if the owner tapped them while recording. A taught screen ("Teach this screen") allows one tap only: the close button the owner picked.
+- The **Shop carve-out** (the owner, 2026-11-28: "approve carve out"): the Shop may be opened only by an approved taught routine. Inside it the
+  only tap is the **free event-token** button at the bottom: no price, no pink gem, and the words Free or Collect. The routine then leaves
+  by the Shop's red X. Every other tap in the Shop stays forbidden, and nothing else in Anvil Aide may open the Shop.
 - Gem-risk refusals are tested offline with fixtures. Never test them with a live purchase.
 
 ## Live game etiquette

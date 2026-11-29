@@ -96,6 +96,11 @@ namespace AnvilAide.Game
         /// <summary>The time the egg needs to hatch ("2h 21m to hatch for a random Epic pet!").</summary>
         public TimeSpan? HatchTime { get; set; }
         public bool HatchButton { get; set; }
+        /// <summary>
+        /// The red "Hatching Slots full!" over a grey Hatch (an egg opened from the Pets list while both slots are busy, live 2026-11-28 e03). Nothing on
+        /// such a popup is pressed but its X.
+        /// </summary>
+        public bool SlotsFull { get; set; }
     }
 
     /// <summary>A pet's info popup on the Pets page (<see cref="Readers.PetInfo"/>).</summary>

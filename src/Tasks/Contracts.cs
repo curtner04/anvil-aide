@@ -19,9 +19,11 @@ namespace AnvilAide.Tasks
     public static class TaskIds
     {
         public const string Rewards = "rewards", Research = "research", Eggs = "eggs", Dungeons = "dungeons",
-            Pvp = "pvp", OwnCard = "ownCard", Forge = "forge", Clan = "clan", ForgeUpgrade = "forgeUpgrade", ClanWar = "clanWar", Pets = "pets", Mounts = "mounts";
+            Pvp = "pvp", OwnCard = "ownCard", Forge = "forge", Clan = "clan", ForgeUpgrade = "forgeUpgrade", ClanWar = "clanWar", Pets = "pets", Mounts = "mounts",
+            // Taught routines (0.6.0): last, and due only while the owner has queued routines on the Teach tab (never on a schedule).
+            Taught = "taught";
         // The own stat card comes before everything that needs it (PvP odds, Auto forge gear's Equip/Sell, the pet and mount picks), so the first round has it.
-        public static readonly string[] Priority = { Rewards, Research, Eggs, ForgeUpgrade, OwnCard, Pets, Mounts, Dungeons, Pvp, Forge, Clan, ClanWar };
+        public static readonly string[] Priority = { Rewards, Research, Eggs, ForgeUpgrade, OwnCard, Pets, Mounts, Dungeons, Pvp, Forge, Clan, ClanWar, Taught };
 
         public static string DisplayName(string id)
         {
@@ -39,6 +41,7 @@ namespace AnvilAide.Tasks
                 case ClanWar: return "Clan war";
                 case Pets: return "Pets";
                 case Mounts: return "Mounts";
+                case Taught: return "Taught routines";
                 default: return id ?? "";
             }
         }
@@ -218,6 +221,24 @@ namespace AnvilAide.Tasks
         /// <summary>When an empty slot last offered no egg (added by tasks-core): the answer stands for a few hours before AA asks again.</summary>
         public DateTime? NoEggsCheckedUtc;
         public int HatchedToday;
+
+        // ---- 0.6.1: the egg lined up for a war day (EggOptions.LineUpForWar). The egg in this slot is kept unhatched until the day starts.
+        /// <summary>0 left, 1 right; -1 when no egg is lined up.</summary>
+        public int LinedUpSide = -1;
+        /// <summary>"Legendary".</summary>
+        public string LinedUpRarity;
+        /// <summary>When the war day it waits for starts.</summary>
+        public DateTime? LinedUpForUtc;
+        /// <summary>That war day (1..6).</summary>
+        public int LinedUpDay;
+        /// <summary>The hatch time each rarity's egg popup last showed, in minutes ("Legendary" -> 252): the line-up's estimate of how long the rarest egg takes.</summary>
+        public Dictionary<string, double> HatchMinutes = new Dictionary<string, double>();
+        /// <summary>The rarest and the lowest egg the Pets list last offered ("Legendary", "Common"); null when not looked at.</summary>
+        public string RarestSeen, LowestSeen;
+        /// <summary>When the rarest egg's popup was last read (the line-up looks again after a day).</summary>
+        public DateTime? RarestSeenUtc;
+        /// <summary>One line on the plan for the Dashboard ("Holding the Legendary egg for war day 3, which starts in 5h."); "" when there is none.</summary>
+        public string Plan = "";
     }
 
     public sealed class ResearchStatus

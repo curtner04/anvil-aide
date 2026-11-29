@@ -181,6 +181,17 @@ namespace AnvilAide.App
             RaiseChanged();
             return error != null ? CommandResult.Fail(error) : CommandResult.Success("Demo: " + message);
         }
+
+        // Teach (0.6.0): the demo never records, rehearses or runs anything; it only shows the tab.
+        public CommandResult StartTeachRecording(string name) { return CommandResult.Fail("Demo: recording needs BlueStacks."); }
+        public CommandResult StopTeachRecording() { return CommandResult.Fail("Demo: no recording is running."); }
+        public TeachStatus GetTeachStatus() { return new TeachStatus { RecordingName = "", Problem = "", Queued = new List<string>(), Message = "Demo: Teach is shown with sample routines only." }; }
+        public CommandResult RehearseTaught(string slug) { return CommandResult.Fail("Demo: rehearsal needs the real app."); }
+        public CommandResult ApproveTaught(string slug) { return CommandResult.Fail("Demo: approving needs the real app."); }
+        public CommandResult RunTaught(IList<string> slugs) { return CommandResult.Fail("Demo: nothing is run."); }
+        public CommandResult TeachScreen(string framePath, int x, int y, string name) { return CommandResult.Fail("Demo: teaching a screen needs the real app."); }
+        public CommandResult ForgetTaughtScreen(string slug) { return CommandResult.Fail("Demo: nothing is forgotten."); }
+        public void TeachChanged() { RaiseChanged(); }
         public CommandResult EquipPets() { BusyFor(TaskIds.Pets, 4); RaiseChanged(); return CommandResult.Success("Demo: the recommended pets would be equipped."); }
         public CommandResult EquipMount() { BusyFor(TaskIds.Mounts, 4); RaiseChanged(); return CommandResult.Success("Demo: the recommended mount would be equipped."); }
         public LogPage GetLog(long sinceId) { return fake.GetLog(sinceId); }

@@ -527,7 +527,8 @@ public static partial class Tests
         // the only targets ForgeTask taps
         string task = System.IO.File.ReadAllText(System.IO.Path.Combine(project, "src", "Tasks", "ForgeTask.cs"));
         var tapped = System.Text.RegularExpressions.Regex.Matches(task, @"Catalog\.(\w+\.\w+)").Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).Distinct().OrderBy(x => x).ToArray();
-        Check(tapped.SequenceEqual(new[] { "ForgedItem.Equip", "ForgedItem.Sell", "Home.Anvil", "Home.WaitingItem" }), "ForgeTask refers to exactly four catalog targets: the anvil, the item waiting on it, Sell and Equip (" + string.Join(", ", tapped) + ")");
+        Check(tapped.SequenceEqual(new[] { "ForgedItem.Equip", "ForgedItem.Sell", "Home.Anvil", "Home.WaitingCardFor", "Home.WaitingItem" }), "ForgeTask refers to exactly four catalog targets: the anvil, the item waiting on it, Sell and Equip, plus WaitingCardFor, which picks Home.WaitingItem or Home.WaitingStack for the card (" + string.Join(", ", tapped) + ")");
+        Check(Catalog.Find("Home.WaitingStack").Guard == null && Catalog.Find("Home.WaitingStack").Screens.SequenceEqual(new[] { ScreenId.Home }), "...Home.WaitingStack, the large stack's tap, is a Home-only card tap like Home.WaitingItem");
         Check(Catalog.Find("Home.Anvil").Guard == "forge" && Catalog.Find("ForgedItem.Sell").Guard == "forge-decision" && Catalog.Find("ForgedItem.Equip").Guard == "forge-decision", "...each behind its guard");
         Check(!Catalog.Find("Home.Anvil").Name.Contains("Gem") && Catalog.Find("Home.Anvil").Screens.All(sc => !Catalog.Forbidden(sc).Any(z => z.Rect.Contains(Catalog.Find("Home.Anvil").TapX, Catalog.Find("Home.Anvil").TapY))), "The anvil target is clear of every forbidden zone of Home");
     }

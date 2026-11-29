@@ -231,6 +231,8 @@ namespace AnvilAide.Remote
         public long TimeMs { get; set; }
         public string Level { get; set; }
         public string Message { get; set; }
+        /// <summary>What the line is about (<see cref="AnvilAide.Tasks.LogTopics"/>): a task id, "rounds", "watch", "app" or "other". Null from an engine before 0.5.7.</summary>
+        public string Topic { get; set; }
     }
 
     public sealed class LogPage

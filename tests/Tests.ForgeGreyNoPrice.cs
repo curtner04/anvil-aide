@@ -66,7 +66,7 @@ public static partial class Tests
         // ---- the hammer reserve ends the bursts
         {
             AutoGame game;
-            ForgeWorld w = UpgradeAutoWorld(out game, g => "greyPoor", crowns: 2000, tweak: s => s.Forge.ReserveHammers = 11000);
+            ForgeWorld w = UpgradeAutoWorld(out game, g => "greyPoor", crowns: 2000, tweak: s => s.ForgeUpgrade.ReserveHammers = 11000);
             ForgeUpgradeTask task = UpgradeAutoTask(game);
             task.PanelReader = GreyUnread();
             TaskOutcome o = task.Run(w.Env.Ctx);

@@ -741,7 +741,115 @@ namespace AnvilAide.Game
             var texts = new List<string>();
             foreach (Attempt a in attempts ?? new[] { Attempt.White2, Attempt.Plain2, Attempt.White3, Attempt.Plain3, Attempt.Invert2 })
                 texts.Add(Rd.Text(ocr, f, region, a));
-            return VoteShownAmount(texts);
+            List<ShownGlyph> glyphs = ShownGlyphs(f, region);
+            ShownAmountReading first = VoteWithGlyphs(texts, glyphs);
+            if (first.Read || attempts != null) return first;
+            // 0.5.7: the five usual attempts did not settle it (live 2026-11-27 18:36, research\live-w27\w27-home-crowns-766: three empty readings, "76.6k" once and
+            // "16.6k" once, so the forge upgrade skipped forging for crowns twice). More attempts are read and the vote runs again over all of them.
+            foreach (Attempt a in ExtraShownAttempts) texts.Add(Rd.Text(ocr, f, region, a));
+            ShownAmountReading second = VoteWithGlyphs(texts, glyphs);
+            if (!second.Read) second.WhyNot += "; also after " + ExtraShownAttempts.Length + " more attempts";
+            return second;
+        }
+
+        static readonly Attempt[] ExtraShownAttempts =
+        {
+            new Attempt(2, OcrPreprocess.None, InkKind.White), new Attempt(3, OcrPreprocess.None, InkKind.White), new Attempt(4, OcrPreprocess.None, InkKind.White),
+            new Attempt(4, OcrPreprocess.WhiteTextOnDark), new Attempt(4, OcrPreprocess.None), Attempt.Invert3
+        };
+
+        static ShownAmountReading VoteWithGlyphs(List<string> texts, List<ShownGlyph> glyphs)
+        {
+            ShownAmountReading vote = VoteShownAmount(texts);
+            // 0.5.6: a reading whose 1s and 7s the printed glyphs contradict is left out of the vote (live 2026-11-27, research\live-w27: "77.1k" in the top bar read
+            // three times as 77.1k and twice as 11.1k, so the balance was not read; behind the forge panel 11.1k even won)
+            if (glyphs == null) return vote;
+            var kept = texts.Select(t => SevensAndOnesContradicted(t, glyphs) == null ? t : "").ToList();
+            if (kept.SequenceEqual(texts)) return vote;
+            ShownAmountReading fixedVote = VoteShownAmount(kept);
+            int dropped = kept.Count(t => t.Length == 0) - texts.Count(t => string.IsNullOrEmpty(t));
+            string firstWhy = texts.Select(t => SevensAndOnesContradicted(t, glyphs)).FirstOrDefault(w => w != null);
+            fixedVote.WhyNot += "; " + dropped + " reading(s) left out: their 1s and 7s do not match the printed glyphs (" + firstWhy + "; readings: " + string.Join(" | ", texts.Select(t => "'" + t + "'")) + ")";
+            if (fixedVote.Text.Length == 0) fixedVote.Text = vote.Text;
+            return fixedVote;
+        }
+
+        /// <summary>One printed character of a light amount on a dark pill: its columns, its rows and its tallest single column of ink.</summary>
+        internal sealed class ShownGlyph
+        {
+            public int Left, Right, Top, Bottom, TallestColumn;
+            public int Width { get { return Right - Left + 1; } }
+            public int Height { get { return Bottom - Top + 1; } }
+            public override string ToString() { return "x " + Left + ".." + Right + ", h " + Height + ", column " + TallestColumn; }
+        }
+
+        /// <summary>
+        /// The glyphs of a light (white or dimmed white) amount printed on a dark background, left to right, or null when the box holds no such ink. Ink is a neutral
+        /// pixel at least 75 % as bright as the brightest neutral ink in the box; glyphs are runs of columns with ink, split where a column has none (the dark outline
+        /// separates the characters). Columns with a single ink pixel are edge noise.
+        /// </summary>
+        internal static List<ShownGlyph> ShownGlyphs(Frame f, Rect region)
+        {
+            if (f == null) return null;
+            int x0 = Math.Max(0, region.X), y0 = Math.Max(0, region.Y), x1 = Math.Min(f.Width - 1, region.Right - 1), y1 = Math.Min(f.Height - 1, region.Bottom - 1);
+            if (x1 - x0 < 8 || y1 - y0 < 8) return null;
+            Func<int, int, int> neutral = (x, y) =>
+            {
+                var p = f.Px(x, y);
+                int hi = Math.Max(p.r, Math.Max(p.g, p.b)), lo = Math.Min(p.r, Math.Min(p.g, p.b));
+                return hi - lo <= 40 ? (p.r * 30 + p.g * 59 + p.b * 11) / 100 : -1;
+            };
+            int brightest = 0;
+            for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) brightest = Math.Max(brightest, neutral(x, y));
+            if (brightest < 90) return null;
+            int floor = brightest * 3 / 4;
+            var glyphs = new List<ShownGlyph>();
+            ShownGlyph cur = null;
+            for (int x = x0; x <= x1; x++)
+            {
+                int count = 0, top = int.MaxValue, bottom = -1;
+                for (int y = y0; y <= y1; y++)
+                    if (neutral(x, y) >= floor) { count++; top = Math.Min(top, y); bottom = Math.Max(bottom, y); }
+                if (count >= 2)
+                {
+                    if (cur == null) { cur = new ShownGlyph { Left = x, Top = top, Bottom = bottom }; glyphs.Add(cur); }
+                    cur.Right = x; cur.Top = Math.Min(cur.Top, top); cur.Bottom = Math.Max(cur.Bottom, bottom); cur.TallestColumn = Math.Max(cur.TallestColumn, count);
+                }
+                else cur = null;
+            }
+            return glyphs.Count == 0 ? null : glyphs;
+        }
+
+        /// <summary>
+        /// Why the 1s and 7s of the reading's amount disagree with the printed glyphs, or null when they agree or cannot be compared (the amount's characters and the
+        /// glyphs do not pair up one to one). A 1 is a full-height stem: its tallest column is nearly the digit height. A 7 is a top bar and a slanted stroke: no
+        /// column reaches far down, and it is wide (live 2026-11-27: the 1 of "77.1k" 9 px wide with a 21 px column, each 7 14 px wide with 16 px at most, digits 22 px high).
+        /// </summary>
+        internal static string SevensAndOnesContradicted(string text, List<ShownGlyph> glyphs)
+        {
+            if (string.IsNullOrEmpty(text) || glyphs == null) return null;
+            Match m = ShownAmount.Match(text);
+            while (m.Success)
+            {
+                double v;
+                if (Parse.TryAmount(m.Value.Replace(" ", ""), out v) && v > 0) break;
+                m = m.NextMatch();
+            }
+            if (!m.Success) return null;
+            string chars = m.Value.Replace(" ", "");
+            if (chars.Length != glyphs.Count) return null;
+            int digitHeight = 0;
+            for (int i = 0; i < chars.Length; i++) if (char.IsDigit(chars[i])) digitHeight = Math.Max(digitHeight, glyphs[i].Height);
+            if (digitHeight < 10) return null;
+            for (int i = 0; i < chars.Length; i++)
+            {
+                ShownGlyph g = glyphs[i];
+                bool stem = g.TallestColumn >= digitHeight * 0.88;
+                bool slant = g.TallestColumn <= digitHeight * 0.82 && g.Width >= digitHeight * 0.5;
+                if (chars[i] == '1' && slant) return "character " + (i + 1) + " of '" + chars + "' reads 1 but is printed like a 7 (" + g + ")";
+                if (chars[i] == '7' && stem) return "character " + (i + 1) + " of '" + chars + "' reads 7 but is printed like a 1 (" + g + ")";
+            }
+            return null;
         }
 
         /// <summary>The grey button's red price: colour ink first (it agreed 4 of 4 live), then the plain and dark-ink readings as further voters.</summary>

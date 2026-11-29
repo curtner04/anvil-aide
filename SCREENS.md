@@ -15,7 +15,7 @@ Play page, not the game. Android 9 (`input` supports tap/swipe/draganddrop/keyev
 | Bottom nav: Dungeons (door) | (322,1810) | same |
 | Bottom nav: Skills/Pets/Tech | (540,1810) | same; red X region ≈ (470..610,1745..1890) |
 | Bottom nav: Clan (banner) | (757,1810) | same: the red X (a red circle, about 6400 red px, with a white cross) while the clan page is open |
-| Bottom nav: Shop | (970,1810) | **FORBIDDEN destination** — never navigate to the Shop |
+| Bottom nav: Shop | (970,1810) | **FORBIDDEN destination** — never navigate to the Shop (only an approved taught routine's `open-shop` step may tap it; see Shop below) |
 | Red notification dots | top-right of nav icons, e.g. (175,1785),(607,1785) | pulse; mask in comparisons |
 | Popup close (red round X, white ✕) | varies per popup (listed below) | template `close-x` |
 
@@ -61,10 +61,15 @@ front card's left outline anywhere from x 380 to 475 (the first x where every ma
 front card opens the first kept item. After that item is decided (Sell), the game shows the stack for a moment and then opens the NEXT item by itself, with
 no tap (live 2026-11-19 14:19, `w19-stack-next-popup-1.png` / `-2.png`). The card's tap point (500,1535) lies inside that popup's Sell button, so the stack is
 tapped only after it has stayed popup-free for `AutoForgeRun.StackSettleLooks` looks, and a popup the game opened is decided where it is (0.4.5).
+A larger stack moves the front card further left: about 18 kept items put it at x 370..512 (live 2026-11-26, `research\live-w27\w27-anvil-stack-18-home.png`),
+which 0.5.5 did not look for, so the hammer count stayed hidden for 16 hours. Since 0.5.6 the front card is looked for from x 330 to 475.
 **`Home.WaitingItem` (500,1535)** (no guard, it spends nothing; verified by the same card test plus the tap landing on the front card, 20 px or more inside its
-left outline and left of its dot, `ScreenClassifier.WaitingCardTapProblem`) is the only tap: it opens the usual forged-item popup
+left outline and left of its dot, `ScreenClassifier.WaitingCardTapProblem`) is the tap; **`Home.WaitingStack` (440,1535)**, verified the same way for its own
+point, replaces it only when the x 500 tap is refused and the x 440 one is not (`Catalog.Home.WaitingCardFor`, a front card left of about x 388). It opens the usual forged-item popup
 (`w11-anvilwait-popup-after-card-tap.png`: Equipped [Interstellar] Adamantium Lv.85, 5.48m Health, +35.7% Attack Speed, +14.3% Ranged Damage; NEW [Quantum]
 Orbiter Suit Lv.29, 50.2m Health, +3.54% Health Regen, +3.74% Health), which the existing logic decides. `Home.Anvil` is refused while the card is there.
+The game does not forge while its stack of kept items is full: Start in the Auto Forge popup then leaves it on Home with the stack showing
+(`research\live-w27\w27-start-refused-stack.png`, 2026-11-27 18:02: front card at x 365, "You Died!" over the battle, 75.2k crowns). 0.5.7 sorts the stack and taps Start again.
 
 ## Fairy popup (94-fairy-screen.png) — verified; opened from the home fairy (995,395)
 Panel (143..937,478..1392). Fairy name "Tira" (358,550), level "Lv. 9" (241,645), effect text
@@ -164,12 +169,15 @@ Not yet seen: what the empty-slot popup shows when no eggs are left in inventory
 ### Pets grid and pet info popup (live 2026-11-19, `research\live-w19`) — verified, `ScreenId.Pets` / `ScreenId.PetInfo`
 - **Grid**: five columns at x 157, 322, 486, 651, 816, with 106 px tiles on a 165 px row pitch. The viewport is y 165..897 on a white page.
   Every owned pet is a tile, including the equipped ones (dimmed, "Equipped" label) and locked ones (dimmed, "Locked" label). Unhatched **eggs**
-  sit in the grid too: they are not tiles and are never tapped. A tile is a 98..112 px run down the column's probe line that is at least 95 px wide
+  sit in the grid too: they are not tiles. Since 0.6.1 an egg may be tapped (`Catalog.Pets.Egg`, verified on `Readers.EggCells`) to open its
+  egg popup; see "Eggs in the Pets list" below. A tile is a 98..112 px run down the column's probe line that is at least 95 px wide
   across its top band, middle or bottom band row (`Readers.PetTiles`; a pet's art can be white in the middle, p09).
 - **Scrolling**: drag the white margin left of the grid (`Catalog.Pets.Grid`). (80,860)->(80,530) in 900 ms flings the grid 460..506 px;
   0.5.3's (100,860)->(100,660) in 1200 ms moves it 261..271 px (research\live-w25\pets). The move is measured by registration, never assumed:
   `Readers.PetGridShifts` gives every row alias that lines up (rows of identical eggs can leave it unsure), and no move (`PetGridStill`) is the end
-  of the list. Pets come first, then rows of eggs (green, blue, brown) with a row of locked pets between the green and blue eggs.
+  of the list. Pets come first, then rows of eggs (green, blue, brown) with a row of locked pets between the green and blue eggs (2026-11-25).
+  With Legendary eggs owned (2026-11-28, research\live-w28\eggs) the list is grouped by rarity, rarest first, each rarity's eggs after its
+  pets: Legendary eggs on the first page, the one Common egg last.
 - **Power toast**: after an Equip or Remove, a "power" toast covers part of the grid for a moment (r04). `Readers.PetGridCovered` holds every
   tile tap until it is gone.
 - **Pet info popup** (tap a tile; p03/p04, pg*.png): close X at y 1404, white panel from y 780. "[Epic] Tiger" in the rarity colour (Common .. Ultimate, and the Ascension 3+ Heroic, Infinite and Eternal, not yet captured live), "1.3m Damage",
@@ -179,6 +187,16 @@ Not yet seen: what the empty-slot popup shows when no eggs are left in inventory
 - **Padlock** (pet and mount popups, top right, x 884..930, y 798..836): unlocked is a white open padlock on a blue square (mi02..mi15, p04);
   locked is a black closed padlock on the white panel (mi01, mi16, p03, p11). `Readers.PopupLocked` reads it. `PetInfo.Lock` / `MountInfo.Lock`
   press it only while it shows unlocked (guards `pet-lock` / `mount-lock`, Auto lock), so a press can only lock.
+
+### Eggs in the Pets list (live 2026-11-28, `research\live-w28\eggs`) — verified, `ScreenId.Pets` / `ScreenId.PetReady`
+- **Egg cell**: a white cell in a grid column, 128..140 px down the column's centre line with its label, never wider than 100 px of ink in any row
+  (a pet tile fills its 106 px), its top-left corner white. Cells cut by the top or the bottom of the viewport are not counted (`Readers.EggCells`).
+- **Order**: rarest first. The first egg of the list is the rarest (Legendary on the first page, e01), the last one the lowest (the Common egg at
+  the end, s14). Scrolling as for the pet scan, with the 900 ms fling (100,860)->(100,530) both ways; no move is the top or the end.
+- **Egg popup from the list** (tap the cell, `Catalog.Pets.Egg`): the same popup the slots open (`ScreenId.PetReady`, close X at y 1404): "[Legendary]
+  Egg", "4h 12m to hatch ..." (e03). With a free slot its blue **Hatch** starts that egg; with both slots busy the words "slots full" stand where the
+  button would be (345..905, 1095..1165) and there is nothing to press (`EggInfo.SlotsFull`, read as Kind Unknown). Never tap anything else in it.
+- Not yet seen live: which free slot a list egg goes into (the Egg task watches which empty slot starts hatching).
 
 ### Mounts popup and mount info popup (live 2026-11-25, `research\live-w25`, read only) — verified, `ScreenId.Mounts` / `ScreenId.MountInfo`
 - **Way in**: Home's mount tile (x 635..938, y 1281..1416, `Catalog.Home.Mount`) opens the Mounts popup over the dimmed Home page (Dim1).
@@ -225,7 +243,10 @@ White panel (130..950,640..1280). Icon (218,725), level "0/5" (218,802), title "
 (440,697), effect "Belt Max Level +0 (+2)" (485,747). Status line (540,1017) e.g. red
 "Another technology is already being researched!". Research button (540,1110): clock + duration
 "17h 55m", potion + cost "746"; blue = startable, grey = blocked. Close X (540,1285). Plain OCR can read nothing on a short white
-time over the blue ("7h 1m", live-w25 rp01); the verifier also reads it as white text on dark (0.5.2).
+time over the blue ("7h 1m", live-w25 rp01); the verifier also reads it as white text on dark (0.5.2). A short cost alone ("1k",
+`research\live-w27\w27-research-cost-1k.png`) reads empty in every attempt, and a wider box reads the potion as a 6 ("61k"); since 0.5.9
+`Readers.CostAfterTime` reads the whole button (white ink 2x/3x/4x, white on dark 3x/2x: "20h 32m 1k") and keeps the last word only when the
+words before it give exactly the time already read, with two agreeing readings.
 While THIS node researches (`w3-tech-panel-researching.png`, verified 2026-11-05): title "Forge Timer IV"
 (430,697), level "4/5" (218,802), "Research in progress...." (540,882), blue/dark progress bar with
 "1d 15h" (195..885, 925..982), **Skip ◇325 FORBIDDEN** (grey when gems are short; 228..522 × 1040..1182)
@@ -339,7 +360,12 @@ judges the left edge only above y 1380), hammers fall by the batch, "+117" crown
 cover the top bar's crowns). **Home.AutoForgeStop (903,1550)** is the only target here: tapping the icon stops the run and the blue Auto
 button returns (`w11-auto-forge-stopped.png`: Home, crowns 14.2k). Nothing else of Home is tappable while it runs (the anvil, Auto, Forge
 Level, the navigation bar). The top bar's crown balance (white digits on a dark pill, x 722..837, y 52..98) is read with
-`Readers.HomeCrowns`: 3.52k running, 13k in the coin frame (low end 12k), 14.2k stopped.
+`Readers.HomeCrowns`: 3.52k running, 13k in the coin frame (low end 12k), 14.2k stopped. Live 2026-11-27 (`research\live-w27`): Windows OCR read the
+outlined "77.1k" as "11.1k" in some attempts. Since 0.5.6 `ReadShownAmount` measures the printed glyphs (`ShownGlyphs`: neutral ink at 3/4 of the brightest, split
+at empty columns) and leaves out every reading whose 1s and 7s contradict them before the vote (`SevensAndOnesContradicted`: a 1 has a column nearly the digit
+height, a 7 is wide with no such column). A reading whose characters do not pair up with the glyphs one to one is not judged.
+`w27-home-crowns-766.png` (18:36): the five usual attempts gave three empty readings, "76.6k" and "16.6k" (left out by its 1), so nothing won; since
+0.5.7 six more attempts (white ink 2x/3x/4x, soft white 4x, plain 4x, inverted 3x) are read and voted with the first five.
 
 **Live run of 2026-11-11 06:46** (`research\live-w11\autorun2`, frames `f0155`..`f0176`, 1.4 s apart; every one is a fixture of
 `AutoForgeRunLive`). Frames `f0159`..`f0172` are all `AutoRunning`, including the ones the first classifier called Unknown: item cards flying
@@ -461,8 +487,13 @@ Anywhere else on the popup, and on the button whenever any of these fails, a tap
 that stays blue is left for an hour and pressed at most twice per war; any other screen is saved to diagnostics and nothing more is pressed on it. Settings > Clan > "Collect the war
 rewards" switches it off.
 
-## Shop (70/71/72-shop*.png) — verified, FORBIDDEN
-Daily Deals and gem packs, real money only. No free items. Never open.
+## Shop (70/71/72-shop*.png) — verified, FORBIDDEN except one carve-out
+Daily Deals and gem packs, real money only. Nothing in Anvil Aide opens it, with one exception (the owner, 2026-11-28: "approve carve
+out"): an approved taught routine (DESIGN §32) may open it with the nav icon (step carve `open-shop`), scroll it with slow vertical
+swipes (`shop-scroll`: |dy| ≥ 200 px, ≥ 400 ms, |dx| ≤ |dy|/4) and tap the **free event-token button** at the bottom (`shop-token`).
+That button must read Free or Collect, with no price or currency sign on or near it, no buying or spending word, and no pink
+gem mark within 60 px. The token rotates on an unknown schedule. Every other tap in the Shop stays refused (`ShopBody`), and the
+routine leaves by the Shop's red X (`Nav.CloseShop`).
 
 ## Closing and reopening the BlueStacks instance — verified live 2026-11-05 00:43–00:46
 - Identify the player by window title: `HD-Player.exe` whose `MainWindowTitle` equals the

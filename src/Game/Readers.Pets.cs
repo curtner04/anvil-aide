@@ -47,10 +47,41 @@ namespace AnvilAide.Game
         }
 
         /// <summary>
+        /// The unhatched eggs fully inside the grid's viewport, top to bottom and left to right (0.6.1, live 2026-11-28 research\live-w28\eggs). An egg is
+        /// drawn without a tile: down the column's centre line it is one 128..140 px run (the egg and its "Egg" label, gaps up to 16 px bridged: the
+        /// egg's white highlight crosses the line), at most 100 px wide at any row, and the corner where a tile's frame would be is white. Measured on
+        /// Legendary, Epic, Rare and Common eggs: 133..134 px tall, 83..95 px wide, no ink in the corner; tiles are 112 px tall with 79..100 ink pixels
+        /// in that corner. The Pets list sorts the rarest first (pets, then that rarity's eggs), so the first egg is the rarest and the last the lowest.
+        /// </summary>
+        public static List<Rect> EggCells(Frame frame)
+        {
+            var cells = new List<Rect>();
+            Frame f;
+            if (frame == null || !frame.TryNormalise(out f)) return cells;
+            for (int col = 0; col < Layout.PetColumnX.Length; col++)
+            {
+                int x0 = Layout.PetColumnX[col], centre = x0 + Layout.PetTileSize / 2;
+                foreach (int[] run in Runs(f, centre, Layout.PetGridTop, Layout.PetGridBottom, true, 235, 15))
+                {
+                    int top = run[0], bottom = run[1], len = bottom - top + 1;
+                    if (len < 128 || len > 140) continue;
+                    if (top <= Layout.PetGridTop || bottom >= Layout.PetGridBottom) continue;
+                    int widest = 0;
+                    for (int y = top + 10; y < bottom - 5; y += 10)
+                        foreach (int[] h in Runs(f, y, x0 - 6, x0 + Layout.PetTileSize + 6, false)) widest = Math.Max(widest, h[1] - h[0] + 1);
+                    if (widest > 100) continue;
+                    if (Px.Fraction(f, new Rect(x0 + 2, top + 2, 10, 10), PageWhite) < 0.9) continue;
+                    cells.Add(new Rect(x0, top, Layout.PetTileSize, len));
+                }
+            }
+            return cells.OrderBy(t => t.Y / 40).ThenBy(t => t.X).ToList();
+        }
+
+        /// <summary>
         /// Non-white runs along a column (vertical) or a row (horizontal), with gaps of up to 8 px bridged. White is above <paramref name="white"/> in all
         /// three channels: the pets page's white (235); the Mounts panel passes 245, because a Common mount tile is filled with a pale grey of 236.
         /// </summary>
-        static List<int[]> Runs(Frame f, int fixedCoord, int from, int to, bool vertical, int white = 235)
+        static List<int[]> Runs(Frame f, int fixedCoord, int from, int to, bool vertical, int white = 235, int maxGap = 8)
         {
             var runs = new List<int[]>();
             int start = -1, lastInk = -100;
@@ -62,7 +93,7 @@ namespace AnvilAide.Game
                 int i = (y * f.Width + x) * 4;
                 bool ink = !(p[i + 2] > white && p[i + 1] > white && p[i] > white);
                 if (!ink) continue;
-                if (start >= 0 && v - lastInk > 9) { runs.Add(new[] { start, lastInk }); start = -1; }
+                if (start >= 0 && v - lastInk > maxGap + 1) { runs.Add(new[] { start, lastInk }); start = -1; }
                 if (start < 0) start = v;
                 lastInk = v;
             }

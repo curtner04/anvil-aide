@@ -73,6 +73,47 @@ namespace AnvilAide.Engine
         /// card from the comparison (an estimate until My stats reads it again; see <see cref="BattleGear.MarkKept"/>). Changes no game state.
         /// </summary>
         CommandResult MarkGearKept(bool keptNew);
+
+        // ---- Teach (0.6.0). Recording only watches; taught taps go through SafeInput's taught checks. Call these off the UI thread.
+
+        /// <summary>Starts watching the owner's own touches and screens under a routine name. Refused while playing, while a task runs, or without a connection.</summary>
+        CommandResult StartTeachRecording(string name);
+
+        /// <summary>Stops the recording and drafts a routine from it (status draft; it needs a rehearsal and an approval before it can run).</summary>
+        CommandResult StopTeachRecording();
+
+        /// <summary>The recording and run state for the Teach tab.</summary>
+        TeachStatus GetTeachStatus();
+
+        /// <summary>Runs every enabled step's live checks against its recorded frame without sending anything; all passing marks it rehearsed.</summary>
+        CommandResult RehearseTaught(string slug);
+
+        /// <summary>Approves a rehearsed routine so Run may start it.</summary>
+        CommandResult ApproveTaught(string slug);
+
+        /// <summary>Queues approved routines, in the given order, and runs them now (by hand only: nothing taught runs on a schedule).</summary>
+        CommandResult RunTaught(IList<string> slugs);
+
+        /// <summary>"Teach this screen": a saved unknown frame and the point of its close button. Refused unless every check passes.</summary>
+        CommandResult TeachScreen(string framePath, int x, int y, string name);
+
+        /// <summary>Forgets a taught screen (its close button is never tapped again).</summary>
+        CommandResult ForgetTaughtScreen(string slug);
+
+        /// <summary>The UI changed routines or screens in the store directly (rename, reorder, enable): re-read them.</summary>
+        void TeachChanged();
+    }
+
+    public sealed class TeachStatus
+    {
+        public bool Recording { get; set; }
+        public string RecordingName { get; set; }
+        public int Touches { get; set; }
+        public string Problem { get; set; }
+        /// <summary>The Taught routines task is running now.</summary>
+        public bool Running { get; set; }
+        public List<string> Queued { get; set; }
+        public string Message { get; set; }
     }
 
     public sealed class InstanceChoice

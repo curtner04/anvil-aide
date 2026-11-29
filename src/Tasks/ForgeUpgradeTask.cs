@@ -70,6 +70,11 @@ namespace AnvilAide.Tasks
         public static readonly TimeSpan BurstTime = TimeSpan.FromMinutes(3);
         /// <summary>The crowns are still short and the hammers are not at the reserve (the time ran out): look again after this long.</summary>
         public static readonly TimeSpan ForgeAgainRecheck = TimeSpan.FromMinutes(20);
+        /// <summary>
+        /// The forging for crowns ran out of time (<see cref="ForgeTime"/>) with hammers left and the crowns still short: it goes on in the next round
+        /// (0.5.7, the owner 2026-11-27: "Progressing the forge should always take priority"), not 20 minutes later.
+        /// </summary>
+        public static readonly TimeSpan ForgeOnRecheck = TimeSpan.FromMinutes(1);
         /// <summary>The game's own Auto Forge is running (not ours): look again after this long.</summary>
         public static readonly TimeSpan AutoRunningRecheck = TimeSpan.FromMinutes(10);
 
@@ -494,7 +499,7 @@ namespace AnvilAide.Tasks
 
             var spec = new AutoForgeSpec
             {
-                Owner = Id, ReserveHammers = ctx.Settings.Forge.ReserveHammers, MaxHammers = int.MaxValue, StopAtCrowns = needCrowns,
+                Owner = Id, ReserveHammers = options.Reserve(), MaxHammers = options.RunLimit(), StopAtCrowns = needCrowns,
                 MaxTime = needCrowns.HasValue ? ForgeTime : BurstTime, MaxRestarts = 6,
                 Purpose = needCrowns.HasValue ? "Forge upgrade (crowns)" : "Forge upgrade (crowns, price not read)"
             };
@@ -536,11 +541,14 @@ namespace AnvilAide.Tasks
             bool someBlocks = blocks > 1 && oneBlock.HasValue && r.Started && r.CrownsAfter.HasValue && r.CrownsAfter.Value >= oneBlock.Value;
             if (!r.GoalReached && !burstDone && !someBlocks)
             {
-                TimeSpan again = r.ReserveReached && !r.Unreadable ? BlockedRecheck : ForgeAgainRecheck;
+                TimeSpan again = r.ReserveReached && !r.Unreadable ? BlockedRecheck : r.TimeUp && !r.LimitReached ? ForgeOnRecheck : ForgeAgainRecheck;
                 string need = needCrowns.HasValue
                     ? (blocks > 1 ? "The " + blocks + " empty tier blocks need " + Amount(needCrowns.Value) + " crowns (their price and the crowns kept)" : "Tier Up needs " + Amount(needCrowns.Value) + " crowns (its price and the crowns kept)")
                     : "The upgrade button was grey (its price was not read)";
-                return Result(run, need + " and you have " + (r.CrownsAfter.HasValue ? Amount(r.CrownsAfter.Value) : "fewer") + ". " + (r.ReserveReached && !r.Unreadable ? "The hammers are at the reserve" : "The forge was stopped before the goal") + "; looking again in " + TaskHelpers.Duration(again) + ".", now + again);
+                return Result(run, need + " and you have " + (r.CrownsAfter.HasValue ? Amount(r.CrownsAfter.Value) : "fewer") + ". " + (r.ReserveReached && !r.Unreadable ? "The hammers are at the reserve of " + options.Reserve().ToString("N0", System.Globalization.CultureInfo.InvariantCulture)
+                    : r.LimitReached ? "This run's limit of " + options.RunLimit().ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " hammers was reached"
+                    : r.TimeUp ? "This pass reached its " + TaskHelpers.Duration(ForgeTime) + " limit and goes on in the next round"
+                    : "The forge was stopped before the goal") + "; looking again in " + TaskHelpers.Duration(again) + ".", now + again);
             }
 
             // the goal is reached: the panel opens again and the existing flow reads the balance and presses

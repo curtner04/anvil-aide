@@ -25,8 +25,8 @@ public static partial class Tests
         // ---- acting on processes and windows: a closed list of files, so a new path has to be reviewed on purpose
         Equal("Win32WindowOps.cs", string.Join(",", filesWith(@"\bPostMessage\b|\bSendMessage\b|\bSendInput\b|\bmouse_event\b|\bkeybd_event\b|\bSetCursorPos\b|SendKeys")),
             "Only Win32WindowOps.cs posts window messages; nothing moves the real mouse or sends keystrokes");
-        Equal("Win32WindowOps.cs", string.Join(",", filesWith(@"taskkill\.exe|\.Kill\(\)|CloseMainWindow\(")).Replace("AdbClient.cs,", ""),
-            "Only Win32WindowOps.cs closes or kills a BlueStacks process (AdbClient only kills its own adb child on a timeout)");
+        Equal("Win32WindowOps.cs", string.Join(",", filesWith(@"taskkill\.exe|\.Kill\(\)|CloseMainWindow\(")).Replace("AdbClient.cs,", "").Replace("Touches.cs,", ""),
+            "Only Win32WindowOps.cs closes or kills a BlueStacks process (AdbClient only kills its own adb child on a timeout; Teach's Touches.cs only its own adb getevent child)");
         Equal("AdbClient.cs,BlueStacksInstance.cs,Win32WindowOps.cs", string.Join(",", filesWith(@"Process\.Start\(")),
             "Only AdbClient, BlueStacksInstance and Win32WindowOps start processes (adb, the chosen player, taskkill)");
         Equal("BlueStacksInstance.cs,Program.cs", string.Join(",", filesWith(@"Process\.GetProcesses|Process\.GetProcessById")).Replace("Win32WindowOps.cs,", "").Replace(",Win32WindowOps.cs", ""),

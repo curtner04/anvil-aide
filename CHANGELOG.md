@@ -1,5 +1,84 @@
 # Anvil Aide changelog
 
+## 0.6.1 - 2026-11-28
+
+- **New: choose which egg an empty slot gets.** On the Eggs card, under WHICH EGG: the egg the game offers (as before), the lowest
+  egg first, or the rarest egg first. Anvil Aide picks the egg from the Pets list, which the game sorts rarest first, opens its popup
+  and presses its Hatch. Lowest first suits war days when hatching eggs is an objective. **Only on the war egg days** keeps that
+  order to those days and gives the slot the game's offer on the others.
+- **New: line up the rarest egg for a war day.** With **Line up the rarest egg for the war's egg day** on, Anvil Aide starts your
+  rarest egg early enough to be ready when the chosen war day starts. It keeps the egg unhatched until then, and hatches it as the
+  day begins. Choose the days under **War days with eggs as an objective** (3 by default; "3, 5" for both of today's egg days). It
+  needs the clan war reading to know the war's calendar; without it the Dashboard says so and nothing changes.
+- The Eggs line on the Dashboard says which egg is being kept and for which war day.
+- Safety is unchanged: the only new tap opens an egg's popup from the Pets list. Hatch is still pressed only when it reads Hatch,
+  a popup that says the slots are full is closed with its X, and Skip and Slot +1 stay untouchable.
+
+## 0.6.0 - 2026-11-28
+
+- **New: the Teach tab, so you can show Anvil Aide what to do.** Name a routine and press **Record**, then play the steps in the
+  game yourself. Anvil Aide only watches: it reads your touches and saves a picture from just before each one, and sends nothing.
+  Press **Stop** and it drafts the routine. Each tap or slow swipe becomes a step with a picture of the button you touched and
+  pictures of the screen you were on. Long presses, taps on buttons that spend, and screens it cannot recognise are left out, and
+  it says why.
+- **Rehearse, approve, then run.** **Rehearse** tries every step against its recorded picture with all the safety checks, and
+  sends nothing. Only a rehearsed routine can be **Approved**, and changing anything afterwards (a step switched off, steps
+  dragged into a new order) sends it back to draft. Taught routines run only when you press **Run** or **Run all**, never on a
+  schedule. Each step waits for its own screen and checks its button's picture, the forbidden zones, pink gem marks and nearby
+  words before every tap. A refused step stops the run, and the result is shown on its card.
+- **Drag to order.** Drag the steps of a routine into the order you want, and drag the routines themselves: **Run all** runs
+  the approved ones from top to bottom.
+- **The free event tokens in the Shop (the one Shop exception, approved today).** A taught routine may open the Shop with its
+  icon, scroll it slowly and tap the free event-token button at the bottom. That button must say Free or Collect and show no
+  price and no pink gem. It then leaves by the Shop's red X. Nothing else in the Shop is ever tapped, and nothing else in Anvil
+  Aide opens the Shop.
+- **New: Teach this screen.** When Anvil Aide stops at a popup it does not know, the banner offers **Teach**. Pick the popup's
+  close button on its saved picture and name it. Next time it closes that popup with that one tap, and touches nothing else on it.
+  A popup with a price, a pink gem, or words such as Buy, Yes or Confirm near the button is never taught.
+- Pink gems are still never spent: every taught tap goes through the same safety layer as everything else. Skip, pets
+  Slot +1, research Cancel, AUTO OFF, chat, and Yes / Confirm / Buy are refused even if you tapped them while recording.
+- Your routines and taught screens are saved in the data folder, so Export / import configuration carries them.
+
+## 0.5.9 - 2026-11-27
+
+- **Fixed: research stopped with "The Research button ... could not be verified (time read, cost not read)".** A short cost
+  such as "1k" potions under the time on the blue Research button was not recognised on its own, so the research task asked for
+  your attention instead of starting Forge Upgrade Cost III. When the cost alone cannot be read, Anvil Aide now reads the whole
+  button ("20h 32m 1k") and takes the amount after the time, only when two readings agree and the time matches the one it read.
+
+## 0.5.8 - 2026-11-27
+
+- **Fixed: forging for crowns stopped after its third full stack.** The game fills its stack of kept items after about every
+  run, and 0.5.7 sorts it and starts again. But it counted every full stack of the whole pass, so after three it stopped with
+  "the game still did not forge after its stack of kept items was sorted 2 times", although each sort had worked. Now only
+  refusals in a row count: a stack that is sorted and then forged again starts the count over.
+
+## 0.5.7 - 2026-11-27
+
+- **Fixed: the forge upgrade gave up when the stack of kept items was full.** The game ends its Auto Forge once that stack is full,
+  and it will not forge again until the stack is sorted. If Anvil Aide tapped Start before it saw the stack, it reported "Start was
+  tapped but the game did not show a running Auto Forge" and stopped. It now checks again, sorts the stack as usual and taps Start
+  again (at most twice, then it says why it stopped).
+- **Fixed: the crown balance in the top bar still could not be read at times** (76.6k at 18:08 and 18:14 today), so the forge
+  upgrade skipped forging gear for crowns. When the usual readings do not agree, Anvil Aide now reads the balance a few more ways
+  and votes again; a reading whose 1s and 7s do not match the printed digits still does not count.
+- **Changed: progressing the forge comes first.** The forge upgrade no longer follows Auto forge gear's "Hammers to keep". It has
+  its own "Hammers to keep" and "Hammers per run" settings, both 0 by default, so it may spend every hammer on crowns for the forge.
+  Set them on its card if you ever want a reserve or a limit. When a pass of forging for crowns reaches its 15-minute limit with
+  hammers left, it carries on in the next round instead of waiting 20 minutes. The result says which limit stopped a run.
+- **New: filter the log by task.** The Log page has a **Show** list (Everything, each task, Rounds, Passive watch, App and
+  device, Other) and a **Warnings and errors only** switch. Copy log copies only the lines shown. The log keeps 2,000 recent
+  lines instead of 500, so a filter has more to show.
+
+## 0.5.6 - 2026-11-27
+
+- **Fixed: the crown balance read 77.1k as 11.1k.** Text recognition sometimes took the outlined 7s in the top bar for 1s, so the
+  forge upgrade said "the crown balance in the top bar could not be read" (or reported 11.1k) and skipped forging gear for crowns.
+  Anvil Aide now checks the shape of each printed 1 and 7 and ignores readings that do not match it.
+- **Fixed: a big stack of kept items on the anvil was not recognised.** With about 18 kept items the stack's front card sits further
+  left than before, so Anvil Aide did not see it, could not read the hammer count and skipped forging for crowns for hours. It now
+  finds such a stack, opens it with a tap on its front card, sorts the items as usual, and then forges for the forge upgrade.
+
 ## 0.5.5 - 2026-11-25
 
 - **New: Auto lock for mounts and pets.** Switch on "Lock mounts with a top roll" on the Dashboard's **Mounts** card, or
@@ -243,6 +322,10 @@
   opens any section that holds an invalid value.
 - The offline reward's collection time at a whole hour ("4h 0m") now reads even when the screen reader sees the zero
   as the letter O.
+
+## 0.3.15 - 2026-11-16
+
+- The launcher checks for signed updates on a fresh start and activates a build after it starts successfully. Restart still relaunches the current build.
 
 ## 0.3.14 - 2026-11-16
 

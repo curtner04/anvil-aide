@@ -98,7 +98,7 @@ function New-Stage { $s = Join-Path $PSScriptRoot ('build\compile-' + [Guid]::Ne
 $stage = New-Stage
 $candidate = Join-Path $stage $exeName
 $sources = @(Get-ChildItem -LiteralPath $src -Filter '*.cs' -File -Recurse | ForEach-Object FullName)
-$sources += @(Get-SharedSource @('AppRestart.cs', 'SingleInstance.cs', 'ConfigurationTransfer.cs', 'ReleaseNotes.cs', 'ReleaseAttributes.cs'))
+$sources += @(Get-SharedSource @('AppRestart.cs', 'SingleInstance.cs', 'ConfigurationTransfer.cs', 'ReleaseNotes.cs', 'ReleaseAttributes.cs', 'LauncherHandoff.cs'))
 $resources = @(
     ('/resource:' + (Join-Path $PSScriptRoot 'MainWindow.xaml') + ',MainWindow.xaml'),
     ('/resource:' + (Join-Path $PSScriptRoot 'CHANGELOG.md') + ',App.Changelog.md')
@@ -112,8 +112,13 @@ if (Test-Path -LiteralPath $web) {
     }
 }
 Invoke-Roslyn 'Anvil Aide' (@('-target:winexe', ('-win32manifest:' + (Join-Path $PSScriptRoot 'app.manifest')), ('-win32icon:' + (Join-Path $PSScriptRoot 'assets\AA.ico')), ('-out:' + $candidate)) + $resources + $references + $sources)
+$launcherStage = New-Stage
+$launcherName = $cleanupName + ' Launcher.exe'
+$launcherCandidate = Join-Path $launcherStage $launcherName
+& (Join-Path $sharedRoot 'Build-Launcher.ps1') -AppRoot $PSScriptRoot -AppBinary $candidate -Output $launcherCandidate
 $target = Join-Path $OutputDirectory $exeName
 Install-Binary $candidate $target $stage
+Install-Binary $launcherCandidate (Join-Path $OutputDirectory $launcherName) $launcherStage
 
 if ($OutputDirectory -ne $PSScriptRoot) {
     foreach ($item in @('assets', 'README.md', 'CHANGELOG.md', 'NOTICE.md', 'Anvil Aide.exe.config')) { Copy-PayloadItem -Source (Join-Path $PSScriptRoot $item) -Destination (Join-Path $OutputDirectory $item) }

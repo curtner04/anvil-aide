@@ -93,6 +93,13 @@ namespace AnvilAide.App
             Get<Button>("Play120").Click += (s, e) => Pause(120);
             Get<Button>("ResumeButton").Click += (s, e) => Context.Run(RemoteCommands.Resume);
             Get<Button>("BannerResume").Click += (s, e) => Context.Run(RemoteCommands.Resume);
+            Get<Button>("BannerTeach").Click += (s, e) =>
+            {
+                var teach = Pages.OfType<TeachPage>().FirstOrDefault();
+                if (teach == null) return;
+                SelectTab(teach.Title);
+                teach.PickNewestUnknown();
+            };
 
             if (host == null)
             {
@@ -116,6 +123,7 @@ namespace AnvilAide.App
                 AddPage("TabMounts", new MountsPage(Context));
                 AddPage("TabClan", new ClanPage(Context));
                 AddPage("TabWar", new WarPage(Context));
+                AddPage("TabTeach", new TeachPage(Context));
                 AddPage("TabPhone", new PhonePage(Context));
                 AddPage("TabSettings", new SettingsPage(Context));
                 AddPage("TabLog", new LogView(Context));
@@ -474,6 +482,9 @@ namespace AnvilAide.App
             bool attention = !string.IsNullOrEmpty(s.Attention) || s.State == "attention";
             Get<Border>("Banner").Visibility = attention ? Visibility.Visible : Visibility.Collapsed;
             if (attention) Get<TextBlock>("BannerText").Text = string.IsNullOrEmpty(s.Attention) ? "Open the Log tab for details." : s.Attention;
+            bool unknownScreen = attention && !Context.IsDemo && s.Attention != null
+                && (s.Attention.IndexOf("does not know", StringComparison.OrdinalIgnoreCase) >= 0 || s.Attention.IndexOf("unknown screen", StringComparison.OrdinalIgnoreCase) >= 0);
+            Get<Button>("BannerTeach").Visibility = unknownScreen ? Visibility.Visible : Visibility.Collapsed;
             string title = (Context.IsDemo ? "Anvil Aide (demo)" : "Anvil Aide") + (attention ? " - needs you" : "");
             if (Window.Title != title) Window.Title = title;
             if (tray != null) tray.Update(s.Running, attention);

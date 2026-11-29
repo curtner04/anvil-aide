@@ -79,7 +79,7 @@ public static partial class Tests
     }
 
     /// <summary>Every tap of an Auto Forge run is one of these targets (the popup's own Keep / Filter / hammers / Continue controls are never in the catalog).</summary>
-    static readonly string[] AutoTargets = { "Home.AutoForge", "AutoForge.Start", "AutoForge.Close", "Home.AutoForgeStop", "ForgedItem.Equip", "ForgedItem.Sell", "Home.Anvil", "Home.WaitingItem" };
+    static readonly string[] AutoTargets = { "Home.AutoForge", "AutoForge.Start", "AutoForge.Close", "Home.AutoForgeStop", "ForgedItem.Equip", "ForgedItem.Sell", "Home.Anvil", "Home.WaitingItem", "Home.WaitingStack" };
 
     static void AutoAssertSafe(string label, BattEnv env, string owner = "forge")
     {
@@ -540,13 +540,13 @@ public static partial class Tests
         // ---- the hammers are at the reserve before the crowns are enough: it says so, buys nothing, looks again later
         {
             AutoGame game;
-            ForgeWorld w = UpgradeAutoWorld(out game, g => "tier2", tweak: s => { s.ForgeUpgrade.KeepCrowns = 400000; s.Forge.ReserveHammers = 15000; });
+            ForgeWorld w = UpgradeAutoWorld(out game, g => "tier2", tweak: s => { s.ForgeUpgrade.KeepCrowns = 400000; s.ForgeUpgrade.ReserveHammers = 15000; });
             TaskOutcome o = UpgradeAutoTask(game).Run(w.Env.Ctx);
             Check(ForgeTaps(w).SequenceEqual(new[] { "Home.ForgeLevel", "Close", "Home.AutoForge", "AutoForge.Start", "Home.AutoForgeStop" }) && game.Hammers >= 15000 && game.Stops == 1,
                 "Reserve 15,000: the run is stopped above it, nothing is bought [" + Join(ForgeTaps(w)) + "] (" + game.Hammers + " left)");
             Check(o.Status == TaskStatus.Done && o.Summary.Contains("reserve") && o.Summary.Contains("Tier Up needs 431k") && o.NextDueUtc.HasValue && Math.Abs((o.NextDueUtc.Value - w.Sim.Clock.Now - ForgeUpgradeTask.BlockedRecheck).TotalMinutes) < 2, "...it says the hammers are at the reserve and looks again in 2 hours (" + o.Summary + ")");
 
-            w = UpgradeAutoWorld(out game, g => "tier2", tweak: s => { s.ForgeUpgrade.KeepCrowns = 400000; s.Forge.ReserveHammers = 15240; });
+            w = UpgradeAutoWorld(out game, g => "tier2", tweak: s => { s.ForgeUpgrade.KeepCrowns = 400000; s.ForgeUpgrade.ReserveHammers = 15240; });
             o = UpgradeAutoTask(game).Run(w.Env.Ctx);
             Check(ForgeTaps(w).SequenceEqual(new[] { "Home.ForgeLevel", "Close", "Home.AutoForge", "Close" }) && game.Starts == 0 && o.Summary.Contains("not possible") && o.Summary.Contains("reserve"),
                 "Hammers within two batches of the reserve: the popup is closed unchanged, Start is never tapped [" + Join(ForgeTaps(w)) + "] (" + o.Summary + ")");

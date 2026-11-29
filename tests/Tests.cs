@@ -181,6 +181,23 @@ public static partial class Tests
             }
             return 0;
         }
+        if (a[0] == "--probe-classify")
+        {
+            // --probe-classify <png> ...: the screen each frame is classified as, the front waiting card's left edge, and the Home crown and hammer readings.
+            var ocr = new WindowsOcr();
+            var cls = new AnvilAide.Game.ScreenClassifier(ocr);
+            for (int i = 1; i < a.Length; i++)
+            {
+                Frame f = Frame.FromPng(a[i]).Normalise();
+                AnvilAide.Game.FrameFacts facts;
+                AnvilAide.Game.Classification c = cls.Classify(f, out facts);
+                AnvilAide.Game.CrownsInfo crowns = AnvilAide.Game.Readers.HomeCrowns(f, ocr);
+                AnvilAide.Game.HammerInfo hammers = AnvilAide.Game.Readers.Hammers(f, ocr);
+                Console.WriteLine(Path.GetFileName(a[i]) + ": " + c.Id + " (" + c.Confidence.ToString("F2") + ") waiting " + c.ItemWaiting + ", card left " + AnvilAide.Game.ScreenClassifier.WaitingCardLeft(facts)
+                    + "; crowns " + crowns.Crowns + " (" + string.Join("; ", crowns.Notes) + "); hammers " + hammers.Count + " (" + string.Join("; ", hammers.Notes) + ")");
+            }
+            return 0;
+        }
         if (a[0] == "--probe-dark")
         {
             // --probe-dark <png> <x> <y> <w> <h>: the dark-ink line readings (mask alone and behind a context word).

@@ -17,7 +17,8 @@ namespace AnvilAide.Engine
 
         public static List<RemoteTask> Tasks(IEnumerable<TaskView> views)
         {
-            return views.Select(v => new RemoteTask
+            // Taught routines (0.6.0) live on the Teach tab: they have no switch and never run on a schedule, so the task lists leave them out.
+            return views.Where(v => v.Id != TaskIds.Taught).Select(v => new RemoteTask
             {
                 Id = v.Id, Name = v.Name, Enabled = v.Enabled, Running = v.Running,
                 NextDueMs = v.Enabled ? Epoch.Ms(v.NextDue) : null,

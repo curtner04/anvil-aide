@@ -257,10 +257,11 @@
   <!-- Attention banner -->
   <Border x:Name="Banner" Grid.Row="2" Visibility="Collapsed" Background="{DynamicResource BannerBg}" CornerRadius="8" Padding="14,10" Margin="0,0,0,10">
    <Grid>
-    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
     <Border Width="24" Height="24" CornerRadius="12" Background="#FFFFFF" VerticalAlignment="Center" Margin="0,0,12,0"><TextBlock Text="!" FontWeight="Bold" FontSize="15" Foreground="#8C231C" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
     <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Text="Anvil Aide needs you" FontWeight="Bold" Foreground="#FFFFFF"/><TextBlock x:Name="BannerText" TextWrapping="Wrap" Foreground="#FFFFFF"/></StackPanel>
-    <Button x:Name="BannerResume" Grid.Column="2" Content="Resume" Style="{StaticResource Banner}" Margin="12,0,0,0" VerticalAlignment="Center" ToolTip="Clear the alert and let Anvil Aide continue"/>
+    <Button x:Name="BannerTeach" Grid.Column="2" Content="Teach this screen" Style="{StaticResource Banner}" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Open the Teach tab with the newest picture of the unknown screen, to pick its close button"/>
+    <Button x:Name="BannerResume" Grid.Column="3" Content="Resume" Style="{StaticResource Banner}" Margin="12,0,0,0" VerticalAlignment="Center" ToolTip="Clear the alert and let Anvil Aide continue"/>
    </Grid>
   </Border>
 
@@ -274,6 +275,7 @@
    <TabItem x:Name="TabMounts" Header="Mounts"/>
    <TabItem x:Name="TabClan" Header="Clan"/>
    <TabItem x:Name="TabWar" Header="War"/>
+   <TabItem x:Name="TabTeach" Header="Teach"/>
    <TabItem x:Name="TabPhone" Header="Phone"/>
    <TabItem x:Name="TabSettings" Header="Settings"/>
    <TabItem x:Name="TabLog" Header="Log"/>

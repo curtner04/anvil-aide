@@ -91,7 +91,7 @@ namespace AnvilAide.Game
     /// diagnostics picture. Three gem-risk refusals in a row switch the asking task off until <see cref="Resume"/>.
     /// This class is the one place that may build an input-enabled device (see <see cref="ForAdb"/>).
     /// </summary>
-    public sealed class SafeInput
+    public sealed partial class SafeInput
     {
         /// <summary>The margin around a target that is searched for pink gem pixels.</summary>
         public const int GemMargin = 12;

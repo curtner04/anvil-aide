@@ -243,6 +243,9 @@ popup (choose Hatch, never anything gem-priced) → reveal screen (wait until st
 (540,960)) → slot "Empty" → tap slot → start an egg (Hatch) if an egg is available; if no eggs,
 record "No eggs" and set a long recheck. Never touch Slot +1.
 
+Since 0.6.1 (§33) an empty slot can instead get the lowest or the rarest egg, picked from the Pets list, and the rarest egg can be
+lined up for a chosen war day.
+
 ## 8. Scheduler & rounds (close/reopen BlueStacks)
 Deadlines: eggL, eggR, research, offlineCap (collection age), dailyReset (00:00 UTC), clanScan,
 pvp, skills, forge. Each deadline stores the observed timer, observation time and source.
@@ -693,7 +696,16 @@ that keeps me strong." The dashboard's forge switch therefore became two chores,
     not parked, and forging for crowns is on. `ForgeUpgradeTask.DecideOpenPopup` decides it and each popup the game then opens by itself (`HandlePopups`, no
     tap on the stack, schedule not booked); otherwise the popup stays for the owner as before. After an item
     is opened the anvil counts as clear only when a second look 0.7 s later also shows no card (the next card of the stack may be on its way). Auto forge gear's
-    own `HomeWithoutWaitingItem` does the same with the same limit.
+    own `HomeWithoutWaitingItem` does the same with the same limit. 0.5.6 (live 2026-11-26, `research\live-w27`): about 18 kept items put the front card at
+    x 370, left of `WaitingCardMinX` (then 380), so the forge upgrade skipped forging for crowns for 16 hours ("the hammer count could not be read").
+    `WaitingCardMinX` is 330 (room for about 25 cards), and `ForgeTask.OpenWaitingItem` taps `Catalog.Home.WaitingCardFor(frame)`: `Home.WaitingItem`
+    (x 500), or `Home.WaitingStack` (x 440, same verification) when only that one lands on the front card.
+    0.5.7 (live 2026-11-27 18:02, `research\live-w27\w27-start-refused-stack.png`): the game ended a run because its stack was full, the look right after
+    it did not see the stack yet, and Start left the game on Home with the stack showing. `StartRun` now treats "Home with a waiting card, twice 0.7 s apart"
+    after Start as the game refusing to forge past a full stack (`Watch.StackRefused`; the run is not counted): `Go` sorts the stack (`SortWaitingItems`),
+    reads the hammers and crowns again, checks the goal and the reserve, and taps Start again, at most `MaxStackRetries` (2) times; then it ends with a
+    plain stop reason, not Blocked. 0.5.8: the count is of refusals in a row; a Start that runs resets it (the game fills its stack after about every run,
+    live 2026-11-27 20:14). Any other Home or popup after Start is still "Start was tapped but the game did not show a running Auto Forge".
   - **The game closed during a run.** A `Landscape` frame (BlueStacks' launcher: the game crashed or was closed) during the watch or the stop is confirmed on
     three more looks (about 2 s; a passing wide frame is not a closed game). Then the run is over with the game: no stop tap (nothing to tap), no Attention
     (nothing spends hammers any more), `res.GameClosed`, the outcome Blocked with "The game closed during the Auto Forge run (about N hammers used); the run ended
@@ -714,9 +726,14 @@ that keeps me strong." The dashboard's forge switch therefore became two chores,
     needs them"; needs `auto-forge` and `forge-decision`, which the engine derives with it). When the next Tier Up block cannot be paid
     (blue button but price plus one printed unit plus KeepCrowns is above the balance, or a grey Tier Up whose crown price is readable and
     plausible) the panel is closed with its verified X, `AutoForgeRun` runs with the crown goal "crowns >= price + one unit + KeepCrowns"
-    (no `HammersPerRun` limit: the reserve, a 15 minute limit and at most 6 runs per task run bound it), and the panel is opened again so the
+    (0.5.7: its own limits, `ForgeUpgrade.ReserveHammers` and `ForgeUpgrade.HammersPerRun`, Settings "Hammers to keep" and "Hammers per run" on its
+    card; the owner 2026-11-27: "If forge upgrade follows the hammer limits then those options should be there, too", then "I don't want auto forge to
+    follow the same hammer rules. Progressing the forge should always take priority."). Before 0.5.7 it used Auto forge gear's `Forge.ReserveHammers`;
+    now both are 0 by default (no reserve, no run limit) and never copied from Auto forge gear. The reserve, the run limit, a 15 minute limit
+    (`ForgeTime`) and at most 6 runs per task run bound it; a run that reached its hammer limit looks again in 20 min, one that ran out of time with
+    hammers left goes on in the next round (`ForgeOnRecheck`, 1 min), and the panel is opened again so the
     existing verified Tier Up / Start Upgrade flow reads and presses. Once the upgrade has started nothing forges for crowns any more (Auto
-    forge gear keeps its own schedule). Hammers at the reserve first: it says so and looks again in 2 h; time ran out first: 20 min; no
+    forge gear keeps its own schedule). Hammers at the reserve first: it says so and looks again in 2 h; time ran out first: the next round (0.5.7; was 20 min); no
     crown balance read: the Auto button is not tapped. Off, or a guard off: the block is not bought and it looks again in 2 h, as before.
     **A grey button whose price was not read (0.3.9).** Live 2026-11-14 at level 22 the grey Tier Up's red price was not read and 0.3.8 only
     waited ("the upgrade button is grey (not enough crowns?)") while the owner forged by hand. Now a grey Tier Up or grey Start Upgrade with the
@@ -727,7 +744,9 @@ that keeps me strong." The dashboard's forge switch therefore became two chores,
     is read (the run watches the top bar's crowns). The reader reads the price beside a grey Start Upgrade too (not seen in the game yet).
 - **Review hardening (0.3.0, same day).** A five-lens adversarial review (verified by skeptics) led to:
   - Forge upgrade amounts: the Tier Up price and the crown balance need 2 agreeing OCR attempts, a strict plurality and no rival
-    value that 2 attempts also read; the price must agree with the amount in the button's own words; any price under 1000 or
+    value that 2 attempts also read (0.5.6: readings whose 1s and 7s contradict the printed glyphs are left out first, since OCR read
+    "77.1k" as "11.1k"; see SCREENS.md, the top bar's crowns; 0.5.7: when the five usual attempts settle nothing, six more are read and the
+    vote runs over all eleven, since "76.6k" came back empty three times, once right and once as "16.6k"); the price must agree with the amount in the button's own words; any price under 1000 or
     without its unit letter beside a balance printed with one is unread; the price is judged at price + one printed unit; a price
     never falls within one run at the same level. The amount regex is atomic ("144kl" is unread, not 14). An unknown screen after
     a press is Attention with that frame, and `Close()` keeps the Attention when the walk Home fails; an unknown claim publishes
@@ -1042,6 +1061,10 @@ calculated properly."
 - **UI**: Settings > Stat goals > My build (Follow my weapon / Ranged / Melee), applied before the goal list, which refuses a goal on the other
   build's damage stat. The Pets page names the build above its goal weights.
 
+### Startup and updates
+
+A cold start enters the shared launcher when it is installed. The running app owns its existing single-instance mutex. A candidate signals readiness after the engine starts and the window renders. Demo, self-test and Restart continue through their existing app paths. The update store is separate from emulator and settings data.
+
 ## 28. Mounts: the best mount for the build (0.5.0)
 
 The owner, 2026-11-25: "Can I get a 'mount finder' so to speak like we have the 'Pets' option that will find the best mount for my current build".
@@ -1117,3 +1140,93 @@ Same for Pets." and "Locking just requires pressing the lock icon at the top rig
 - **Tests**: `tests\Tests.AutoLock.cs`: `AutoLockReading` (padlock on the live popups, the share maths, settings and guards), `AutoLockTargets`
   (guards, refusals on locked popups, forbidden zones) and `AutoLockTask` (the 121-mount grid with Auto lock: one press per unlocked mount with a
   top roll, none without the guard, none with Auto lock off).
+
+## 31. The Log page's task filter (0.5.7)
+
+The owner, 2026-11-27: "The log is kinda messy to look for anything. Can that have task-based filters?"
+
+- **Topics**: `Tasks\LogTopics.Of(message, runningTask)` gives every line a topic when the engine takes it into its ring (`EngineHost.OnLog`,
+  `LogLine.Topic`). "Task <id>: ..." and "<task name>: ..." lines belong to that task; "Round done:" and "The round ..." to Rounds; "Passive
+  watch" to Passive watch; adb, capture, phone access, commands and "Anvil Aide <version> starting" to App and device (also during a task);
+  any other line to the task that was running when it was written (a refused tap), else Other. The line text is unchanged, so the log files
+  and the phone's log page are as before; an engine without topics (null) is classified by the page itself.
+- **Page**: `App\Pages\LogView`: a **Show** list (Everything, every task in round order, Rounds, Passive watch, App and device, Other) and a
+  **Warnings and errors only** switch. The page keeps up to 6,000 lines of every topic and shows the newest 1,500 that pass; changing the filter
+  rebuilds the list from what it kept. Copy log copies the lines shown. The engine's ring holds 2,000 lines (was 500).
+- **Tests**: `tests\Tests.Live27.cs`: real lines of 2026-11-27 and the topic each gets, and the list of topics.
+
+## 32. Teach: routines and screens taught by showing (0.6.0)
+
+The owner, 2026-11-28: "Can we implement a "teach me" concept like what is in Bastion Aide?"; then "By hand for now is fine until we can
+confirm they're working", "I want to be able to drag the tasks to perform in the order I arrange them in", the first routine "collecting
+the event tokens from the bottom of the shop", and "1 yes. 2 approve carve out". The rules are AGENTS.md's third exception and the Shop
+carve-out.
+
+- **Files** (`Teach\TeachStore`, under `data\taught`, carried by Export / import with the data folder): one folder per routine
+  (`routine.json`, `recording.json`, `frames\NNN.png` and `NNN-earlier.png`), `order.json` (the Run all order) and
+  `screens\screens.json` with each taught screen's example frame. Deleted routines move to `_deleted`.
+- **Recording** (`Teach\TeachRecorder`, `Teach\Touches`): `AdbTouchSource` runs `getevent -lt` on the selected instance and
+  `GeteventParser` turns its lines into taps, swipes and holds in 1080x1920 reference coordinates (`TouchGeometry` from `getevent -lp`,
+  `wm size` and `dumpsys input`). Nothing is sent. A ring of captures keeps the frame finished at least 40 ms before each touch and one about
+  0.9 s earlier. While recording, rounds and the passive watch are held (`EngineHost.Recording`) and Run now is refused.
+- **Drafting** (`Teach\Drafter`): each touch is classified on its frame. Holds are dropped. Taps on catalog buttons become that Target
+  (guarded Targets, those that spend tickets or hammers, are dropped). Other taps keep a 96 px picture of the button (`Verify`, ±30 px
+  slack). A step on an Unknown screen needs at least two steady anchors (`Pictures.PickAnchors`: 64 px cells with luma std ≥ 28, NCC ≥ 0.97
+  with the earlier frame, ≥ 180 px from the touch, ≥ 220 px apart). Shop steps get their carve (`open-shop`, `shop-scroll`, `shop-token`).
+  Every drafted step must pass `RoutineCheck.Try` on its own frame, so a tap next to Buy, a price or a gem is never drafted.
+- **Status**: draft → rehearsed (`RoutineCheck.Rehearse`: every switched-on step is a dry run on a `FakeDevice` of its recorded
+  frame) → approved (`RoutineCheck.Approve`, only from rehearsed). `TaughtRoutine.Changed()` (a step switched or reordered) goes back to
+  draft. Renaming does not.
+- **Live taps** (`Game\SafeInput.Taught.cs`): `RunTaught`, `TapTaught`, `DragTaught`. Structure first (no frame needed): holds and the
+  carve rules (in the Shop only `shop-token` taps and `shop-scroll` swipes; `open-shop` only inside `Catalog.ShopNav` on a non-Shop
+  screen). Then on a fresh frame: the screen (a known one with trusted confidence, or Unknown with every anchor matching), the button
+  picture (the tap follows its offset), forbidden zones (the carve may cross only `ShopNav` or `ShopBody`), pink gem pixels (12 px margin,
+  60 px for `shop-token`), and the words near the point (`TeachWords.Refusal`, 360x170; `ShopTokenProblem` for the token: Free / Collect /
+  Claim, no price, no spending word).
+- **Taught screens** (`Teach\ScreenTeacher`): from a saved Unknown diagnostics frame, the owner picks the close button and names it. It is
+  refused when the screen is known or already taught, the point is in a forbidden zone or by a gem, the screen shows a price, risky words
+  are near the point, fewer than two anchors exist, the pictures also match a saved sample of a known screen, or a dry-run close fails. The
+  classifier checks taught screens only after nothing known matched and still answers Unknown (`Classification.Taught`). Only
+  `SafeInput.TapTaughtClose` taps it, on its own screen, once per screen in a navigator walk (the same taught screen again stops the walk)
+  and up to three times in a taught run.
+- **Running** (`Tasks\TaughtTask`, id `taught`, last in the round order, hidden from the Dashboard and the phone): due only while its queue
+  holds routines, filled by the Teach tab's Run or Run all (approved routines only) and started at once. Each step waits for its screen
+  (at least 20 s, or three times the owner's own pause, at most 2 min), closing taught popups on the way. A missing screen or a refusal stops the
+  run, clears the queue and saves the frame. The game is left on Home.
+- **Page**: `App\Pages\TeachPage` (the Teach tab): Record, the routine list (drag to order, Run all), the routine card (Rehearse,
+  Approve, Run, the steps with switches and drag handles, what was left out, rename, delete), and Taught screens (pick a recent Unknown
+  frame, click its close button, name it). The attention banner shows **Teach** when a round stopped at an unknown screen.
+- **Tests**: `tests\Tests.Teach.cs`, offline: synthetic frames, a point-answering text recogniser and `FakeDevice`. It covers word lists,
+  pictures, drafting, rehearsal and approval, live refusals (words, price, gem, wrong screen, changed button, holds, flicks, the Shop
+  icon), every Shop carve-out rule, the token check, a sweep of the real Shop capture, taught screens and the navigator, the recorder,
+  the store and the task.
+
+## 33. Egg order and the war-day line-up (0.6.1)
+The owner, 2026-11-28: "Eggs task options should include to hatch lowest quality eggs first, which would be nice for war days when eggs are an
+objective. Also ... line up the heaviest egg we have so it hatches at the start of a war day that has eggs as an objective, and we could
+specify if we want that on day 3 or 5". Heaviest = the rarest. Captures: `research\live-w28\eggs` (SCREENS "Eggs in the Pets list").
+- **Options** (`EggOptions`, the Eggs card under WHICH EGG): `Order` = `game` (the slot's own offer, 0.6.0's behaviour and the default),
+  `lowest` or `rarest`; `OrderOnWarDaysOnly` (the order applies only while one of the war days runs); `LineUpForWar`; `WarDays` (1..6,
+  default 3, edited as "3, 5").
+- **Picking from the list** (`EggTask.FromList`): rarest = drag to the top, then down until `Readers.EggCells` sees an egg, take the
+  first; lowest = drag to the end, then up, take the last. Each drag is the 900 ms fling (about 480 px, less than the 732 px viewport, so
+  no egg row is passed unseen); `PetGridStill` is the top or the end. Tap `Catalog.Pets.Egg(cell)` (the verifier needs an egg cell
+  within 4/8 px and an uncovered grid), read the popup, press only the verified `EggPopup.Hatch`. Slots full or an unreadable popup:
+  close with the X. No egg in the list: "no eggs" and the 6-hour recheck, as before.
+- **Calendar** (`EggPlan`, no input): day 1 = the running day's end minus its number of days (or "Next War begins in" after a war);
+  wars repeat weekly; a reading older than 15 days is not used. The calendar needs the clan war reading (ClanWar task, off by default);
+  without it the line-up waits and the Dashboard says so.
+- **Line-up**: for the next chosen day that has not started (while day 3 runs, day 4 or 5, or next week's day 3), an empty slot gets
+  the rarest egg when the usual egg and then the rarest one would finish after the day starts, and the
+  rarest started now is ready at least 2 hours before the day ends (`EggPlan.TimeToLineUp`). The game order checks this after reading
+  the slot's own offer (the offer is closed with its X). The rarest egg's rarity and hatch time are read from its popup when the day is
+  within 3 days and the last look is older than a day (a read-only open and close). Hatch times seen are kept per rarity; unseen ones
+  are the base times scaled by the seen hatch speed. The slot it went into is the one that turned from Empty to a timer.
+- **Holding**: a ready lined-up egg is not hatched before its day; the next run is due when the day starts, and then it is hatched first.
+  An empty lined-up slot (hatched by hand) or a day that is over ends the line-up. `EggStatus` carries the line-up, the seen hatch
+  times and `Plan`, the Dashboard's line.
+- **Safety**: no new kind of tap beyond opening an egg's popup from the grid; Hatch stays word- and colour-verified, Skip and Slot +1
+  stay forbidden, and the popup's X closes anything else.
+- **Tests**: `tests\Tests.EggOrder.cs`: `EggOrderReading` (cells on the W28 captures, the slots-full popup, the target), `EggPlan` (options,
+  calendar, line-up maths, estimates) and `TasksCoreEggOrder` (CoreSim: rarest, lowest, war days only, slots full, no eggs, dry run,
+  line-up, too early, the peek, no calendar, holding, hatching on the day).

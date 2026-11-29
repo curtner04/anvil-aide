@@ -121,7 +121,7 @@ public static partial class Tests
             }
             flagged.Sort(StringComparer.Ordinal);
             Check(seen > 200 && running >= 15 && popups >= 8 && homes >= 10, "The sweep covered " + seen + " research frames, " + running + " running, " + popups + " forged-item popups, " + homes + " Home");
-            Check(flagged.SequenceEqual(new[] { "w11-anvilwait-home-item-waiting-you-died.png", "w11-anvilwait-home-item-waiting.png", "w19-anvil-stack-home.png" }), "Only the two waiting frames and the stack are recognised as an item waiting on the anvil (" + string.Join(", ", flagged) + ")");
+            Check(flagged.SequenceEqual(new[] { "w11-anvilwait-home-item-waiting-you-died.png", "w11-anvilwait-home-item-waiting.png", "w19-anvil-stack-home.png", "w27-anvil-stack-18-home.png", "w27-start-refused-stack.png" }), "Only the two waiting frames and the three stacks are recognised as an item waiting on the anvil (" + string.Join(", ", flagged) + ")");
         }
 
         // ---- 2026-11-19: the stack of kept targets an Auto Forge run with "Continue forging" leaves is centred on the anvil, so its front card sits further left

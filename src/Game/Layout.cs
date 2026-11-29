@@ -74,6 +74,9 @@ namespace AnvilAide.Game
         /// <summary>The tap box on the front card (tap at 500,1535): on the card and clear of its red dot both for one card (x 468..611) and for a stack of kept items,
         /// whose front card moves left as the stack grows (x 399..541 with about a dozen, live 2026-11-19, research\live-w19\anvil-stack).</summary>
         public static readonly Rect HomeWaitingCardTap = new Rect(470, 1480, 60, 110);
+        /// <summary>The tap box on the front card of a large stack (tap at 440,1535, 0.5.6): with about 18 kept items the front card is at x 370..512 (live 2026-11-26),
+        /// left of the x 500 tap's reach. It covers front cards from x 328 to 420; the x 500 box covers 388 to 480.</summary>
+        public static readonly Rect HomeWaitingStackTap = new Rect(410, 1480, 60, 110);
 
         // ---- Pets
         public static readonly Rect PetSlotLeft = new Rect(350, 1380, 125, 150);

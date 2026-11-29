@@ -27,6 +27,7 @@ namespace AnvilAide.App
         [STAThread]
         public static int Main(string[] args)
         {
+            using var readiness = LaunchReadiness.Open(AppIdentity.Code);
             try
             {
                 if (args.Length > 0 && args[0] == "--version") { WriteOut(Release.Version); return 0; }
@@ -36,6 +37,7 @@ namespace AnvilAide.App
                 if (args.Length == 3 && args[0] == AppRestart.Argument) AppRestart.WaitForParent(args[1], args[2]);
 
                 bool demo = args.Contains("--demo") || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(DemoVariable));
+                if (!demo && args.Length == 0 && LaunchReadiness.TryOpenLauncher("Anvil Aide")) return 0;
                 if (demo) UseDemoData();
 
                 using (var mutex = new Mutex(false, demo ? @"Local\AnvilAide.App.Demo" : @"Local\AnvilAide.App"))
@@ -51,8 +53,9 @@ namespace AnvilAide.App
                         app.DispatcherUnhandledException += (s, e) =>
                         {
                             Log.Error("Unhandled UI error", e.Exception);
-                            MessageBox.Show(e.Exception.Message, "Anvil Aide");
                             e.Handled = true;
+                            if (readiness.Waiting) app.Shutdown(1);
+                            else MessageBox.Show(e.Exception.Message, "Anvil Aide");
                         };
 
                         // The engine is built before the window; if it cannot start, the window explains why instead of the app disappearing.
@@ -68,6 +71,7 @@ namespace AnvilAide.App
                         catch (Exception ex)
                         {
                             Log.Error("The engine could not start", ex);
+                            if (readiness.Waiting) return 1;
                             engineError = ex.Message + Environment.NewLine + Environment.NewLine + ex;
                         }
 
@@ -76,6 +80,7 @@ namespace AnvilAide.App
                         try
                         {
                             var window = new AppWindow(host, engineError, demo);
+                            if (readiness.Waiting) window.Window.ContentRendered += (s, e) => readiness.Ready();
                             app.SessionEnding += (s, e) => window.AllowCloseForSessionEnd();
                             // A second launch sets this event: the running instance comes forward even when it is hidden in the tray.
                             try
@@ -102,7 +107,7 @@ namespace AnvilAide.App
             catch (Exception ex)
             {
                 Log.Error("Could not start", ex);
-                MessageBox.Show(ex.Message, "Anvil Aide could not start");
+                if (!readiness.Waiting) MessageBox.Show(ex.Message, "Anvil Aide could not start");
                 return 1;
             }
         }

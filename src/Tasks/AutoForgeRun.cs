@@ -150,7 +150,12 @@ namespace AnvilAide.Tasks
             public readonly List<KeyValuePair<DateTime, double>> Readings = new List<KeyValuePair<DateTime, double>>();
             /// <summary>Plausible whole readings taken during this run.</summary>
             public int ReadCount;
+            /// <summary>Start was tapped, but the game stayed on Home with its stack of kept items showing: it does not forge while that stack is full.</summary>
+            public bool StackRefused;
         }
+
+        /// <summary>How often one call sorts a stack the game refused to forge past and taps Start again before it gives up.</summary>
+        internal const int MaxStackRetries = 2;
 
         /// <summary>
         /// An UPPER bound of the spending rate (hammers a second): the fastest rate seen between two readings, padded by <see cref="RatePad"/>, never below one
@@ -228,12 +233,50 @@ namespace AnvilAide.Tasks
 
             DateTime began = ctx.Clock.UtcNow;
             double usedSoFar = 0;
+            int stackRetries = 0;
             for (int run = 0; ; run++)
             {
                 var w = new Watch { StartHammers = hammers.Value, UsedBefore = usedSoFar };
                 Frame frame; Classification seen;
                 // ---- from Home: Auto button, popup, Start
-                if (!StartRun(ctx, spec, w, hammers.Value, res, out frame, out seen)) return;
+                if (!StartRun(ctx, spec, w, hammers.Value, res, out frame, out seen))
+                {
+                    if (!w.StackRefused) return;
+                    // the game would not forge with its stack of kept items full: the stack is sorted (each item decided as usual) and Start is tapped again
+                    if (++stackRetries > MaxStackRetries)
+                    {
+                        string why = "the game still did not forge after its stack of kept items was sorted " + MaxStackRetries + " times";
+                        if (res.Runs > 0) res.StopReason = why; else { res.NotStarted = true; res.WhyNot = why; }
+                        return;
+                    }
+                    ctx.Info("The game did not start its Auto Forge: its stack of kept items is full. Sorting the stack, then starting again.");
+                    Frame sh; Classification sc = BattleSupport.Look(ctx, out sh);
+                    if (!SortWaitingItems(ctx, popups, st, res, res.Runs > 0, ref sh, ref sc)) return;
+                    if (!BattleSupport.Trusted(sc, ScreenId.Home) || sc.ItemWaiting)
+                    {
+                        string why = "the game is not back on Home with its anvil showing after the stack was sorted (" + sc.Id + ")";
+                        if (res.Runs > 0) res.StopReason = why; else { res.NotStarted = true; res.WhyNot = why; }
+                        return;
+                    }
+                    double? h3 = ReadHammers(ctx, sh);
+                    if (!h3.HasValue)
+                    {
+                        const string why = "the hammer count could not be read after the stack was sorted, and hammers that cannot be counted are not spent";
+                        if (res.Runs > 0) res.StopReason = why; else { res.NotStarted = true; res.WhyNot = why; }
+                        return;
+                    }
+                    hammers = h3; res.HammersAfter = h3;
+                    if (res.HammersBefore.HasValue) res.HammersUsed = (int)Math.Max(0, res.HammersBefore.Value - h3.Value);
+                    double? c3 = ReadCrowns(ctx, sh);
+                    if (c3.HasValue) { crowns = c3; res.CrownsAfter = c3; }
+                    if (spec.StopAtCrowns.HasValue && crowns.HasValue && crowns.Value >= spec.StopAtCrowns.Value) { res.GoalReached = true; res.StopReason = "the crown goal was reached"; return; }
+                    if (hammers.Value - spec.ReserveHammers <= 2 * DefaultBatch) { res.ReserveReached = true; res.StopReason = "the hammers are at the reserve"; return; }
+                    run--;
+                    continue;
+                }
+                // the run started: the next full stack is a new one (live 2026-11-27 20:14: the game fills its stack of 18 every 1.5 min or so, and a pass stopped
+                // "after its stack of kept items was sorted 2 times" although each sort let the game forge again); only refusals in a row count
+                stackRetries = 0;
                 // the first batch is spent at once: the believed count starts one batch below the count on Home
                 w.RunStart = ctx.Clock.UtcNow; w.Believed = hammers.Value - w.Batch; w.HammersAt = w.RunStart; w.CrownsLow = crowns;
                 w.Readings.Add(new KeyValuePair<DateTime, double>(w.RunStart, hammers.Value));
@@ -427,17 +470,40 @@ namespace AnvilAide.Tasks
             }
             if (!start.Sent) { res.DryRun = true; res.WhyNot = "Dry run: the Start tap was recorded but not sent, so nothing more is done."; return false; }
             // Start was sent: a run may be going from here on, whatever the screens show next (the report and the history say so)
+            bool startedBefore = res.Started;
             res.Started = true; res.Runs++;
 
             WaitResult running = ctx.Input.WaitFor(new[] { ScreenId.AutoRunning, ScreenId.ForgedItem }, TimeSpan.FromSeconds(6));
+            Classification lastSeen = running.Last; Frame lastFrame = running.Frame;
             if (!running.Matched)
             {
-                if (BattleSupport.Trusted(running.Last, ScreenId.Home) || BattleSupport.Trusted(running.Last, ScreenId.AutoForge))
+                if (BattleSupport.Trusted(lastSeen, ScreenId.Home) && lastSeen.ItemWaiting)
                 {
-                    res.Failure = new TaskOutcome { Status = TaskStatus.Blocked, Summary = "Start was tapped but the game did not show a running Auto Forge (it shows " + running.Last.Id + "); stopped. If it is running, stop it with the spinning icon.", DiagnosticFile = BattleSupport.SaveFrame(ctx, running.Frame, "autoforge-not-started"), StopRound = true };
+                    // Live 2026-11-27 18:02 (research\live-w27\w27-start-refused-stack.png): the game ended its run because its stack of kept items was full, the look
+                    // right after it did not see the stack yet, and the game would not forge again with the stack full: Start left it on Home with the stack showing.
+                    // A second look confirms it is still Home (not a run that is just starting); then the caller sorts the stack and taps Start again.
+                    ctx.Sleep(PollMs);
+                    Frame again; Classification still = BattleSupport.Look(ctx, out again);
+                    if (BattleSupport.Trusted(still, ScreenId.Home) && still.ItemWaiting)
+                    {
+                        w.StackRefused = true;
+                        res.Runs--; res.Started = startedBefore;
+                        return false;
+                    }
+                    lastSeen = still; lastFrame = again;
+                    if (BattleSupport.Trusted(still, ScreenId.AutoRunning) || BattleSupport.Trusted(still, ScreenId.ForgedItem))
+                    {
+                        frame = again; seen = still;
+                        ctx.Info(spec.Purpose + ": started the game's Auto Forge (" + hammers.ToString("N0", CultureInfo.InvariantCulture) + " hammers, " + w.Batch + " at once).");
+                        return true;
+                    }
+                }
+                if (BattleSupport.Trusted(lastSeen, ScreenId.Home) || BattleSupport.Trusted(lastSeen, ScreenId.AutoForge))
+                {
+                    res.Failure = new TaskOutcome { Status = TaskStatus.Blocked, Summary = "Start was tapped but the game did not show a running Auto Forge (it shows " + lastSeen.Id + "); stopped. If it is running, stop it with the spinning icon.", DiagnosticFile = BattleSupport.SaveFrame(ctx, lastFrame, "autoforge-not-started"), StopRound = true };
                     return false;
                 }
-                res.Failure = Trouble(ctx, "Auto Forge after Start", running.Last, running.Frame);
+                res.Failure = Trouble(ctx, "Auto Forge after Start", lastSeen, lastFrame);
                 res.Failure.Summary += " If the game's Auto Forge is running, it goes on until its hammers are used up, or until you stop it with the spinning icon.";
                 res.Failure.StopRound = true;   // Start was sent: nothing else is done on a forge that may be running
                 return false;

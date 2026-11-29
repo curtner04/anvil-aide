@@ -51,8 +51,18 @@ namespace AnvilAide.Game
             var facts = new FrameFacts(frame, ocr);
             LastFacts = facts;
             Classification result = Decide(facts);
-            return result ?? new Classification(ScreenId.Unknown, 0, "no screen matched (" + facts.Dimming + ", close button y " + facts.CloseButtonY + ", nav X " + facts.NavCloseSlot + ")");
+            if (result != null) return result;
+            // A screen the owner taught (0.6.0) is looked for only when nothing known matched, so a taught screen can never take a known screen's place.
+            IReadOnlyList<AnvilAide.Teach.TaughtScreen> taught = Taught;
+            if (taught != null)
+                foreach (AnvilAide.Teach.TaughtScreen t in taught)
+                    if (t != null && t.Mismatch(frame) == null)
+                        return new Classification(ScreenId.Unknown, 0, "the taught screen '" + t.Name + "' (only its taught close button may be tapped)") { Taught = t };
+            return new Classification(ScreenId.Unknown, 0, "no screen matched (" + facts.Dimming + ", close button y " + facts.CloseButtonY + ", nav X " + facts.NavCloseSlot + ")");
         }
+
+        /// <summary>The screens taught with "Teach this screen" (0.6.0); consulted only for frames that match no known screen. Null or empty: none.</summary>
+        public IReadOnlyList<AnvilAide.Teach.TaughtScreen> Taught { get; set; }
 
         static Classification Yes(ScreenId id, double confidence, string why)
         {
@@ -319,7 +329,7 @@ namespace AnvilAide.Game
         /// The x of the front waiting card's left outline, or -1 when no waiting card is seen. One card has its outline at x 469 (live 2026-11-11). Several kept items
         /// (live 2026-11-19, research\live-w19\anvil-stack: the game's Auto Forge with "Continue forging when target equipment is found" stacks every kept target on the
         /// anvil) show as a front card with the others stacked behind it to its right, and the game centres the whole stack, so the front card moves left as the stack
-        /// grows (x 399 with about a dozen cards). The front card is searched from x <see cref="WaitingCardMinX"/> to <see cref="WaitingCardMaxX"/>, the first place
+        /// grows (x 399 with about a dozen cards; x 370 with about 18, live 2026-11-26, research\live-w27). The front card is searched from x <see cref="WaitingCardMinX"/> to <see cref="WaitingCardMaxX"/>, the first place
         /// where every mark of a card is found: both side outlines 139 px apart, the top and bottom outlines, rarity-coloured sides, the red dot at its top-right, and
         /// none of the anvil's brown on the anvil's spot.
         /// </summary>
@@ -337,8 +347,13 @@ namespace AnvilAide.Game
             return -1;
         }
 
-        /// <summary>The range searched for the front waiting card's left outline.</summary>
-        internal const int WaitingCardMinX = 380, WaitingCardMaxX = 475;
+        /// <summary>
+        /// The range searched for the front waiting card's left outline. 0.5.6: from x 330 (it was 380, and a stack of about 18 kept items, front card at x 370,
+        /// was not seen, so the hammer count stayed hidden and forging for crowns was skipped for a day). Each further card moves the front card about 6 px left;
+        /// x 330 leaves room for about 25. Every front card in this range is under one of the two tap points (<see cref="Catalog.Home.WaitingItem"/> at x 500,
+        /// <see cref="Catalog.Home.WaitingStack"/> at x 440).
+        /// </summary>
+        internal const int WaitingCardMinX = 330, WaitingCardMaxX = 475;
 
         /// <summary>
         /// Why the tap at <paramref name="tapX"/> would not land on the front waiting card clear of its red dot (at least 20 px inside its left outline and 7 px left of

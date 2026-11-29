@@ -152,7 +152,8 @@ namespace AnvilAide.Game
             }
 
             int stalls = 0, settles = 0, redXTaps = 0;
-            string lastRedX = null;
+            string lastRedX = null, lastTaught = null;
+            int taughtCloses = 0;
             Rect lastNoticeButton = new Rect(0, 0, 0, 0); int lastNoticeTop = -1;
             for (int step = 0; step <= options.MaxSteps; step++)
             {
@@ -281,6 +282,32 @@ namespace AnvilAide.Game
                     result.Steps.Add("closed a " + what + " (" + label + ")");
                     stalls = 0;
                     continue;
+                }
+
+                // A screen the owner taught with "Teach this screen" (0.6.0): its one taught close button, once per screen per walk (SafeInput.TapTaughtClose).
+                if (c.Id == ScreenId.Unknown && c.Taught != null && taughtCloses < MaxRedXTaps)
+                {
+                    string signature = "taught|" + c.Taught.Slug;
+                    if (lastTaught == signature)
+                        return Stop(result, Blocker.Stuck, "the taught screen '" + c.Taught.Name + "' stayed after its close button was tapped; it is not tapped again");
+                    InputResult t = input.TapTaughtClose(c.Taught, options.Task);
+                    if (t.Ok && !t.Sent)
+                    {
+                        result.Taps++;
+                        result.Steps.Add("would close the taught screen '" + c.Taught.Name + "' (dry run)");
+                        return Stop(result, Blocker.Stuck, "dry run: the taught close button was recorded, not sent");
+                    }
+                    if (t.Ok)
+                    {
+                        result.Taps++; taughtCloses++; lastTaught = signature;
+                        result.Steps.Add("closed the taught screen '" + c.Taught.Name + "'");
+                        Log.Info("Closed the taught screen '" + c.Taught.Name + "' with its taught close button.");
+                        Settle(options, result);
+                        stalls = 0;
+                        continue;
+                    }
+                    result.Steps.Add("the taught screen '" + c.Taught.Name + "' was not closed: " + t.Reason);
+                    if (t.Refusal == Refusal.WrongScreen) continue;
                 }
 
                 // A screen that stays unknown but shows a red X: the X leaves it (the owner, 2026-11-18: "pressing the red X will leave any screen where a red

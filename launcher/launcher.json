@@ -1,0 +1,15 @@
+{
+  "App": "AA",
+  "Name": "Anvil Aide",
+  "Repository": "curtner04/anvil-aide-downloads",
+  "TagPrefix": "anvil-aide",
+  "Mutex": "Local\\AnvilAide.App",
+  "Tray": false,
+  "Files": [
+    "NOTICE.md",
+    "assets/AA.ico",
+    "assets/AA.png",
+    "assets/templates/tree/README.txt",
+    "assets/templates/tree/glyphs.png"
+  ]
+}

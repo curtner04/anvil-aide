@@ -21,6 +21,8 @@ namespace AnvilAide.Engine
         public StateStore State;
         public KnowledgeStore KnowledgeStore;
         public FileHistory History;
+        /// <summary>Taught routines and screens (0.6.0). Null = data\taught.</summary>
+        public AnvilAide.Teach.TeachStore TeachStore;
         /// <summary>Waits inside a round (ms). Null = a real wait that Dispose and Pause can interrupt. Tests pass a fake-clock advance.</summary>
         public Action<int> Sleep;
         /// <summary>False in tests: no engine thread; the test calls <c>EngineHost.Iterate()</c> itself and manual taps run inline.</summary>

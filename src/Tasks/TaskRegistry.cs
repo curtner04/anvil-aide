@@ -21,6 +21,7 @@ namespace AnvilAide.Tasks
                 new ForgeTask(),
                 new ClanTask(),
                 new ClanWarTask(),
+                new TaughtTask(),
             };
         }
     }

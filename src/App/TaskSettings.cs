@@ -30,6 +30,17 @@ namespace AnvilAide.App
                 case TaskIds.Eggs:
                     // 0.4.1 (the owner, 2026-11-19): hatching eggs and reading the pets are separate switches; 0.5.1 puts the pet scan under the eggs.
                     f.Note("The switch collects ready eggs and starts a new egg in every empty slot. The extra slot that costs gems is never touched.");
+                    // 0.6.1 (the owner, 2026-11-28): lowest or rarest first, and the rarest egg lined up for a war day that has eggs as an objective.
+                    f.Heading("WHICH EGG");
+                    f.Choice("An empty slot gets", "The game's own offer, or an egg picked from the Pets list: the game lists eggs rarest first, so the lowest is the last one. Lowest first suits war days when hatching eggs is an objective.",
+                        new[] { EggOrders.Game, EggOrders.Lowest, EggOrders.Rarest }, new[] { "The egg the game offers", "The lowest egg first", "The rarest egg first" },
+                        s => s.Automation.Eggs.Order, (s, v) => s.Automation.Eggs.Order = v);
+                    f.Check("Only on the war egg days", "Use that order only while one of the war days below is running; on other days the slot gets the game's offer. Needs the clan war reading for the war's calendar.",
+                        s => s.Automation.Eggs.OrderOnWarDaysOnly, (s, v) => s.Automation.Eggs.OrderOnWarDaysOnly = v);
+                    f.Check("Line up the rarest egg for the war's egg day", "Starts your rarest egg early enough that it is ready when the war day starts, keeps it unhatched until then, and hatches it as the day begins. Needs the clan war reading for the war's calendar.",
+                        s => s.Automation.Eggs.LineUpForWar, (s, v) => s.Automation.Eggs.LineUpForWar = v);
+                    f.Text("War days with eggs as an objective", "Day numbers 1 to 6, for example 3 or 3, 5. Today the egg days are 3 and 5; change them if the game does.", 120,
+                        s => s.Automation.Eggs.WarDaysText(), (s, v) => s.Automation.Eggs.WarDays = EggOptions.ParseWarDays(v));
                     f.Heading("PETS");
                     f.Check("Scan my pets and recommend the best three", "Read only: opens each pet's info popup and closes it again, then the Pets tab shows the best three for your stat goals and strength. It never hatches, upgrades or equips by itself. It works with or without hatching.",
                         s => s.Automation.Pets.Enabled, (s, v) => s.Automation.Pets.Enabled = v);
@@ -59,14 +70,18 @@ namespace AnvilAide.App
                     f.Note("Upgrades the forge itself (the level on the home screen's Forge button): presses Tier Up when you can afford it, starts the upgrade, and claims the new level when its timer ends.");
                     f.Warning("Spends crowns. It never presses Skip and never touches gems: the upgrade timer is simply waited out. Off unless you turn it on.", 0);
                     f.Number("Keep at least", "A Tier Up is pressed only when your crowns stay at or above this afterwards.", "crowns", 0, 1000000000000, true, s => s.Automation.ForgeUpgrade.KeepCrowns, (s, v) => s.Automation.ForgeUpgrade.KeepCrowns = (long)v);
-                    f.Check("Forge gear for crowns when an upgrade needs them", "When a Tier Up costs more than you have, it runs the game's Auto Forge (hammers above 'Hammers to keep' only) until you can pay, buys the block, and stops forging once the upgrade has started. Auto forge gear keeps its own schedule.",
+                    f.Check("Forge gear for crowns when an upgrade needs them", "When a Tier Up costs more than you have, it runs the game's Auto Forge (hammers above 'Hammers to keep' below only) until you can pay, buys the block, and stops forging once the upgrade has started. Auto forge gear keeps its own schedule and its own limits.",
                         s => s.Automation.ForgeUpgrade.ForgeForCrowns, (s, v) => s.Automation.ForgeUpgrade.ForgeForCrowns = v);
+                    f.Number("Hammers to keep", "Forging for crowns never spends hammers below this number. 0 (the default) lets every hammer go to the forge's progress. Auto forge gear's 'Hammers to keep' does not apply here.", null, 0, 1000000, true,
+                        s => s.Automation.ForgeUpgrade.ReserveHammers, (s, v) => s.Automation.ForgeUpgrade.ReserveHammers = (int)v);
+                    f.Number("Hammers per run", "The most one forge-for-crowns run spends before it looks again (about 20 minutes later). 0 means no limit: it forges until the crowns are enough or the hammers reach 'Hammers to keep'.", null, 0, 1000000, true,
+                        s => s.Automation.ForgeUpgrade.HammersPerRun, (s, v) => s.Automation.ForgeUpgrade.HammersPerRun = (int)v);
                     return true;
 
                 case TaskIds.Forge:
                     f.Note("Forges items with your spare hammers and keeps the ones that make you stronger. It compares every item with what you wear, so My stats has to be on.");
                     f.Warning("Starts the game's own Auto Forge with your spare hammers and stops it at your limits. The game sells every item that is not one of the items you chose to keep in its Auto Forge window (Anvil Aide never changes those choices); a sold item is gone for good. Of the kept items it equips one only when the estimate says you get stronger. Skill damage and skill cooldown are not counted. Anything it cannot read or compare is left on screen for you, and it stops after every Equip until My stats has read your new gear. Off unless you turn it on.", 0);
-                    f.Number("Hammers to keep", "It never spends hammers below this number.", null, 0, 1000000, true, s => s.Automation.Forge.ReserveHammers, (s, v) => s.Automation.Forge.ReserveHammers = (int)v);
+                    f.Number("Hammers to keep", "It never spends hammers below this number. The forge upgrade does not follow it: it has its own.", null, 0, 1000000, true, s => s.Automation.Forge.ReserveHammers, (s, v) => s.Automation.Forge.ReserveHammers = (int)v);
                     f.Number("Hammers per run", "The most it forges before it waits for the next run.", null, 1, 1000000, true, s => s.Automation.Forge.HammersPerRun, (s, v) => s.Automation.Forge.HammersPerRun = (int)v);
                     f.Number("Run every", "Time between runs while you hold more hammers than you keep.", "minutes", 5, 720, true, s => s.Automation.Forge.EveryMinutes, (s, v) => s.Automation.Forge.EveryMinutes = (int)v);
                     f.Choice("Equip for", "What a kept item has to improve before it is equipped. Both combined multiplies the two (for example +5% damage and +9% survivability is +14.5%); Either one is enough when damage or survivability reaches its own minimum. An item the Gear page marks green (better: neither gets worse) is always equipped.",

@@ -143,6 +143,19 @@ namespace AnvilAide.Game
             /// </summary>
             public static readonly Target WaitingItem = new Target("Home.WaitingItem", S(ScreenId.Home), Layout.HomeWaitingCardTap, f => ScreenClassifier.WaitingCardTapProblem(f, Layout.HomeWaitingCardTap.CenterX), null,
                 "Opens the forged item that waits on the anvil (one kept item after the game closed during a run, or the front card of the stack of kept items an Auto Forge run leaves).", true);
+            /// <summary>
+            /// The same card when the stack is so large that its front card has moved left of <see cref="WaitingItem"/>'s reach (0.5.6; about 18 kept items put it at
+            /// x 370, live 2026-11-26). Verified exactly like <see cref="WaitingItem"/>, for its own tap point.
+            /// </summary>
+            public static readonly Target WaitingStack = new Target("Home.WaitingStack", S(ScreenId.Home), Layout.HomeWaitingStackTap, f => ScreenClassifier.WaitingCardTapProblem(f, Layout.HomeWaitingStackTap.CenterX), null,
+                "Opens the front card of a large stack of kept items on the anvil, whose front card sits left of Home.WaitingItem's tap.", true);
+
+            /// <summary>The waiting-card target whose tap lands on the front card of this frame: <see cref="WaitingItem"/>, or <see cref="WaitingStack"/> for a large stack.</summary>
+            public static Target WaitingCardFor(FrameFacts f)
+            {
+                return f != null && ScreenClassifier.WaitingCardTapProblem(f, Layout.HomeWaitingCardTap.CenterX) != null
+                    && ScreenClassifier.WaitingCardTapProblem(f, Layout.HomeWaitingStackTap.CenterX) == null ? WaitingStack : WaitingItem;
+            }
             /// <summary>The equipped mount's wide tile on Home (live 2026-11-25): opens the Mounts popup. Verified by the tile's black outline on its left and top edges.</summary>
             public static readonly Target Mount = new Target("Home.Mount", S(ScreenId.Home), Around(787, 1350, 60, 40),
                 V.All(V.Colour(new Rect(635, 1300, 3, 95), A.CardOutline, 0.8, "the mount tile's left outline"), V.Colour(new Rect(700, 1281, 170, 3), A.CardOutline, 0.8, "the mount tile's top outline")),
@@ -223,6 +236,22 @@ namespace AnvilAide.Game
                         if (Math.Abs(t.X - tile.X) <= 4 && Math.Abs(t.Y - tile.Y) <= 8) return null;
                     return "no pet tile at " + tile;
                 }, null, "Opens the pet's info popup.");
+            }
+
+            /// <summary>
+            /// An unhatched egg in the Pets list (<see cref="Readers.EggCells"/>, 0.6.1). The tap opens that egg's popup (the same egg popup as an empty
+            /// slot's: name, hatch time, Hatch and its X; live 2026-11-28 e03) and spends nothing; only the popup's verified blue Hatch starts the egg. Refused
+            /// unless an egg is drawn at this very place on the fresh frame (a pet tile, a half-scrolled egg or a covered grid is not tapped).
+            /// </summary>
+            public static Target Egg(Rect cell)
+            {
+                return new Target("Pets.Egg@" + cell.CenterX + "," + cell.Y, S(ScreenId.Pets), Around(cell.CenterX, cell.Y + 50, 25, 25), f =>
+                {
+                    if (Readers.PetGridCovered(f.Frame)) return "something covers the pet grid (the power toast)";
+                    foreach (Rect e in Readers.EggCells(f.Frame))
+                        if (Math.Abs(e.X - cell.X) <= 4 && Math.Abs(e.Y - cell.Y) <= 8) return null;
+                    return "no egg at " + cell;
+                }, null, "Opens that egg's popup.");
             }
         }
 
@@ -838,7 +867,7 @@ namespace AnvilAide.Game
         static readonly Zone GemBalance = new Zone("GemBalance", new Rect(640, 25, 410, 100), "crown and pink gem balances with their plus buttons (buy things with gems)");
         /// <summary>The balance with a plus button at the top left of the Skills/Pets/Tech panel (tickets, eggshells, potions).</summary>
         static readonly Zone PanelBalance = new Zone("PanelBalance", new Rect(0, 25, 230, 100), "ticket, eggshell or potion balance with its plus button");
-        static readonly Zone ShopNav = new Zone("ShopNav", new Rect(915, 1745, 140, 145), "the Shop button: never open the shop");
+        internal static readonly Zone ShopNav = new Zone("ShopNav", new Rect(915, 1745, 140, 145), "the Shop button: never open the shop");
 
         static readonly Zone[] HomeZones = {
             new Zone("AutoToggle+Skills", new Rect(610, 955, 430, 110), "AUTO OFF toggle and the equipped skill buttons: do not change"),

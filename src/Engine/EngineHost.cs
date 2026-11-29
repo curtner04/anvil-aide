@@ -26,7 +26,7 @@ namespace AnvilAide.Engine
     /// </summary>
     public sealed partial class EngineHost : IDesktopHost
     {
-        public const int LogRingSize = 500;
+        public const int LogRingSize = 2000;   // 0.5.7: 2000 (was 500), so a task filter on the Log page has more than the last few minutes to show
         public const int ChangedIntervalMs = 250;
 
         readonly EngineServices svc;
@@ -111,6 +111,7 @@ namespace AnvilAide.Engine
             history = svc.History ?? new FileHistory();
             scheduler = new Scheduler(clock, state);
             scheduler.SetTasks(svc.Tasks ?? TaskRegistry.CreateAll());
+            WireTeach();
             reportTransport = svc.NotifyTransport ?? new HttpNotifyTransport();
             notifier = new Notifier(() => settings.Automation.Notify, reportTransport, clock, svc.StartThread);
 
@@ -322,6 +323,7 @@ namespace AnvilAide.Engine
                 if (pausedUntil.HasValue && pausedUntil.Value > now) return "You are playing, so Anvil Aide is paused until " + pausedUntil.Value.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture) + ". Press Resume first.";
                 if (hold != null) return "The game is signed in on another device. Press Resume when you are done there.";
             }
+            if (Recording) return "A Teach recording is running. Stop it on the Teach tab first.";
             if (needsSetup) { string setup = instance.SetupProblem; if (setup != null) return setup; }
             return null;
         }
@@ -586,7 +588,7 @@ namespace AnvilAide.Engine
         {
             lock (ringGate)
             {
-                ring.Add(new LogLine { Id = nextLogId++, TimeMs = Epoch.Ms(e.Time.ToUniversalTime()), Level = e.Level.ToString(), Message = e.Message });
+                ring.Add(new LogLine { Id = nextLogId++, TimeMs = Epoch.Ms(e.Time.ToUniversalTime()), Level = e.Level.ToString(), Message = e.Message, Topic = LogTopics.Of(e.Message, currentTask) });   // currentTask is read without the gate: a reference read is atomic, and a line on the edge of a task may go either way
                 if (ring.Count > LogRingSize) ring.RemoveRange(0, ring.Count - LogRingSize);
             }
             RaiseChanged();
@@ -730,6 +732,7 @@ namespace AnvilAide.Engine
                 var cts = roundCts;
                 if (cts != null) { try { cts.Cancel(); } catch (ObjectDisposedException) { } }
             }
+            StopRecordingOnExit();
             Wake();
             Log.Written -= OnLog;
             var t = thread;

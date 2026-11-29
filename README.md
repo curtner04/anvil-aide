@@ -228,6 +228,10 @@ Installers are never built during development. The Daily App Installer Queue pro
 - `NOTICE.md`: the combat model is ported from the MIT-licensed `1vcian/fm` project. Game data belongs to the
   game's owners.
 
+## Launcher
+
+Open the app from App Management or your usual shortcut to check for signed updates at startup. The launcher stages new binaries separately and switches versions after the new app starts. Running sessions are left open. Restart inside the app relaunches the current build. The 4 AM installer queue publishes the signed update alongside the installer.
+
 ## About this public copy
 
 This repository is a public copy of Anvil Aide's source, refreshed from the author's private repository about once a

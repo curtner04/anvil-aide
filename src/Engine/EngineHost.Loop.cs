@@ -394,6 +394,7 @@ namespace AnvilAide.Engine
                 input.TaskDisabled += OnTaskDisabled;
                 input.Refused += OnRefused;
                 wiredInput = input;
+                WireTeach();
             }
             ApplyGuards(input);
         }
@@ -510,7 +511,7 @@ namespace AnvilAide.Engine
             bool run, forced;
             lock (gate)
             {
-                if ((pausedUntil.HasValue && pausedUntil.Value > now) || hold != null) return null;
+                if ((pausedUntil.HasValue && pausedUntil.Value > now) || hold != null || Recording) return null;
                 bool staleReopen = reopenRound && now - reopenAskedUtc > ReopenAskTtl;
                 if (staleReopen) { reopenRound = false; GiveBackReopen(now); }
                 run = running; forced = forceRound || (reopenRound && run);   // stopped: the watch's request is void
@@ -1322,6 +1323,7 @@ namespace AnvilAide.Engine
             Settings s = settings;
             bool run;
             lock (gate) { run = running; if (hold != null) return; }
+            if (Recording) return;
             if (!run || !s.Automation.PassiveWatch || instanceOpen != true) return;
             if ((now - lastPassive).TotalSeconds < 3 || now < passiveRetryAt) return;
             lastPassive = now;

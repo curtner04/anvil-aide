@@ -71,7 +71,7 @@ namespace AnvilAide.Core
             if (Pets == null) Pets = new PetOptions();
             if (Mounts == null) Mounts = new MountOptions();
             if (Goals == null) Goals = new GoalOptions();
-            Pets.Normalize(); Mounts.Normalize(); Goals.Normalize();
+            Eggs.Normalize(); Pets.Normalize(); Mounts.Normalize(); Goals.Normalize();
             Research.Normalize(); Dungeons.Normalize(); Pvp.Normalize(); OwnCard.Normalize(); Forge.Normalize(); ForgeUpgrade.Normalize();
             Clan.Normalize(); ClanWar.Normalize(); Rounds.Normalize(); Notify.Normalize();
         }
@@ -81,6 +81,55 @@ namespace AnvilAide.Core
     {
         /// <summary>Hatch ready eggs and start a new egg in every empty slot. Never touches Slot +1.</summary>
         public bool Enabled = true;
+        /// <summary>
+        /// Which egg an empty slot gets (0.6.1, the owner 2026-11-28: "hatch lowest quality eggs first, which would be nice for war days when eggs are an
+        /// objective"): <see cref="EggOrders.Game"/> takes the egg the slot's own popup offers (as before); Lowest and Rarest pick the egg from the
+        /// Pets list, which the game sorts rarest first (live 2026-11-28, research\live-w28\eggs).
+        /// </summary>
+        public string Order = EggOrders.Game;
+        /// <summary>Use <see cref="Order"/> only during the war days in <see cref="WarDays"/>; on other days the slot's own offer is taken.</summary>
+        public bool OrderOnWarDaysOnly;
+        /// <summary>
+        /// Line up the rarest egg on hand so it is ready when one of <see cref="WarDays"/> starts, keep it unhatched until then, and hatch it as the
+        /// day begins (the owner, 2026-11-28). Needs the clan war reading for the war's calendar.
+        /// </summary>
+        public bool LineUpForWar;
+        /// <summary>The clan war days that have an egg objective (Day 3 and Day 5 in 2026-11; "subject to change"). 1..6.</summary>
+        public List<int> WarDays = new List<int> { 3 };
+
+        public void Normalize()
+        {
+            if (!EggOrders.All.Contains(Order ?? "")) Order = EggOrders.Game;
+            WarDays = (WarDays ?? new List<int>()).Where(d => d >= 1 && d <= 6).Distinct().OrderBy(d => d).ToList();
+            if (WarDays.Count == 0) WarDays.Add(3);
+        }
+
+        /// <summary>"3" or "3, 5": the war days as typed on the Eggs card.</summary>
+        public string WarDaysText()
+        {
+            return string.Join(", ", (WarDays ?? new List<int>()).Select(d => d.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
+        /// <summary>Reads "3, 5" (any separators); anything that is not a day 1..6 is left out. Nothing usable keeps Day 3.</summary>
+        public static List<int> ParseWarDays(string text)
+        {
+            var days = new List<int>();
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(text ?? "", @"\d+"))
+            {
+                int d;
+                if (int.TryParse(m.Value, out d) && d >= 1 && d <= 6 && !days.Contains(d)) days.Add(d);
+            }
+            days.Sort();
+            if (days.Count == 0) days.Add(3);
+            return days;
+        }
+    }
+
+    /// <summary>The egg orders of <see cref="EggOptions.Order"/>.</summary>
+    public static class EggOrders
+    {
+        public const string Game = "game", Lowest = "lowest", Rarest = "rarest";
+        public static readonly string[] All = { Game, Lowest, Rarest };
     }
 
     /// <summary>Research tree ids (as shown on the Tech Tree root cards).</summary>
@@ -488,11 +537,31 @@ namespace AnvilAide.Core
         public long KeepCrowns;
         /// <summary>
         /// When the next Tier Up block cannot be paid, forge gear with the game's Auto Forge until the crowns cover the price (plus <see cref="KeepCrowns"/>), buy
-        /// the block, and stop forging once the upgrade has started (the owner, 2026-11-11). Hammers above Forge.ReserveHammers only; the kept items of those runs are
-        /// decided like Auto forge gear does. On by default; it only acts while "Upgrade the forge automatically" is on.
+        /// the block, and stop forging once the upgrade has started (the owner, 2026-11-11). Hammers above <see cref="ReserveHammers"/> only; the kept items of those
+        /// runs are decided like Auto forge gear does. On by default; it only acts while "Upgrade the forge automatically" is on.
         /// </summary>
         public bool ForgeForCrowns = true;
-        public void Normalize() { KeepCrowns = Math.Max(0, KeepCrowns); }
+        /// <summary>
+        /// Hammers the forge upgrade keeps unspent when it forges for crowns (0.5.7). The owner 2026-11-27: "If forge upgrade follows the hammer limits then those
+        /// options should be there, too", then "I don't want auto forge to follow the same hammer rules. Progressing the forge should always take priority."
+        /// So it is its own setting, 0 by default (every hammer may go to the forge's progress), never copied from Auto forge gear's
+        /// <see cref="ForgeOptions.ReserveHammers"/>, which the forge upgrade used until 0.5.6.
+        /// </summary>
+        public int ReserveHammers;
+        /// <summary>The most hammers one forge-for-crowns run spends before it waits for the next look (0 = no limit, the default).</summary>
+        public int HammersPerRun;
+
+        /// <summary>The reserve in force.</summary>
+        public int Reserve() { return Math.Max(0, ReserveHammers); }
+        /// <summary>The hammer limit of one run (int.MaxValue for no limit).</summary>
+        public int RunLimit() { return HammersPerRun > 0 ? HammersPerRun : int.MaxValue; }
+
+        public void Normalize()
+        {
+            KeepCrowns = Math.Max(0, KeepCrowns);
+            ReserveHammers = Math.Max(0, Math.Min(1000000, ReserveHammers));
+            HammersPerRun = Math.Max(0, Math.Min(1000000, HammersPerRun));
+        }
     }
 
     public sealed class ClanOptions

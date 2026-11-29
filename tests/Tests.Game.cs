@@ -317,6 +317,7 @@ public static partial class Tests
         if (file.StartsWith("W17:", StringComparison.Ordinal)) return Frame.FromPng(Path.Combine(project, "research", "live-w17", file.Substring(4)));   // the 13-member clan list with an R5 section, 2026-11-17
         if (file.StartsWith("W19:", StringComparison.Ordinal)) return Frame.FromPng(Path.Combine(project, "research", "live-w19", file.Substring(4)));   // the pets grid and pet info popups, 2026-11-19
         if (file.StartsWith("W25:", StringComparison.Ordinal)) return Frame.FromPng(Path.Combine(project, "research", "live-w25", file.Substring(4)));   // the Mounts popup and mount info popups, 2026-11-25
+        if (file.StartsWith("W28:", StringComparison.Ordinal)) return Frame.FromPng(Path.Combine(project, "research", "live-w28", file.Substring(4)));   // eggs in the Pets list and a list egg's popup, 2026-11-28
         if (file.StartsWith("W16:", StringComparison.Ordinal)) return Frame.FromPng(Path.Combine(project, "research", "live-w16", file.Substring(4)));   // Monday: the ended war and the ended PvP season, 2026-11-15/16
         return file.StartsWith("OLD:", StringComparison.Ordinal) ? Frame.FromPng(Path.Combine(oldFixtures, file.Substring(4))) : Capture(file);
     }

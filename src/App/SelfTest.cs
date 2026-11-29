@@ -27,7 +27,7 @@ namespace AnvilAide.App
         static readonly string[] ShellNames =
         {
             "Logo", "VersionText", "ChangelogButton", "Transfer", "Restart", "StatePill", "StateText", "ActivityText", "StartStop", "Play30", "Play60", "Play120",
-            "ResumeButton", "Banner", "BannerText", "BannerResume", "Tabs", "TabDashboard", "TabResearch", "TabPvp", "TabGear", "TabPets", "TabMounts", "TabClan", "TabWar", "TabPhone", "TabSettings", "TabLog",
+            "ResumeButton", "Banner", "BannerText", "BannerTeach", "BannerResume", "Tabs", "TabDashboard", "TabResearch", "TabPvp", "TabGear", "TabPets", "TabMounts", "TabClan", "TabWar", "TabTeach", "TabPhone", "TabSettings", "TabLog",
             "EngineError", "EngineErrorText", "EngineErrorDetail", "EngineErrorCopy", "EngineErrorRestart", "Status"
         };
 
@@ -118,7 +118,7 @@ namespace AnvilAide.App
                     w.Context.Prefs.Theme = mode;
                     Theme.Apply(w.Window.Resources, mode);
                     foreach (string name in ShellNames) check(w.Window.FindName(name) != null, "shell control '" + name + "' (" + mode + ")");
-                    check(w.Pages.Count == 11, "11 pages (" + mode + "), got " + w.Pages.Count);
+                    check(w.Pages.Count == 12, "12 pages (" + mode + "), got " + w.Pages.Count);
                 check(w.Pages[4].Title == "Pets" && ((TabItem)w.Window.FindName("TabPets")).Header.ToString() == "Pets", "the Pets tab comes right after the Gear tab (" + mode + ")");
                     check(w.Pages[5].Title == "Mounts" && ((TabItem)w.Window.FindName("TabMounts")).Header.ToString() == "Mounts", "the Mounts tab comes right after the Pets tab (" + mode + ")");
                     foreach (PageBase p in w.Pages)
@@ -138,7 +138,7 @@ namespace AnvilAide.App
                     // Wait for the stat weights and fairy advice (computed off the UI thread).
                     tabs.SelectedIndex = 3; Pump(2500);
 
-                    var settings = (SettingsPage)w.Pages[9];
+                    var settings = (SettingsPage)w.Pages[10];
                     check(settings.FieldCount >= 30, "settings form has its fields: " + settings.FieldCount);
                     // 0.3.16: every settings card opens and closes from its heading (nothing is saved to ui.json here).
                     check(settings.SectionCount >= 7, "settings sections: " + settings.SectionCount);
@@ -194,7 +194,7 @@ namespace AnvilAide.App
                     check(settingsText.Contains("Add goal") && settingsText.Contains("My build"), "the Stat goals section has its Add goal button and the ranged or melee choice (" + mode + ")");
                     // The Pets tab's Edit goals opens Settings at Stat goals.
                     Click(w.Pages[4].Root, "EditGoals"); Pump(100);
-                    check(tabs.SelectedIndex == 9 && settings.OpenSectionCount == 1, "Edit goals on the Pets tab opens Settings at Stat goals (" + mode + "): tab " + tabs.SelectedIndex + ", open " + settings.OpenSectionCount);
+                    check(tabs.SelectedIndex == 10 && settings.OpenSectionCount == 1, "Edit goals on the Pets tab opens Settings at Stat goals (" + mode + "): tab " + tabs.SelectedIndex + ", open " + settings.OpenSectionCount);
                     check(!settings.Dirty, "opening the goals section does not mark settings dirty (" + mode + ")");
                     settings.SetAllSections(false, false); Pump(50);
                     tabs.SelectedIndex = 3; Pump(200);
@@ -265,7 +265,7 @@ namespace AnvilAide.App
                         check(research.Dirty, "UI Automation Toggle on 'Keep research running' marks the research page dirty (" + mode + ")");
                         Click(research.Root, "RevertGoals");
                         check(!research.Dirty, "reverting the research page does not mark it dirty (" + mode + ")");
-                        tabs.SelectedIndex = 9; Pump(100);
+                        tabs.SelectedIndex = 10; Pump(100);
                         CheckBox dryProbe = FindChecks(settings.Root).FirstOrDefault(c => LabelOf(c) == "Dry run");
                         check(!settings.Dirty && dryProbe != null, "settings page starts clean (" + mode + ")");
                         if (dryProbe != null)
@@ -296,8 +296,8 @@ namespace AnvilAide.App
                     }
 
                     // Phone page: off by default; turn it on (loopback only), make a PIN, turn it off again.
-                    var phone = w.Pages[8];
-                    tabs.SelectedIndex = 8; Pump(200);
+                    var phone = w.Pages[9];
+                    tabs.SelectedIndex = 9; Pump(200);
                     check(!host.Remote.IsRunning, "phone access is off by default");
                     var enable = (CheckBox)phone.Root.FindName("PhoneEnabled");
                     Toggle(enable);   // UI Automation Toggle, as a screen reader would
@@ -315,7 +315,7 @@ namespace AnvilAide.App
                     else check(!string.IsNullOrEmpty(host.Remote.LastError), "phone access that cannot start reports why");
 
                     // Settings: a check box edit marks the page dirty and Save writes only that field.
-                    tabs.SelectedIndex = 9; Pump(200);
+                    tabs.SelectedIndex = 10; Pump(200);
                     CheckBox dry = FindChecks(settings.Root).FirstOrDefault(c => LabelOf(c) == "Dry run");
                     check(dry != null, "the Dry run check box exists");
                     if (dry != null)
@@ -357,12 +357,19 @@ namespace AnvilAide.App
                     check(((StackPanel)research.Root.FindName("GoalList")).Children.Count == 4, "the goal list shows four rows");
 
                     // Log page picked up the host's log.
-                    tabs.SelectedIndex = 10; Pump(1300);
-                    check(((ListBox)w.Pages[10].Root.FindName("LogList")).Items.Count > 0, "the log page shows entries");
+                    tabs.SelectedIndex = 11; Pump(1300);
+                    check(((ListBox)w.Pages[11].Root.FindName("LogList")).Items.Count > 0, "the log page shows entries");
 
                     // War tab (0.3.6): right after Clan, shows the demo war, steps through its days (0.3.12), and its text helpers follow the clock.
                     var war = (WarPage)w.Pages[7];
                     check(w.Pages[6].Title == "Clan" && war.Title == "War" && ((TabItem)w.Window.FindName("TabWar")).Header.ToString() == "War", "the War tab comes right after the Clan tab (" + mode + ")");
+                    // Teach tab (0.6.0): right after War; Record, Run all and Teach this screen are there, and the demo runs nothing.
+                    var teach = (TeachPage)w.Pages[8];
+                    check(teach.Title == "Teach" && ((TabItem)w.Window.FindName("TabTeach")).Header.ToString() == "Teach", "the Teach tab comes right after the War tab (" + mode + ")");
+                    tabs.SelectedIndex = 8; Pump(300);
+                    check(((Button)teach.Root.FindName("RecordButton")).Content.ToString() == "Record", "the Teach tab offers Record (" + mode + ")");
+                    check(!((Button)teach.Root.FindName("RunAll")).IsEnabled, "Run all is off with no approved routine (" + mode + ")");
+                    check(!((Button)teach.Root.FindName("TeachScreenButton")).IsEnabled, "Teach this screen is off until a close button is picked (" + mode + ")");
                     tabs.SelectedIndex = 7; Pump(400);
                     check(((TextBlock)war.Root.FindName("WarTitle")).Text.Contains("EmberHold [HOLD]") && ((TextBlock)war.Root.FindName("WarTitle")).Text.Contains("Cinders [ASHEN]"), "the War tab names both clans (" + mode + ")");
                     check(((TextBlock)war.Root.FindName("WarScore")).Text.Contains("539,175"), "the War tab shows the score (" + mode + ")");
@@ -461,7 +468,7 @@ namespace AnvilAide.App
 
                     // Regression: a connection check that returns nothing must not leave the page "checking" (Restart is blocked meanwhile).
                     host.CheckOverride = () => null;
-                    tabs.SelectedIndex = 9; Pump(200);
+                    tabs.SelectedIndex = 10; Pump(200);
                     Click(settings.Root, "CheckConnection");
                     Pump(900);
                     check(!w.Context.CheckingConnection, "a null connection report does not leave the check marked as running (" + mode + ")");
