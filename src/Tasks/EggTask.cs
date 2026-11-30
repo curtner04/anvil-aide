@@ -317,7 +317,26 @@ namespace AnvilAide.Tasks
             if (stop != null) return stop;
 
             WaitResult opened = TaskHelpers.WaitFor(ctx, 4, ScreenId.PetReady);
-            if (!opened.Matched) return Unexpected(ctx, opened, "the egg popup did not open after tapping the empty " + name + " slot");
+            if (!opened.Matched)
+            {
+                // Live 2026-11-27 and 2026-11-30: with no egg left, tapping an empty slot opens nothing and the Pets tab stays as it was.
+                // When the Pets list confirms there is no egg, that is "no eggs" (the 6-hour recheck), not a stall, and the other slot's
+                // Ready! egg is still hatched this run. An egg in the list means the popup really should have opened: that stays a stall.
+                if (StillOnPets(opened))
+                {
+                    TaskOutcome looked;
+                    Rect? anyEgg = FirstEgg(ctx, out looked);
+                    if (looked != null) return looked;
+                    if (!anyEgg.HasValue)
+                    {
+                        run.NoEggs = true;
+                        run.NoEggsCheckedUtc = TaskHelpers.Now(ctx);
+                        run.Notes.Add("no egg to start in the " + name + " slot (the slot opened nothing and the Pets list has no egg)");
+                        return null;
+                    }
+                }
+                return Unexpected(ctx, opened, "the egg popup did not open after tapping the empty " + name + " slot");
+            }
 
             Frame frame;
             EggInfo egg = TaskHelpers.ReadUntil(ctx, f => Readers.EggPopup(f, ctx.Ocr), e => e.Kind != EggPopupKind.Unknown, out frame);
@@ -546,6 +565,12 @@ namespace AnvilAide.Tasks
             WaitResult w = TaskHelpers.WaitFor(ctx, 4, ScreenId.Pets);
             if (!w.Matched) return Unexpected(ctx, w, "the egg popup did not close (" + why + ")");
             return null;
+        }
+
+        /// <summary>The wait ended on a trusted Pets tab with no popup over it: the tap changed nothing.</summary>
+        static bool StillOnPets(WaitResult w)
+        {
+            return w != null && w.Error == null && w.Last != null && w.Last.Id == ScreenId.Pets && w.Last.Confidence >= ScreenClassifier.Trusted;
         }
 
         /// <summary>The screen is not one we know how to continue from: do not tap, keep a picture, ask the owner.</summary>

@@ -1,5 +1,12 @@
 # Anvil Aide changelog
 
+## Unreleased
+
+- **Fixed: Eggs stalled once the last eggs were used.** With no egg left, the game opens nothing when an empty slot is tapped, and
+  Anvil Aide reported "Egg flow stalled" every run. Worse, the stall stopped the run before the other slot's finished egg was
+  hatched. Now Anvil Aide checks the Pets list: no egg there means "No eggs left to start" (looked at again in 6 hours), and the
+  Ready! egg in the other slot is hatched as usual. A dead tap while the list still has an egg stays a stall.
+
 ## 0.6.1 - 2026-11-28
 
 - **New: choose which egg an empty slot gets.** On the Eggs card, under WHICH EGG: the egg the game offers (as before), the lowest

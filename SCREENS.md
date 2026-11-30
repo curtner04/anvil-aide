@@ -164,7 +164,9 @@ Egg cycle — verified live 2026-11-05 00:27 (captures 23..29f):
    "2h 21m to hatch…") with the same **Hatch** button (540,1235) and no progress bar. Tap Hatch →
    slot label becomes the timer "2h 21m" (29f). Distinguish 2 vs 4 by the "Hatching in progress"
    text / bar at y≈1035..1120.
-Not yet seen: what the empty-slot popup shows when no eggs are left in inventory.
+No eggs left in inventory (live 2026-11-27 and 2026-11-30, `diagnostics\20261130-161103-783-eggs-*.png`): tapping the empty
+slot opens **nothing**. The Pets tab stays as it was, and the Pets list shows no egg at its top. The Egg task confirms this with
+the list (no egg cell from top to end) and records "No eggs"; the other slot's Ready! egg is still hatched.
 
 ### Pets grid and pet info popup (live 2026-11-19, `research\live-w19`) — verified, `ScreenId.Pets` / `ScreenId.PetInfo`
 - **Grid**: five columns at x 157, 322, 486, 651, 816, with 106 px tiles on a 165 px row pitch. The viewport is y 165..897 on a white page.
