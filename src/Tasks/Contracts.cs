@@ -256,6 +256,14 @@ namespace AnvilAide.Tasks
         /// <summary>What the planner wants next and why ("Sweep 2/5: Belt Level Up III").</summary>
         public string Plan;
         public string Note;
+
+        // ---- the research lined up for a war day (ResearchOptions.LineUpForWar). The finished research is kept unclaimed until the day starts.
+        /// <summary>When the war day a finished research waits for starts; null when none waits.</summary>
+        public DateTime? HeldForUtc;
+        /// <summary>That war day (1..6).</summary>
+        public int HeldDay;
+        /// <summary>How long the last research Anvil Aide started takes, in minutes (its Research button's time); 0 when not seen. The line-up's estimate of the next one.</summary>
+        public double LastLengthMinutes;
     }
 
     public sealed class PvpCandidate

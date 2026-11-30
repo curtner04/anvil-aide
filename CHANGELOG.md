@@ -1,5 +1,14 @@
 # Anvil Aide changelog
 
+## Unreleased
+
+- **New: line up research for the war's research days.** On the Research card, **Line up research for the war's research days** keeps
+  a research that finishes shortly before a war day that scores finished research (days 2 and 5 today) unclaimed, and claims it as the
+  day begins. It only waits when the next research would not be done before the day starts anyway, and never for more than a day.
+  The days come from the clan war reading once it has read the days' objectives; until then, from **War days with research as an
+  objective** (2, 5 by default). It needs the clan war reading for the war's calendar.
+- The Research line on the Dashboard says which war day a finished research is kept for.
+
 ## 0.6.1 - 2026-11-28
 
 - **New: choose which egg an empty slot gets.** On the Eggs card, under WHICH EGG: the egg the game offers (as before), the lowest

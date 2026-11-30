@@ -176,9 +176,22 @@ namespace AnvilAide.Core
         public bool Enabled = true;
         /// <summary>Tried in order: the first goal that yields a startable node wins (a maxed focus node falls through to the next goal).</summary>
         public List<ResearchGoal> Goals = new List<ResearchGoal> { new ResearchGoal() };
+        /// <summary>
+        /// Line research up for the war days that score finished research (the owner, 2026-11-30: "Research should have an option to line research for the start
+        /// of a war day where that gives points (days 2 and 5 right now)"): a research that finishes shortly before such a day is kept unclaimed and claimed as
+        /// the day begins. Needs the clan war reading for the war's calendar.
+        /// </summary>
+        public bool LineUpForWar;
+        /// <summary>
+        /// The clan war days that score finished research ("Finish Tech Tree I..V Upgrade"; Day 2 and Day 5 in 2026-11). 1..6. Used for the days whose
+        /// objectives the clan war reading has not read; a day it has read counts only when its objectives include finishing research.
+        /// </summary>
+        public List<int> WarDays = new List<int> { 2, 5 };
 
         public void Normalize()
         {
+            WarDays = (WarDays ?? new List<int>()).Where(d => d >= 1 && d <= 6).Distinct().OrderBy(d => d).ToList();
+            if (WarDays.Count == 0) WarDays.AddRange(new[] { 2, 5 });
             if (Goals == null) Goals = new List<ResearchGoal>();
             Goals = Goals.Where(g => g != null).ToList();
             foreach (var g in Goals)
@@ -188,6 +201,21 @@ namespace AnvilAide.Core
                 if (g.Mode != ResearchModes.Focus) g.FocusNode = null;
             }
             if (Goals.Count == 0) Goals.Add(new ResearchGoal());
+        }
+
+        /// <summary>"2, 5": the war days as typed on the Research card.</summary>
+        public string WarDaysText()
+        {
+            return string.Join(", ", (WarDays ?? new List<int>()).Select(d => d.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
+        /// <summary>Reads "2, 5" (any separators); anything that is not a day 1..6 is left out. Nothing usable keeps days 2 and 5.</summary>
+        public static List<int> ParseWarDays(string text)
+        {
+            List<int> days = EggOptions.ParseWarDays(text);
+            bool typedAny = System.Text.RegularExpressions.Regex.Matches(text ?? "", @"\d+").Cast<System.Text.RegularExpressions.Match>()
+                .Any(m => { int d; return int.TryParse(m.Value, out d) && d >= 1 && d <= 6; });
+            return typedAny ? days : new List<int> { 2, 5 };
         }
     }
 
