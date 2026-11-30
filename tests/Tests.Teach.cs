@@ -469,6 +469,89 @@ public static partial class Tests
         Check(r.Steps.Count == 1 && r.Removed.Count == 1, "the draft keeps the tap and leaves out the hold (" + string.Join("; ", r.Removed) + ")");
     }
 
+    /// <summary>Feeds getevent lines one 10 ms apart; returns the finished touches.</summary>
+    static List<Touch> FeedGetevent(GeteventParser parser, DateTime t0, params string[] lines)
+    {
+        var list = new List<Touch>();
+        for (int i = 0; i < lines.Length; i++)
+        {
+            Touch t = parser.Feed(lines[i], t0.AddMilliseconds(10 * i));
+            if (t != null) list.Add(t);
+        }
+        return list;
+    }
+
+    [TestGroup("Teach")]
+    static void TeachGeteventTests()
+    {
+        // The owner's BlueStacks (aa.log, 2026-11-30): /dev/input/event4, 32767x32767 on 1920x1080, rotation 1. Raw 0x4400,0x4000 is (540, 900).
+        TouchGeometry g = TouchGeometry.Parse(
+            "add device 1: /dev/input/event4\n  name:     \"BlueStacks Virtual Touch\"\n  events:\n    ABS (0003): ABS_MT_POSITION_X     : value 0, min 0, max 32767, fuzz 0, flat 0, resolution 0\n" +
+            "                ABS_MT_POSITION_Y     : value 0, min 0, max 32767, fuzz 0, flat 0, resolution 0\n",
+            "Physical size: 1920x1080", "    SurfaceOrientation: 1");
+        Check(g.Valid && g.Device == "/dev/input/event4" && g.MaxX == 32767 && g.Rotation == 1, "the touch geometry is read");
+        int x, y;
+        Check(g.ToReference(0x4400, 0x4000, out x, out y) && x == 540 && y == 900, "raw to reference (" + x + "," + y + ")");
+        DateTime t0 = new DateTime(2026, 11, 30, 15, 23, 35, DateTimeKind.Utc);
+
+        // getevent -lt with one device (what AdbTouchSource runs) prints no device before the events.
+        List<Touch> b = FeedGetevent(new GeteventParser(g), t0,
+            "[   51234.100000] EV_ABS       ABS_MT_TRACKING_ID   00000001",
+            "[   51234.100000] EV_ABS       ABS_MT_POSITION_X    00004400",
+            "[   51234.100000] EV_ABS       ABS_MT_POSITION_Y    00004000",
+            "[   51234.100000] EV_KEY       BTN_TOUCH            DOWN",
+            "[   51234.100000] EV_SYN       SYN_REPORT           00000000",
+            "[   51234.180000] EV_ABS       ABS_MT_TRACKING_ID   ffffffff",
+            "[   51234.180000] EV_KEY       BTN_TOUCH            UP",
+            "[   51234.180000] EV_SYN       SYN_REPORT           00000000");
+        Check(b.Count == 1 && b[0].Kind == "tap" && b[0].X == 540 && b[0].Y == 900, "a tap without a device name is read (" + string.Join("; ", b) + ")");
+
+        // Every device (getevent -lt alone) prints the device: other devices are ignored, the touch screen is read.
+        List<Touch> named = FeedGetevent(new GeteventParser(g), t0,
+            "[   51234.100000] /dev/input/event2: EV_ABS       ABS_MT_TRACKING_ID   00000001",
+            "[   51234.100000] /dev/input/event2: EV_SYN       SYN_REPORT           00000000",
+            "[   51234.200000] /dev/input/event4: EV_ABS       ABS_MT_TRACKING_ID   00000002",
+            "[   51234.200000] /dev/input/event4: EV_ABS       ABS_MT_POSITION_X    00004400",
+            "[   51234.200000] /dev/input/event4: EV_ABS       ABS_MT_POSITION_Y    00004000",
+            "[   51234.200000] /dev/input/event4: EV_SYN       SYN_REPORT           00000000",
+            "[   51234.280000] /dev/input/event4: EV_ABS       ABS_MT_TRACKING_ID   ffffffff",
+            "[   51234.280000] /dev/input/event4: EV_SYN       SYN_REPORT           00000000");
+        Check(named.Count == 1 && named[0].X == 540 && named[0].Y == 900, "with device names only the touch screen counts (" + string.Join("; ", named) + ")");
+
+        // Protocol A: each report resends the contact and ends it with SYN_MT_REPORT; an empty report is the lift. A drag is a swipe.
+        List<Touch> a = FeedGetevent(new GeteventParser(g), t0,
+            "[   51235.000000] EV_ABS       ABS_MT_POSITION_X    00004400",
+            "[   51235.000000] EV_ABS       ABS_MT_POSITION_Y    00004000",
+            "[   51235.000000] EV_SYN       SYN_MT_REPORT        00000000",
+            "[   51235.000000] EV_SYN       SYN_REPORT           00000000",
+            "[   51235.050000] EV_SYN       SYN_MT_REPORT        00000000",
+            "[   51235.050000] EV_SYN       SYN_REPORT           00000000",
+            "[   51235.100000] EV_SYN       SYN_REPORT           00000000",
+            "[   51236.000000] EV_ABS       ABS_MT_POSITION_X    00004400",
+            "[   51236.000000] EV_ABS       ABS_MT_POSITION_Y    00004000",
+            "[   51236.000000] EV_SYN       SYN_MT_REPORT        00000000",
+            "[   51236.000000] EV_SYN       SYN_REPORT           00000000",
+            "[   51236.050000] EV_ABS       ABS_MT_POSITION_X    00002000",
+            "[   51236.050000] EV_ABS       ABS_MT_POSITION_Y    00004000",
+            "[   51236.050000] EV_SYN       SYN_MT_REPORT        00000000",
+            "[   51236.050000] EV_SYN       SYN_REPORT           00000000",
+            "[   51236.100000] EV_SYN       SYN_MT_REPORT        00000000",
+            "[   51236.100000] EV_SYN       SYN_REPORT           00000000");
+        Check(a.Count == 2 && a[0].Kind == "tap" && a[0].X == 540 && a[0].Y == 900 && a[1].Kind == "swipe" && a[1].X2 == 540 && a[1].Y2 == 1440,
+            "protocol A taps and swipes are read (" + string.Join("; ", a) + ")");
+
+        // A protocol B report that only changes the pressure is not a lift.
+        List<Touch> still = FeedGetevent(new GeteventParser(g), t0,
+            "[   51237.000000] EV_ABS       ABS_MT_TRACKING_ID   00000003",
+            "[   51237.000000] EV_ABS       ABS_MT_POSITION_X    00004400",
+            "[   51237.000000] EV_ABS       ABS_MT_POSITION_Y    00004000",
+            "[   51237.000000] EV_SYN       SYN_REPORT           00000000",
+            "[   51237.010000] EV_ABS       ABS_MT_PRESSURE      00000010",
+            "[   51237.010000] EV_SYN       SYN_REPORT           00000000");
+        Check(still.Count == 0, "a report without a position does not end a protocol B touch");
+        Check(new GeteventParser(g).Feed("add device 1: /dev/input/event4", t0) == null && new GeteventParser(g).Feed("", t0) == null, "other lines are ignored");
+    }
+
     [TestGroup("Teach")]
     static void TeachStoreTests()
     {
