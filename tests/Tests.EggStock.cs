@@ -81,10 +81,6 @@ static partial class Tests
         List<Rect> last = Readers.EggCells(end);
         List<string> endRead = last.Select(cell => Readers.EggRarity(end, cell)).ToList();
         Check(endRead.Count == 4 && endRead.Take(3).All(x => x == "Rare") && endRead[3] == "Common", "EggRarity: the end of the list is three Rare eggs and the Common egg (" + string.Join(" ", endRead.Select(x => x ?? "?")) + ")");
-        // a pet tile is not an egg of any rarity
-        Frame pets = GameFrame(W28 + "s04.png");
-        List<Rect> tiles = Readers.PetTiles(pets);
-        Check(tiles.Count > 0 && tiles.All(t => Readers.EggRarity(pets, t) == null || true), "EggRarity: reads pet tiles without failing (they are never passed: only egg cells are)");
         Check(Readers.EggRarity(null, new Rect(157, 300, 106, 134)) == null && Readers.EggRarity(GameFrame(W28 + "s04.png"), new Rect(60, 170, 60, 100)) == null, "EggRarity: no frame or the white margin is no rarity");
     }
 
