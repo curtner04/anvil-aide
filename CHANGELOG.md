@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Fixed: Eggs stalled once the last eggs were used.** With no egg left, the game opens nothing when an empty slot is tapped, and
+  Anvil Aide reported "Egg flow stalled" every run. Worse, the stall stopped the run before the other slot's finished egg was
+  hatched. Now Anvil Aide checks the Pets list: no egg there means "No eggs left to start" (looked at again in 6 hours), and the
+  Ready! egg in the other slot is hatched as usual. A dead tap while the list still has an egg stays a stall.
 - **New: line up research for the war's research days.** On the Research card, **Line up research for the war's research days** keeps
   a research that finishes shortly before a war day that scores finished research (days 2 and 5 today) unclaimed, and claims it as the
   day begins. It only waits when the next research would not be done before the day starts anyway, and never for more than a day.

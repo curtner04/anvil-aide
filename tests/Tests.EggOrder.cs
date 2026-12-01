@@ -218,6 +218,36 @@ static partial class Tests
             Check(Count(taps, "Pets.Egg@") == 0 && Count(taps, "EggPopup.") == 0 && env.Ctx.Knowledge.Eggs.NoEggs && o.NextDueUtc.HasValue && o.NextDueUtc.Value <= env.Sim.Clock.Now + EggTask.NoEggsRecheck, "Eggs no list eggs: nothing opened, 'no eggs', a recheck within 6 hours (" + Compact(taps) + "; " + o.Summary + ")");
         }
 
+        // live 2026-11-30: the last eggs are gone. The left slot is Empty and opens nothing when tapped, the right one says Ready!.
+        // The Pets list has no egg: that is "no eggs" (no stall), and the right egg is still hatched in the same run
+        {
+            const string pets = "pets-left-empty", after = "pets-right-hatched";
+            CoreSim sim = new CoreSim(pets).Frame(pets, EggListFrame(PetsLeftEmpty, "s04.png")).Frame(after, EggListFrame(RightEmpty, "s04.png"))
+                .Link(pets, Catalog.Pets.RightSlot, RightReadyPopup).Link(RightReadyPopup, Catalog.EggPopup.Hatch, RevealC).Link(RightReadyPopup, Catalog.EggPopup.Close, pets)
+                .Link(RevealC, Catalog.PetReveal.Dismiss, after)
+                .Link(pets, Catalog.Nav.ClosePanel, HomeFrame).Link(after, Catalog.Nav.ClosePanel, HomeFrame);
+            Check(Readers.Pets(sim.Capture(), ocr).Left.State == SlotState.Empty && Readers.EggCells(EggListFrame(PetsLeftEmpty, "s04.png")).Count == 0, "Eggs fixture: the left slot is Empty over a page of the list with no egg");
+            CoreEnv env = NewCore(sim);
+            TaskOutcome o = new EggTask().Run(env.Ctx);
+            string[] taps = NonSwipe(env);
+            Check(o.Status == TaskStatus.Done && o.Attention == null && o.Summary.Contains("No eggs left to start") && Count(taps, "Pets.LeftSlot") == 1 && Count(taps, "EggPopup.Hatch") == 1 && Count(taps, "Pets.Egg@") == 0,
+                "Eggs: an empty slot that opens nothing with no egg in the list is 'no eggs', not a stall, and the ready egg is hatched (" + Compact(taps) + "; " + o.Status + ": " + o.Summary + ")");
+            EggStatus e = env.Ctx.Knowledge.Eggs;
+            Check(e != null && e.NoEggs && o.NextDueUtc.HasValue && o.NextDueUtc.Value <= env.Sim.Clock.Now + EggTask.NoEggsRecheck, "Eggs: no eggs is remembered and the next look is within 6 hours");
+            TasksSafe("Eggs (empty slot opens nothing)", env);
+        }
+
+        // the same dead tap with an egg in the list: the popup should have opened, so it stays a stall and nothing is pressed
+        {
+            const string pets = "pets-left-empty-eggs";
+            CoreSim sim = new CoreSim(pets).Frame(pets, EggListFrame(PetsLeftEmpty, "e01-panel.png")).Link(pets, Catalog.Nav.ClosePanel, HomeFrame);
+            CoreEnv env = NewCore(sim);
+            TaskOutcome o = new EggTask().Run(env.Ctx);
+            string[] taps = NonSwipe(env);
+            Check(o.Status == TaskStatus.Failed && o.Summary.Contains("Egg flow stalled") && Count(taps, "EggPopup.") == 0 && Count(taps, "Pets.Egg@") == 0 && (env.Ctx.Knowledge.Eggs == null || !env.Ctx.Knowledge.Eggs.NoEggs),
+                "Eggs: an empty slot that opens nothing while the list has an egg is still a stall, nothing pressed (" + Compact(taps) + "; " + o.Status + ": " + o.Summary + ")");
+        }
+
         // dry run: the first drag is recorded, nothing is sent
         {
             EggListWorld w = NewEggListWorld(RightEmpty, pages, n => RightEmptyPopup, BothStarted);

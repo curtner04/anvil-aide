@@ -241,7 +241,9 @@ Algorithm:
 Pets tab: read both slot labels. Timer → deadline (left/right). "Ready!" → tap slot → handle the
 popup (choose Hatch, never anything gem-priced) → reveal screen (wait until stable, one tap at
 (540,960)) → slot "Empty" → tap slot → start an egg (Hatch) if an egg is available; if no eggs,
-record "No eggs" and set a long recheck. Never touch Slot +1.
+record "No eggs" and set a long recheck. Never touch Slot +1. With no egg left the game opens no popup at all: when the tap
+leaves a trusted Pets tab and the Pets list has no egg (`EggTask.FirstEgg` finds none), that is "No eggs", not a stall, and
+the run goes on to hatch a Ready! egg in the other slot. With an egg in the list, a dead tap is still "Egg flow stalled".
 
 Since 0.6.1 (§33) an empty slot can instead get the lowest or the rarest egg, picked from the Pets list, and the rarest egg can be
 lined up for a chosen war day.
