@@ -54,6 +54,16 @@ namespace AnvilAide.App
                         s => s.Automation.Pets.LockTopPercent, (s, v) => s.Automation.Pets.LockTopPercent = v);
                     return true;
 
+                case TaskIds.Research:
+                    f.Note("The switch claims finished research and starts the next one from your goals on the Research tab. Skip and Cancel are never pressed.");
+                    // The owner, 2026-11-30: "line research for the start of a war day where that gives points (days 2 and 5 right now)".
+                    f.Heading("CLAN WAR");
+                    f.Check("Line up research for the war's research days", "A war day that scores finished research counts a research when it is claimed. When such a day starts soon and the next research would not be done by then, the research that just finished is kept unclaimed and claimed as the day begins. It is never kept for more than a day. Needs the clan war reading for the war's calendar.",
+                        s => s.Automation.Research.LineUpForWar, (s, v) => s.Automation.Research.LineUpForWar = v);
+                    f.Text("War days with research as an objective", "Day numbers 1 to 6, for example 2, 5. Once the clan war reading has read a day's objectives, that day counts only if they include finishing research, so a change in the game is picked up by itself.", 120,
+                        s => s.Automation.Research.WarDaysText(), (s, v) => s.Automation.Research.WarDays = ResearchOptions.ParseWarDays(v));
+                    return true;
+
                 case TaskIds.Mounts:
                     // 0.5.0 (the owner, 2026-11-25: "a 'mount finder' so to speak like we have the 'Pets' option").
                     f.Note("Read only: opens the Mounts popup from the home screen, opens each mount's info popup and closes it again, then the Mounts tab shows the best one for your stat goals and strength. It never summons, upgrades or equips by itself. Run now scans at once.");

@@ -123,6 +123,14 @@ namespace AnvilAide.Tasks
                 TaskOutcome o = ReadRoot();
                 if (o != null) return o;
 
+                // 0. A finished research can wait for a war day that scores finished research (ResearchOptions.LineUpForWar): it is claimed as the day begins.
+                TechCard finished = root.Cards.FirstOrDefault(c => c.Present && c.Complete);
+                if (finished != null)
+                {
+                    o = HoldForWar(finished);
+                    if (o != null) return o;
+                }
+
                 // 1. A finished research must be claimed before anything else (its level counts after the claim).
                 for (int pass = 0; pass < 2; pass++)
                 {
@@ -156,6 +164,35 @@ namespace AnvilAide.Tasks
                 return TaskOutcome.Nothing("Researching" + (node == null ? "" : " " + node) + " in " + TreeIds.DisplayName(tree) + " (" + TaskHelpers.Duration(card.Remaining.Value) + " left).", done);
             }
 
+            // ================================================================ the war-day line-up
+
+            /// <summary>
+            /// Keeps a finished research unclaimed when a war day that scores finished research starts soon and the next research would not be done by then
+            /// (<see cref="ResearchWarPlan.ShouldHold"/>). Returns the outcome that waits (due as the day begins), or null to claim as usual.
+            /// </summary>
+            TaskOutcome HoldForWar(TechCard card)
+            {
+                ResearchOptions options = ctx.Settings.Research;
+                if (options == null || !options.LineUpForWar || card.Index >= CardTrees.Length) return null;
+                int fromReading;
+                List<int> days = ResearchWarPlan.Days(ctx.Knowledge.ClanWar, options.WarDays, out fromReading);
+                DateTime start; int day;
+                if (!EggPlan.NextWarDay(ctx.Knowledge.ClanWar, days, now, out start, out day)) return null;
+                ResearchStatus previous = ctx.Knowledge.Research;
+                TimeSpan? next = previous != null && previous.LastLengthMinutes > 0 ? TimeSpan.FromMinutes(previous.LastLengthMinutes) : (TimeSpan?)null;
+                if (!ResearchWarPlan.ShouldHold(now, start, next)) return null;
+
+                string tree = CardTrees[card.Index];
+                string node = null;
+                TreeMap map = LoadMap(tree);
+                if (map != null) { TreeNode n = map.Nodes.FirstOrDefault(x => x.Complete) ?? map.Nodes.FirstOrDefault(x => x.Researching); if (n != null) node = string.IsNullOrEmpty(n.Name) ? null : n.Name; }
+                string what = node ?? ("the " + TreeIds.DisplayName(tree) + " research");
+                string text = "Finished " + what + " waits for war day " + day + ", which starts in " + TaskHelpers.Duration(start - now) + "; it is claimed as the day begins.";
+                Publish(false, tree, node, null, lastPlan, text, start, day);
+                ctx.Info("Research: " + text);
+                return TaskOutcome.Nothing(text, ResearchWarPlan.ClaimAt(start));
+            }
+
             // ================================================================ the root cards
 
             /// <summary>Walks to the Tech Tree cards and reads them (retrying). Null on success.</summary>
@@ -171,9 +208,16 @@ namespace AnvilAide.Tasks
                 return null;
             }
 
-            void Publish(bool active, string tree, string node, DateTime? done, string plan, string note)
+            /// <summary>
+            /// Publishes the research status. <paramref name="heldFor"/> / <paramref name="heldDay"/>: a finished research waits for that war day;
+            /// <paramref name="length"/>: the length of the research just started (otherwise the last one seen is kept).
+            /// </summary>
+            void Publish(bool active, string tree, string node, DateTime? done, string plan, string note, DateTime? heldFor = null, int heldDay = 0, TimeSpan? length = null)
             {
-                var status = new ResearchStatus { ObservedUtc = now, Active = active, Tree = tree, Node = node, DoneUtc = done, Plan = plan, Note = note };
+                ResearchStatus previous = ctx.Knowledge.Research;
+                var status = new ResearchStatus { ObservedUtc = now, Active = active, Tree = tree, Node = node, DoneUtc = done, Plan = plan, Note = note,
+                    HeldForUtc = heldFor, HeldDay = heldFor.HasValue ? heldDay : 0,
+                    LastLengthMinutes = length.HasValue && length.Value > TimeSpan.Zero ? length.Value.TotalMinutes : previous == null ? 0 : previous.LastLengthMinutes };
                 if (root != null)
                     foreach (TechCard c in root.Cards)
                         if (c.Present && c.Percent.HasValue && c.Index < CardTrees.Length) status.TreePercent[CardTrees[c.Index]] = c.Percent.Value;
@@ -616,7 +660,8 @@ namespace AnvilAide.Tasks
                 DateTime done = TaskHelpers.Now(ctx) + card.Remaining.Value;
                 node.Researching = true; node.Complete = false; node.SeenUtc = now;
                 Commit(tree, map);
-                Publish(true, tree, title, done, lastPlan, "Started " + title + ".");
+                // the war-day line-up takes the next research to be about as long as this one
+                Publish(true, tree, title, done, lastPlan, "Started " + title + ".", length: pv.Info.Duration ?? card.Remaining.Value);
                 return TaskOutcome.Done("Started " + title + " (" + TaskHelpers.Duration(pv.Info.Duration ?? card.Remaining.Value) + ", " + FormatCost(pv.Info.PotionCost) + " potions) in the " + TreeIds.DisplayName(tree) + " tree.", done);
             }
 
