@@ -1233,3 +1233,22 @@ specify if we want that on day 3 or 5". Heaviest = the rarest. Captures: `resear
 - **Tests**: `tests\Tests.EggOrder.cs`: `EggOrderReading` (cells on the W28 captures, the slots-full popup, the target), `EggPlan` (options,
   calendar, line-up maths, estimates) and `TasksCoreEggOrder` (CoreSim: rarest, lowest, war days only, slots full, no eggs, dry run,
   line-up, too early, the peek, no calendar, holding, hatching on the day).
+
+## 34. Research lined up for the war's research days (unreleased)
+The owner, 2026-11-30: "Research should have an option to line research for the start of a war day where that gives points (days 2 and 5 right
+now)". Those days score "Finish Tech Tree I..V Upgrade" (SCREENS, the Day 2 list), and a research counts when it is claimed.
+- **Options** (`ResearchOptions`, the Research card under CLAN WAR): `LineUpForWar` (off by default); `WarDays` (1..6, default 2, 5, edited as "2, 5").
+- **Which days** (`ResearchWarPlan.Days`): a day whose objectives the clan war reading has read (`ClanWarSnapshot.Days[].Actions`, or today's list)
+  counts when one of them is about research ("Tech Tree" or "Research"); a day it has not read, or read only in part without a research row, falls
+  back to `WarDays`. A change in the game's days is picked up by itself once the war is read.
+- **Calendar**: `EggPlan.NextWarDay` (§33), so it needs the clan war reading too; without it the research is claimed as before.
+- **Holding** (`ResearchWarPlan.ShouldHold`, checked before the claim in `ResearchTask.Run`): a finished research is kept unclaimed when the next
+  research day starts within a day and the next research, taken to be as long as the last one Anvil Aide started (`ResearchStatus.LastLengthMinutes`;
+  8 hours when none was seen), would not be finished before it starts. So the last research to finish before the day is the one kept, and the slot
+  stands still for less than one research's length. The run is due 2 minutes into the day (`StartMargin`, for the countdown's rounding), and then
+  the claim and the next start happen as usual. A research day that is already running never holds. `ResearchStatus.HeldForUtc` / `HeldDay` give
+  the Dashboard line ("finished, kept for war day 2").
+- **Safety**: no new tap. Holding only skips the claim; Skip and Cancel stay forbidden.
+- **Tests**: `tests\Tests.ResearchWar.cs`: `ResearchWarPlan` (options, days from the reading, the hold rule) and `ResearchWarRun` (CoreSim on the
+  live finished-research frames: kept before day 2 and due as it begins, claimed once it has begun, claimed at once when the next research fits,
+  with the option off, when the reading says day 2 has no research, when day 2 is not chosen, and without a reading).

@@ -628,6 +628,13 @@ namespace AnvilAide.App
                 if (!string.IsNullOrEmpty(research.Plan)) parts.Add("plan: " + research.Plan);
                 Txt("ResearchDetail").Text = string.Join("\n", parts);
             }
+            else if (research.HeldForUtc.HasValue && research.HeldForUtc.Value + ResearchWarPlan.StartMargin > now)
+            {
+                // a finished research kept for a war day that scores finished research (ResearchOptions.LineUpForWar)
+                string tree = string.IsNullOrEmpty(research.Tree) ? "" : TreeIds.DisplayName(research.Tree) + " tree";
+                line.Text = string.Join(" · ", new[] { tree, research.Node, "finished, kept for war day " + research.HeldDay }.Where(x => !string.IsNullOrEmpty(x)));
+                Txt("ResearchDetail").Text = "claimed as war day " + research.HeldDay + " begins, " + Fmt.Until(research.HeldForUtc.Value, now) + " (" + Fmt.Clock(research.HeldForUtc.Value) + ")";
+            }
             else
             {
                 line.Text = "Idle: nothing is being researched";
