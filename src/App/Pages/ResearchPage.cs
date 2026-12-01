@@ -315,7 +315,8 @@ namespace AnvilAide.App
                 state.Text = "Researching: " + (what.Length == 0 ? "a node" : what) + (r.DoneUtc.HasValue ? "  ·  done " + Fmt.Until(r.DoneUtc.Value, now) : "");
             }
             else state.Text = "Research slot is idle";
-            Txt("ResearchPlan").Text = string.IsNullOrEmpty(r.Plan) ? "" : "Next: " + r.Plan;
+            Txt("ResearchPlan").Text = (string.IsNullOrEmpty(r.Plan) ? "" : "Next: " + r.Plan)
+                + (r.LineUp != null && r.LineUp.DayStartUtc + EggPlan.Day > now ? (string.IsNullOrEmpty(r.Plan) ? "" : "\n") + ResearchWarPlan.Describe(r.LineUp, now, ResearchWarPlan.LocalClock) : "");
             Txt("ResearchNote").Text = (string.IsNullOrEmpty(r.Note) ? "" : r.Note + "  ") + "Read " + Fmt.Ago(r.ObservedUtc, now) + ".";
 
             string sig = string.Join(";", r.TreePercent.Select(kv => kv.Key + "=" + kv.Value));

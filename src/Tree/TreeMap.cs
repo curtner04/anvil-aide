@@ -39,6 +39,16 @@ namespace AnvilAide.Tree
         public bool Complete { get; set; }
         /// <summary>When the node was last seen on screen (UTC), as supplied by the surveying code.</summary>
         public DateTime SeenUtc { get; set; }
+        /// <summary>
+        /// How long researching this node takes, in minutes, as last seen (its Research button's time, or the tree card's timer right after the start);
+        /// 0 when never seen. Valid for <see cref="LengthLevel"/> only: the next level takes longer. Used by the war-day line-up (ResearchWarPlan).
+        /// </summary>
+        public double LengthMinutes { get; set; }
+        /// <summary>The level the node had when <see cref="LengthMinutes"/> was seen (the research from that level to the next); -1 when never seen.</summary>
+        public int LengthLevel { get; set; } = -1;
+
+        /// <summary>The research time from the current level, when it was seen at this level; null otherwise.</summary>
+        public TimeSpan? KnownLength { get { return LengthMinutes > 0 && LengthLevel >= 0 && LengthLevel == Level ? TimeSpan.FromMinutes(LengthMinutes) : (TimeSpan?)null; } }
 
         /// <summary>True when the level could not be read (needs a rescan before the planner can use this node).</summary>
         public bool LevelUnknown { get { return Level < 0; } }
@@ -185,6 +195,7 @@ namespace AnvilAide.Tree
                     n.Id = old.Id; n.Row = old.Row; n.Col = old.Col;
                     if (string.IsNullOrEmpty(n.Name)) n.Name = old.Name;
                     if (n.Locked && !string.IsNullOrEmpty(old.LockNote)) n.LockNote = old.LockNote;
+                    if (n.LengthMinutes <= 0) { n.LengthMinutes = old.LengthMinutes; n.LengthLevel = old.LengthLevel; }
                     kept.Add(n.Id); matched.Add(n);
                 }
             }

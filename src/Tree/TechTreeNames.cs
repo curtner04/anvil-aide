@@ -103,6 +103,20 @@ namespace AnvilAide.Tree
             return Words(nodes[index]) + " " + Roman(tiers[tree][row] + 1);
         }
 
+        /// <summary>
+        /// The tier of the node at <paramref name="id"/> (<c>tree:row:col</c>): 0 for the "I" nodes up to 5 for the "VI" nodes, or -1 when the layout has
+        /// no node there. A war day's "Finish Tech Tree V Upgrade" is a tier-4 node finished.
+        /// </summary>
+        public static int Tier(string id)
+        {
+            if (Of(id) == null) return -1;
+            string[] p = id.Split(':');
+            return tiers[p[0]][int.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture)];
+        }
+
+        /// <summary>"I" .. "VI" for tiers 0 .. 5.</summary>
+        public static string TierName(int tier) { return Roman(tier + 1); }
+
         /// <summary>How many rows of <paramref name="tree"/> the layout names (0 for a tree it does not know).</summary>
         public static int Rows(string tree)
         {

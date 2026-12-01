@@ -12,6 +12,14 @@
   The days come from the clan war reading once it has read the days' objectives; until then, from **War days with research as an
   objective** (2, 5 by default). It needs the clan war reading for the war's calendar.
 - The Research line on the Dashboard says which war day a finished research is kept for.
+- **New: reserve a heavy research for the war's research days.** With the line-up on, **Reserve the highest-tier research for those
+  days** (on by default) looks up to 3 days ahead and reserves the highest-tier node of your goals' trees (a tier V node scores
+  +90,700 on day 2, a tier I node +920) that can be ready as the day begins. Research before it only starts when it ends in time;
+  the reserved one is started by its latest start and kept unclaimed until the day begins. During the day the highest tier that
+  ends before the day does goes next. A node's research time is read once from its panel (open and close only). The Dashboard and
+  the Research page say what is reserved, for which day, what it scores and when it starts.
+- Research times are now taken from the tree card's timer right after the start when the panel's time reads shorter (the panel's
+  "18h 40m" was once read as "40m").
 - **Fixed: Record caught no touches.** Every click in BlueStacks was ignored while recording, so each recording ended with "caught
   no touches". Anvil Aide reads the touch screen alone, and in that mode the touch reader leaves the device name off each line;
   those lines were skipped. They are read now, and so are touch screens that report each finger in every update (multi-touch
