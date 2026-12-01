@@ -103,11 +103,18 @@ namespace AnvilAide.Teach
     /// <summary>
     /// Turns <c>getevent -lt</c> lines into touches (the first finger only: the game has no two-finger gestures). A touch
     /// moving less than <see cref="TapSlop"/> is a tap, or a hold from <see cref="HoldMs"/>; more is a swipe.
+    /// <para>
+    /// getevent prints the device before each event (<c>/dev/input/event4: EV_ABS ...</c>) only when it watches every device; when it is
+    /// given one device, as <see cref="AdbTouchSource"/> does, the lines have no device at all. Both forms are read (before 2026-11-30 the
+    /// lines without a device were all ignored, so every recording "caught no touches"). Both multi-touch protocols are read: B (a
+    /// tracking id, ffffffff on lift) and A (every contact is resent in each report, closed by SYN_MT_REPORT, and a report with no
+    /// contact is the lift), which BlueStacks' virtual touch screen may use for mouse clicks.
+    /// </para>
     /// </summary>
     public sealed class GeteventParser
     {
         public const int TapSlop = 30, HoldMs = 800;
-        static readonly Regex Line = new Regex(@"^\[\s*[\d.]+\]\s*(\S+):\s+(\w+)\s+(\w+)\s+(\w+)", RegexOptions.Compiled);
+        static readonly Regex Line = new Regex(@"^\[\s*[\d.]+\]\s*(?:(\S+):\s+)?(EV_\w+)\s+(\w+)\s+(\w+)", RegexOptions.Compiled);
 
         readonly TouchGeometry geometry;
         int rawX = -1, rawY = -1;
@@ -115,6 +122,8 @@ namespace AnvilAide.Teach
         int startX, startY, lastX, lastY;
         bool startKnown;
         DateTime downUtc;
+        // Protocol A: SYN_MT_REPORT has been seen, and whether this report carried a contact.
+        bool protocolA, contactInReport;
 
         public GeteventParser(TouchGeometry geometry) { this.geometry = geometry; }
 
@@ -123,20 +132,31 @@ namespace AnvilAide.Teach
         {
             Match m = Line.Match((line ?? "").Trim());
             if (!m.Success) return null;
-            if (geometry.Device.Length > 0 && m.Groups[1].Value != geometry.Device) return null;
+            string device = m.Groups[1].Success ? m.Groups[1].Value : "";
+            if (device.Length > 0 && geometry.Device.Length > 0 && device != geometry.Device) return null;
             string type = m.Groups[2].Value, code = m.Groups[3].Value, value = m.Groups[4].Value;
             switch (type)
             {
                 case "EV_ABS":
-                    if (code == "ABS_MT_POSITION_X" || code == "ABS_X") rawX = Hex(value);
-                    else if (code == "ABS_MT_POSITION_Y" || code == "ABS_Y") rawY = Hex(value);
-                    else if (code == "ABS_MT_TRACKING_ID") { if (value == "ffffffff") upPending = true; else down = true; }
+                    if (code == "ABS_MT_POSITION_X" || code == "ABS_X") { rawX = Hex(value); contactInReport = true; }
+                    else if (code == "ABS_MT_POSITION_Y" || code == "ABS_Y") { rawY = Hex(value); contactInReport = true; }
+                    else if (code == "ABS_MT_TRACKING_ID") { if (value == "ffffffff") upPending = true; else { down = true; contactInReport = true; } }
                     break;
                 case "EV_KEY":
                     if (code == "BTN_TOUCH") { if (value == "DOWN") down = true; else if (value == "UP") upPending = true; }
                     break;
                 case "EV_SYN":
-                    if (code == "SYN_REPORT") return Report(arrivalUtc);
+                    if (code == "SYN_MT_REPORT") protocolA = true;
+                    else if (code == "SYN_REPORT")
+                    {
+                        if (protocolA)
+                        {
+                            if (contactInReport) { if (!upPending) down = true; }
+                            else if (wasDown || down) upPending = true;
+                        }
+                        contactInReport = false;
+                        return Report(arrivalUtc);
+                    }
                     break;
             }
             return null;
@@ -202,6 +222,7 @@ namespace AnvilAide.Teach
         readonly List<Touch> done = new List<Touch>();
         Process process;
         GeteventParser parser;
+        int lines, touchCount;
         public TouchGeometry Geometry { get; private set; }
 
         public AdbTouchSource(AdbClient client, IClock clock = null)
@@ -227,8 +248,12 @@ namespace AnvilAide.Teach
             {
                 if (e.Data == null) return;
                 Touch t;
-                lock (done) t = parser.Feed(e.Data, clock.UtcNow);
-                if (t != null) lock (done) done.Add(t);
+                lock (done)
+                {
+                    lines++;
+                    t = parser.Feed(e.Data, clock.UtcNow);
+                    if (t != null) { done.Add(t); touchCount++; }
+                }
             };
             process.ErrorDataReceived += (s, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) Log.Warn("getevent: " + e.Data); };
             process.Start();
@@ -253,6 +278,7 @@ namespace AnvilAide.Teach
         {
             Process p = Interlocked.Exchange(ref process, null);
             if (p == null) return;
+            lock (done) Log.Info("getevent sent " + lines + " line" + (lines == 1 ? "" : "s") + ", read as " + touchCount + " touch" + (touchCount == 1 ? "" : "es") + ".");
             try { if (!p.HasExited) p.Kill(); } catch (Exception) { }
             try { p.Dispose(); } catch (Exception) { }
         }
