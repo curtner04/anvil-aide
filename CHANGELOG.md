@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **New: keep a stock of eggs for the war's egg days.** On the Eggs card, **Keep a stock of eggs for the war's egg days** holds back
+  **Hours of hatching to keep for each egg day** (24 by default) for every egg day still to come this week. A war egg day scores an egg
+  when it is collected that day, so an empty slot only gets an egg from the stock above that, and slots stay empty until the stock is
+  built up. The egg day running now is not kept for: its share is hatched. Anvil Aide counts the eggs in your Pets list by colour (it
+  only scrolls the list) every 6 hours. The Dashboard's Eggs line shows the hours of hatching in stock, what is kept back for which war
+  days, and why; the task's result says so too. It needs the clan war reading for the war's calendar; without it every egg day counts.
 - **Fixed: Eggs stalled once the last eggs were used.** With no egg left, the game opens nothing when an empty slot is tapped, and
   Anvil Aide reported "Egg flow stalled" every run. Worse, the stall stopped the run before the other slot's finished egg was
   hatched. Now Anvil Aide checks the Pets list: no egg there means "No eggs left to start" (looked at again in 6 hours), and the

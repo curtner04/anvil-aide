@@ -104,6 +104,75 @@ namespace AnvilAide.Tasks
             return now + usual + rarest > dayStart;
         }
 
+        // ---------------------------------------------------------------- 0.6.3: the stock kept for the egg days
+
+        /// <summary>
+        /// The egg days the stock is kept for at <paramref name="now"/>: every one of <paramref name="days"/> that has not started yet and starts within a
+        /// week of the start of the war day running now, soonest first (on day 1 with days 3 and 5: both; while day 3 runs: day 5 only, since next week's day 3 is a week away). The day
+        /// running now is not in it: its share of the stock is hatched. Null when the war's calendar is not known.
+        /// </summary>
+        public static List<KeyValuePair<int, DateTime>> ReserveDays(ClanWarSnapshot w, IList<int> days, DateTime now)
+        {
+            DateTime first; int firstDay;
+            if (!NextWarDay(w, days, now, out first, out firstDay)) return null;
+            // A week from the start of the war day running now, so that while day 3 runs next week's day 3 is not counted yet.
+            DateTime s0 = WarStart(w).Value;
+            DateTime today = s0 + TimeSpan.FromDays(Math.Floor((now - s0).TotalDays));
+            var list = new List<KeyValuePair<int, DateTime>>();
+            DateTime from = now;
+            for (int i = 0; i < 14; i++)
+            {
+                DateTime start; int day;
+                if (!NextWarDay(w, days, from, out start, out day)) break;
+                if (start >= today + Week) break;
+                if (start > now && !list.Any(kv => kv.Value == start)) list.Add(new KeyValuePair<int, DateTime>(day, start));
+                from = start + Day;   // past this day: the next one
+            }
+            return list;
+        }
+
+        /// <summary>The hatching the eggs of <paramref name="counts"/> hold together, by each rarity's estimate (<see cref="HatchEstimate"/>).</summary>
+        public static TimeSpan StockTime(IDictionary<string, int> counts, IDictionary<string, double> seen)
+        {
+            double minutes = 0;
+            if (counts != null)
+                foreach (KeyValuePair<string, int> kv in counts)
+                    if (kv.Value > 0) minutes += kv.Value * HatchEstimate(kv.Key, seen).TotalMinutes;
+            return TimeSpan.FromMinutes(minutes);
+        }
+
+        /// <summary>Whether starting an egg of <paramref name="egg"/> leaves at least <paramref name="reserve"/> of hatching in the stock.</summary>
+        public static bool ReserveAllows(TimeSpan stock, TimeSpan egg, TimeSpan reserve)
+        {
+            return stock - egg >= reserve;
+        }
+
+        /// <summary>
+        /// The rarities of the eggs in list order, with an unknown one (null) given the rarity of the next known egg after it: the list is sorted rarest
+        /// first, so that is the least it can be. Unknown eggs with no known egg after them count as Common. <paramref name="unknown"/> is how many there were.
+        /// </summary>
+        public static Dictionary<string, int> CountByRarity(IList<string> inListOrder, out int unknown)
+        {
+            var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            unknown = 0;
+            string after = Rarities[0];
+            for (int i = (inListOrder == null ? 0 : inListOrder.Count) - 1; i >= 0; i--)
+            {
+                string r = inListOrder[i];
+                if (r == null) { unknown++; r = after; } else after = r;
+                int n; counts.TryGetValue(r, out n); counts[r] = n + 1;
+            }
+            return counts;
+        }
+
+        /// <summary>"3", "3 and 5", "2, 3 and 5".</summary>
+        public static string DayList(IEnumerable<int> days)
+        {
+            List<string> d = days.Select(x => x.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
+            if (d.Count <= 1) return d.Count == 0 ? "" : d[0];
+            return string.Join(", ", d.Take(d.Count - 1)) + " and " + d[d.Count - 1];
+        }
+
         /// <summary>"[Legendary] Egg" -> "Legendary"; the rarity as read when it is not bracketed.</summary>
         public static string RarityOf(string rarityOrName)
         {

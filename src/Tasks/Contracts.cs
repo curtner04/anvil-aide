@@ -239,6 +239,22 @@ namespace AnvilAide.Tasks
         public DateTime? RarestSeenUtc;
         /// <summary>One line on the plan for the Dashboard ("Holding the Legendary egg for war day 3, which starts in 5h."); "" when there is none.</summary>
         public string Plan = "";
+
+        // ---- 0.6.3: the egg stock kept for the war's egg days (EggOptions.ReserveForWar).
+        /// <summary>When the Pets list's eggs were last counted; null when never.</summary>
+        public DateTime? StockCountedUtc;
+        /// <summary>The unstarted eggs in the Pets list by rarity ("Epic" -> 20), as counted and less the eggs started since.</summary>
+        public Dictionary<string, int> StockCounts = new Dictionary<string, int>();
+        /// <summary>Eggs whose colour was not one AA knows: counted at the rarity of the next known egg after them in the list (the list is rarest first).</summary>
+        public int StockUnknown;
+        /// <summary>False when the count stopped before the end of the list: the stock is then at least what was counted.</summary>
+        public bool StockComplete;
+        /// <summary>The hatching the stock holds, in minutes (every egg's hatch time added up).</summary>
+        public double StockMinutes;
+        /// <summary>The hatching kept back for the coming egg days, in minutes; 0 when the reserve is off.</summary>
+        public double ReserveMinutes;
+        /// <summary>The Dashboard's line on the stock and what is kept back and why; "" when the reserve is off.</summary>
+        public string Reserve = "";
     }
 
     public sealed class ResearchStatus

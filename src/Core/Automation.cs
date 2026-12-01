@@ -96,9 +96,20 @@ namespace AnvilAide.Core
         public bool LineUpForWar;
         /// <summary>The clan war days that have an egg objective (Day 3 and Day 5 in 2026-11; "subject to change"). 1..6.</summary>
         public List<int> WarDays = new List<int> { 3 };
+        /// <summary>
+        /// Keep a stock of unstarted eggs for the war's egg days (the owner, 2026-12-01: "make sure there are always 24hrs worth of eggs for each day of the
+        /// war, so if that means holding off on cracking eggs until that is accumulated then I'm okay with that"). A war day scores an egg when it is
+        /// collected, so an empty slot is only given an egg from the stock above <see cref="ReserveHours"/> of hatching for every egg day in
+        /// <see cref="WarDays"/> still to come this week. The day running now is not reserved for: its share is hatched.
+        /// </summary>
+        public bool ReserveForWar;
+        /// <summary>Hours of hatching kept in stock for each coming egg day (the sum of the eggs' hatch times). 1..96.</summary>
+        public double ReserveHours = 24;
 
         public void Normalize()
         {
+            if (double.IsNaN(ReserveHours) || ReserveHours < 1) ReserveHours = 1;
+            if (ReserveHours > 96) ReserveHours = 96;
             if (!EggOrders.All.Contains(Order ?? "")) Order = EggOrders.Game;
             WarDays = (WarDays ?? new List<int>()).Where(d => d >= 1 && d <= 6).Distinct().OrderBy(d => d).ToList();
             if (WarDays.Count == 0) WarDays.Add(3);

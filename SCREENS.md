@@ -198,6 +198,9 @@ the list (no egg cell from top to end) and records "No eggs"; the other slot's R
 - **Egg popup from the list** (tap the cell, `Catalog.Pets.Egg`): the same popup the slots open (`ScreenId.PetReady`, close X at y 1404): "[Legendary]
   Egg", "4h 12m to hatch ..." (e03). With a free slot its blue **Hatch** starts that egg; with both slots busy the words "slots full" stand where the
   button would be (345..905, 1095..1165) and there is nothing to press (`EggInfo.SlotsFull`, read as Kind Unknown). Never tap anything else in it.
+- **Egg colours** (0.6.3, every egg of e01..s20; `Readers.EggRarity`, strongly coloured pixels of the cell's top 95 px): Legendary orange and red
+  with about 22% yellow (hue 45..80); Epic all green (100..160, dark scales); Rare 95% light blue (170..220) with brown spots; Common brown (0..40),
+  no yellow. The rarities above Legendary have not been seen yet and read as unknown.
 - Not yet seen live: which free slot a list egg goes into (the Egg task watches which empty slot starts hatching).
 
 ### Mounts popup and mount info popup (live 2026-11-25, `research\live-w25`, read only) — verified, `ScreenId.Mounts` / `ScreenId.MountInfo`
