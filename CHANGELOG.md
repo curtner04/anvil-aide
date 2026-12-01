@@ -8,6 +8,10 @@
   The days come from the clan war reading once it has read the days' objectives; until then, from **War days with research as an
   objective** (2, 5 by default). It needs the clan war reading for the war's calendar.
 - The Research line on the Dashboard says which war day a finished research is kept for.
+- **Fixed: Record caught no touches.** Every click in BlueStacks was ignored while recording, so each recording ended with "caught
+  no touches". Anvil Aide reads the touch screen alone, and in that mode the touch reader leaves the device name off each line;
+  those lines were skipped. They are read now, and so are touch screens that report each finger in every update (multi-touch
+  protocol A). When a recording stops, the log says how many lines the touch reader sent and how many touches they made.
 
 ## 0.6.1 - 2026-11-28
 
