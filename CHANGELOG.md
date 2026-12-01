@@ -6,6 +6,10 @@
   Anvil Aide reported "Egg flow stalled" every run. Worse, the stall stopped the run before the other slot's finished egg was
   hatched. Now Anvil Aide checks the Pets list: no egg there means "No eggs left to start" (looked at again in 6 hours), and the
   Ready! egg in the other slot is hatched as usual. A dead tap while the list still has an egg stays a stall.
+- **Fixed: Record caught no touches.** Every click in BlueStacks was ignored while recording, so each recording ended with "caught
+  no touches". Anvil Aide reads the touch screen alone, and in that mode the touch reader leaves the device name off each line;
+  those lines were skipped. They are read now, and so are touch screens that report each finger in every update (multi-touch
+  protocol A). When a recording stops, the log says how many lines the touch reader sent and how many touches they made.
 
 ## 0.6.1 - 2026-11-28
 

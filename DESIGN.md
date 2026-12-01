@@ -1169,7 +1169,8 @@ carve-out.
   `screens\screens.json` with each taught screen's example frame. Deleted routines move to `_deleted`.
 - **Recording** (`Teach\TeachRecorder`, `Teach\Touches`): `AdbTouchSource` runs `getevent -lt` on the selected instance and
   `GeteventParser` turns its lines into taps, swipes and holds in 1080x1920 reference coordinates (`TouchGeometry` from `getevent -lp`,
-  `wm size` and `dumpsys input`). Nothing is sent. A ring of captures keeps the frame finished at least 40 ms before each touch and one about
+  `wm size` and `dumpsys input`). Given one device, getevent prints no device before each event, so the parser reads lines with or
+  without it, and both multi-touch protocols (B: tracking ids; A: SYN_MT_REPORT, an empty report is the lift). Nothing is sent. A ring of captures keeps the frame finished at least 40 ms before each touch and one about
   0.9 s earlier. While recording, rounds and the passive watch are held (`EngineHost.Recording`) and Run now is refused.
 - **Drafting** (`Teach\Drafter`): each touch is classified on its frame. Holds are dropped. Taps on catalog buttons become that Target
   (guarded Targets, those that spend tickets or hammers, are dropped). Other taps keep a 96 px picture of the button (`Verify`, ±30 px
