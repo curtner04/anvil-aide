@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **New: War clutch.** A new **War clutch** card (off by default). In the last minutes of a war day (10 by default) it reads the War
+  tab. When we are behind, it adds up what today's quick actions are worth with what you have: mount summons (mount keys), mount and pet
+  merges (only with that category's "Lock ... with a top roll" ticked, because any unlocked, unequipped one may be used), and skill
+  summons and upgrades. Only when that beats the gap with **Points to spare** (10%) does it do them; otherwise nothing is spent. Eggs,
+  research and forging are never part of it. Each category says what it may use: the Mounts card (summon, merge, mount keys to keep),
+  the Eggs card's PETS part (merge), and the War clutch card itself (skills). **Only tell me, don't do it** sends a notification instead.
+  It needs Clan war on for the war's calendar; turning the War clutch on turns Clan war on too.
 - **Fixed: Forge Upgrade left its last forged gear on the anvil.** When Anvil Aide stopped the game's Auto Forge itself (the crowns for
   the next tier were reached), it looked at the anvil before the game had put the kept items there, saw it empty and moved on. The
   last stack then stayed on the anvil while the upgrade ran. Now it watches the anvil for a few seconds after each run, and Forge

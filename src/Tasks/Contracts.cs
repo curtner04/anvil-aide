@@ -21,10 +21,12 @@ namespace AnvilAide.Tasks
         public const string Rewards = "rewards", Research = "research", Eggs = "eggs", Dungeons = "dungeons",
             Pvp = "pvp", OwnCard = "ownCard", Forge = "forge", Clan = "clan", ForgeUpgrade = "forgeUpgrade", ClanWar = "clanWar", Pets = "pets", Mounts = "mounts",
             // Taught routines (0.6.0): last, and due only while the owner has queued routines on the Teach tab (never on a schedule).
-            Taught = "taught";
+            Taught = "taught",
+            // The war clutch (0.6.8): first in the round, because it only has the last minutes of a war day.
+            WarClutch = "warClutch";
         // The own stat card comes before everything that needs it (PvP odds, the forge upgrade's and Auto forge gear's Equip/Sell, the pet and mount picks), so
         // the first round has it. The owner (2026-12-02): "the daily order of operations should start as My Stats > Forge Upgrade", so both lead the round.
-        public static readonly string[] Priority = { OwnCard, ForgeUpgrade, Rewards, Research, Eggs, Pets, Mounts, Dungeons, Pvp, Forge, Clan, ClanWar, Taught };
+        public static readonly string[] Priority = { WarClutch, OwnCard, ForgeUpgrade, Rewards, Research, Eggs, Pets, Mounts, Dungeons, Pvp, Forge, Clan, ClanWar, Taught };
 
         public static string DisplayName(string id)
         {
@@ -43,6 +45,7 @@ namespace AnvilAide.Tasks
                 case Pets: return "Pets";
                 case Mounts: return "Mounts";
                 case Taught: return "Taught routines";
+                case WarClutch: return "War clutch";
                 default: return id ?? "";
             }
         }

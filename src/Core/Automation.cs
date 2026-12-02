@@ -48,6 +48,11 @@ namespace AnvilAide.Core
         public PetOptions Pets = new PetOptions();
         /// <summary>Scan the owned mounts and recommend (optionally equip) the best one (the owner, 2026-11-25).</summary>
         public MountOptions Mounts = new MountOptions();
+        /// <summary>
+        /// The war clutch (the owner, 2026-12-02): near the end of a war day that we are losing, work out whether quick actions (summon or merge mounts, merge
+        /// pets, summon or upgrade skills) would win the day, and do them in the last minutes only if they would. Off by default; each category says what it may use.
+        /// </summary>
+        public WarClutchOptions WarClutch = new WarClutchOptions();
         /// <summary>The player's ordered stat goals, used by the pet recommendation and by Auto forge gear's Equip / Sell (the owner, 2026-11-19).</summary>
         public GoalOptions Goals = new GoalOptions();
 
@@ -71,6 +76,8 @@ namespace AnvilAide.Core
             if (Pets == null) Pets = new PetOptions();
             if (Mounts == null) Mounts = new MountOptions();
             if (Goals == null) Goals = new GoalOptions();
+            if (WarClutch == null) WarClutch = new WarClutchOptions();
+            WarClutch.Normalize();
             Eggs.Normalize(); Pets.Normalize(); Mounts.Normalize(); Goals.Normalize();
             Research.Normalize(); Dungeons.Normalize(); Pvp.Normalize(); OwnCard.Normalize(); Forge.Normalize(); ForgeUpgrade.Normalize();
             Clan.Normalize(); ClanWar.Normalize(); Rounds.Normalize(); Notify.Normalize();
@@ -353,6 +360,11 @@ namespace AnvilAide.Core
         public bool AutoLock;
         /// <summary>A substat counts when its roll is within this top share of its range (10: a Critical Damage of 72.1% or more, range 1..80).</summary>
         public double LockTopPercent = 10;
+        /// <summary>
+        /// War clutch (see <see cref="WarClutchOptions"/>): merge pets when that wins the war day. Any unlocked pet that is not equipped may be used, so it only
+        /// ever runs with <see cref="AutoLock"/> on (the owner, 2026-12-02). On by default, but nothing happens unless the War clutch switch is on.
+        /// </summary>
+        public bool WarClutchMerge = true;
 
         public void Normalize()
         {
@@ -384,12 +396,19 @@ namespace AnvilAide.Core
         public bool AutoLock;
         /// <summary>See <see cref="PetOptions.LockTopPercent"/>.</summary>
         public double LockTopPercent = 10;
+        /// <summary>War clutch: summon mounts (spends mount keys) when that wins the war day. Nothing happens unless the War clutch switch is on.</summary>
+        public bool WarClutchSummon = true;
+        /// <summary>War clutch: merge mounts when that wins the war day. Uses any unlocked mount that is not equipped, so only with <see cref="AutoLock"/> on.</summary>
+        public bool WarClutchMerge = true;
+        /// <summary>The war clutch never summons below this many mount keys.</summary>
+        public int KeepKeys;
 
         public void Normalize()
         {
             RefreshHours = Math.Max(1, Math.Min(168, RefreshHours));
             MinImprovementPoints = double.IsNaN(MinImprovementPoints) || double.IsInfinity(MinImprovementPoints) ? 1 : Math.Max(0, Math.Min(100, MinImprovementPoints));
             LockTopPercent = PetOptions.LockShare(LockTopPercent);
+            KeepKeys = Math.Max(0, Math.Min(1000000, KeepKeys));
         }
     }
 
@@ -655,6 +674,39 @@ namespace AnvilAide.Core
         public bool CollectRewards = true;
 
         public void Normalize() { EveryHours = Math.Max(1, Math.Min(24, EveryHours)); }
+    }
+
+    /// <summary>
+    /// The war clutch (the owner, 2026-12-02: "check the war tab, see how many points we're losing by (if we're losing, that is) and determine if me
+    /// summoning/merging mounts/pets/skill would get us over the hump, and if so, do it all in the last few minutes of the war"). In the last
+    /// <see cref="MinutesBefore"/> minutes of a war day the War tab is read; when we are behind, <see cref="Tasks.WarClutchPlan"/> adds up what the quick
+    /// actions of the day are worth with what is in stock, and only when that beats the gap with <see cref="MarginPercent"/> to spare are they done. Slow
+    /// actions (eggs, research, the forge) are never part of it. What each category may use is on its own card: Mounts (summon, merge), Pets (merge), and the
+    /// skills here. Pink gems are never spent.
+    /// </summary>
+    public sealed class WarClutchOptions
+    {
+        /// <summary>The switch. Off by default: it spends mount keys and skill tickets and merges unlocked mounts and pets.</summary>
+        public bool Enabled;
+        /// <summary>How many minutes before the war day ends the war is checked and the actions are done.</summary>
+        public int MinutesBefore = 10;
+        /// <summary>Extra points on top of the gap, because the rival clan scores in the last minutes too (10: a gap of 5,000 needs 5,500).</summary>
+        public double MarginPercent = 10;
+        /// <summary>Summon skills (spends skill tickets) when the day scores "Summon Skill".</summary>
+        public bool SkillSummon = true;
+        /// <summary>Press Upgrade All on the skills when the day scores "Upgrade Skill".</summary>
+        public bool SkillUpgrade = true;
+        /// <summary>The war clutch never summons skills below this many skill tickets.</summary>
+        public int KeepSkillTickets;
+        /// <summary>Only report what would win the day (and send a notification), without doing it.</summary>
+        public bool ReportOnly;
+
+        public void Normalize()
+        {
+            MinutesBefore = Math.Max(3, Math.Min(60, MinutesBefore));
+            MarginPercent = double.IsNaN(MarginPercent) || double.IsInfinity(MarginPercent) ? 10 : Math.Max(0, Math.Min(200, MarginPercent));
+            KeepSkillTickets = Math.Max(0, Math.Min(100000000, KeepSkillTickets));
+        }
     }
 
     public sealed class RoundOptions

@@ -57,6 +57,9 @@ namespace AnvilAide.App
                         s => s.Automation.Pets.AutoLock, (s, v) => s.Automation.Pets.AutoLock = v);
                     f.Number("A roll counts when it is in the top", "Of the stat's roll range: 10 locks a Critical Damage of 72.1% or more (range 1 to 80%), or an Attack Speed of 36.1% or more (1 to 40%).", "%", 0.1, 50, false,
                         s => s.Automation.Pets.LockTopPercent, (s, v) => s.Automation.Pets.LockTopPercent = v);
+                    // 0.6.8 (the owner, 2026-12-02): "Merging mounts/pets could do anything that's unlocked as long as their 'lock ... with a top roll' are checked".
+                    f.Check("War clutch: merge pets when that wins the war day", "Used only when the War clutch card is on and today scores Merge Pet. Any pet that is not locked and not equipped may be merged, so it only ever runs with 'Lock pets with a top roll' ticked.",
+                        s => s.Automation.Pets.WarClutchMerge, (s, v) => s.Automation.Pets.WarClutchMerge = v);
                     return true;
 
                 case TaskIds.Research:
@@ -81,6 +84,14 @@ namespace AnvilAide.App
                         s => s.Automation.Mounts.AutoLock, (s, v) => s.Automation.Mounts.AutoLock = v);
                     f.Number("A roll counts when it is in the top", "Of the stat's roll range: 10 locks a Critical Damage of 72.1% or more (range 1 to 80%), or a Double Chance of 18.1% or more (1 to 20%).", "%", 0.1, 50, false,
                         s => s.Automation.Mounts.LockTopPercent, (s, v) => s.Automation.Mounts.LockTopPercent = v);
+                    // 0.6.8 (the owner, 2026-12-02): the war clutch.
+                    f.Heading("WAR CLUTCH");
+                    f.Check("Summon mounts when that wins the war day", "Used only when the War clutch card is on and today scores Summon Mount. Spends mount keys, never gems.",
+                        s => s.Automation.Mounts.WarClutchSummon, (s, v) => s.Automation.Mounts.WarClutchSummon = v);
+                    f.Number("Mount keys to keep", "The war clutch never summons below this many keys.", "keys", 0, 1000000, true,
+                        s => s.Automation.Mounts.KeepKeys, (s, v) => s.Automation.Mounts.KeepKeys = (int)v);
+                    f.Check("Merge mounts when that wins the war day", "Used only when the War clutch card is on and today scores Merge Mount. Any mount that is not locked and not equipped may be merged, so it only ever runs with 'Lock mounts with a top roll' ticked.",
+                        s => s.Automation.Mounts.WarClutchMerge, (s, v) => s.Automation.Mounts.WarClutchMerge = v);
                     return true;
 
                 case TaskIds.ForgeUpgrade:
@@ -144,6 +155,26 @@ namespace AnvilAide.App
                     f.Secret("Clan report webhook", "The channel's webhook link (in Discord: channel settings > Integrations > Webhooks > Copy Webhook URL). Only this channel gets the report; the notification webhook in Settings is separate. A secret: it is stored in settings.json and in exports (which are password protected).",
                         s => s.Automation.Clan.ReportWebhook, (s, v) => s.Automation.Clan.ReportWebhook = v);
                     f.Number("Post the report at", "Your local time, 0 to 23 (9 is 09:00).", "o'clock", 0, 23, true, s => s.Automation.Clan.ReportHour, (s, v) => s.Automation.Clan.ReportHour = (int)v);
+                    return true;
+
+                case TaskIds.WarClutch:
+                    // 0.6.8 (the owner, 2026-12-02): "check the war tab, see how many points we're losing by ... and determine if me summoning/merging
+                    // mounts/pets/skill would get us over the hump, and if so, do it all in the last few minutes of the war".
+                    f.Note("In the last minutes of a war day it reads the War tab. When we are behind, it adds up what today's quick actions are worth with what you have, and only when that wins the day (with the margin below) does it do them. Eggs, research and forging are never part of it. Needs Clan war on for the war's calendar.");
+                    f.Warning("Spends mount keys and skill tickets, and merges pets and mounts that are not locked, but only when that wins the day. Never gems. What each category may use is on the Mounts and Eggs (Pets) cards and below.", 0);
+                    f.Number("Check the war this long before the day ends", "The actions take a minute or two, so leave room.", "minutes", 3, 60, true,
+                        s => s.Automation.WarClutch.MinutesBefore, (s, v) => s.Automation.WarClutch.MinutesBefore = (int)v);
+                    f.Number("Points to spare", "On top of the gap, because the other clan scores in the last minutes too: 10 means a gap of 5,000 needs 5,500.", "%", 0, 200, false,
+                        s => s.Automation.WarClutch.MarginPercent, (s, v) => s.Automation.WarClutch.MarginPercent = v);
+                    f.Check("Only tell me, don't do it", "Sends a notification with what would win the day instead of doing it.",
+                        s => s.Automation.WarClutch.ReportOnly, (s, v) => s.Automation.WarClutch.ReportOnly = v);
+                    f.Heading("SKILLS");
+                    f.Check("Summon skills when that wins the war day", "When today scores Summon Skill. Spends skill tickets, never gems.",
+                        s => s.Automation.WarClutch.SkillSummon, (s, v) => s.Automation.WarClutch.SkillSummon = v);
+                    f.Number("Skill tickets to keep", "The war clutch never summons below this many tickets.", "tickets", 0, 100000000, true,
+                        s => s.Automation.WarClutch.KeepSkillTickets, (s, v) => s.Automation.WarClutch.KeepSkillTickets = (int)v);
+                    f.Check("Upgrade skills when that wins the war day", "When today scores Upgrade Skill: presses Upgrade All on the Skills tab (skill tickets, never gems).",
+                        s => s.Automation.WarClutch.SkillUpgrade, (s, v) => s.Automation.WarClutch.SkillUpgrade = v);
                     return true;
 
                 case TaskIds.ClanWar:
