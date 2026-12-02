@@ -288,6 +288,24 @@ public static partial class Tests
             AutoAssertSafe("stack before the run", env, TaskIds.ForgeUpgrade);
         }
 
+        // ---- live 2026-12-02 13:11:54: the last run stopped on the crown goal, the first look after the stop showed the bare Home, the stack came a moment later and
+        // stayed on the anvil for the 4 days of the upgrade. After a run the anvil is watched for a few looks before it counts as clear.
+        {
+            var clock = new TestClock(); var game = new AutoGame(clock);
+            BattSim sim = StackSim(game, "home", 3);
+            sim.Register("late", AF("w11-home-after-queue")).Sequence("late", "home", "home", "stack");
+            sim.Jump("late");
+            ForgeTask task;
+            BattEnv env = AutoEnv(sim, game, out task, null, clock);
+            var st = new ForgeTask.RunState { Owner = TaskIds.ForgeUpgrade };
+            var res = new AutoForgeResult();
+            Frame f; Classification c = BattleSupport.Look(env.Ctx, out f);
+            bool clear = task.AutoRun.SortWaitingItems(env.Ctx, task, st, res, true, ref f, ref c);
+            Check(clear && env.Names.Count(n => n == "Home.WaitingItem") == 3 && st.Handled == 3 && res.Failure == null,
+                "After a run, a stack that shows a moment after the stop is still sorted (" + st.Handled + " decided) [" + env.Taken + "]");
+            AutoAssertSafe("late stack after the run", env, TaskIds.ForgeUpgrade);
+        }
+
         // ---- the run itself leaves the stack ("Continue forging": the game stops once the stack is full): it is sorted through, then the hammers are read again
         {
             var clock = new TestClock(); var game = new AutoGame(clock);
