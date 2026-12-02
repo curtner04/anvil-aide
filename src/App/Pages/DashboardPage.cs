@@ -621,11 +621,13 @@ namespace AnvilAide.App
             }
             else if (research.Active)
             {
+                ResearchLineUp lineUp = research.LineUp != null && research.LineUp.DayStartUtc + EggPlan.Day > now ? research.LineUp : null;
                 string tree = string.IsNullOrEmpty(research.Tree) ? "" : TreeIds.DisplayName(research.Tree) + " tree";
                 line.Text = string.Join(" · ", new[] { tree, research.Node }.Where(x => !string.IsNullOrEmpty(x)));
                 var parts = new List<string>();
                 if (research.DoneUtc.HasValue) parts.Add("done " + Fmt.Until(research.DoneUtc.Value, now) + " (" + Fmt.Clock(research.DoneUtc.Value) + ")");
                 if (!string.IsNullOrEmpty(research.Plan)) parts.Add("plan: " + research.Plan);
+                if (lineUp != null) parts.Add(ResearchWarPlan.Describe(lineUp, now, ResearchWarPlan.LocalClock));
                 Txt("ResearchDetail").Text = string.Join("\n", parts);
             }
             else if (research.HeldForUtc.HasValue && research.HeldForUtc.Value + ResearchWarPlan.StartMargin > now)
@@ -633,7 +635,8 @@ namespace AnvilAide.App
                 // a finished research kept for a war day that scores finished research (ResearchOptions.LineUpForWar)
                 string tree = string.IsNullOrEmpty(research.Tree) ? "" : TreeIds.DisplayName(research.Tree) + " tree";
                 line.Text = string.Join(" · ", new[] { tree, research.Node, "finished, kept for war day " + research.HeldDay }.Where(x => !string.IsNullOrEmpty(x)));
-                Txt("ResearchDetail").Text = "claimed as war day " + research.HeldDay + " begins, " + Fmt.Until(research.HeldForUtc.Value, now) + " (" + Fmt.Clock(research.HeldForUtc.Value) + ")";
+                Txt("ResearchDetail").Text = "claimed as war day " + research.HeldDay + " begins, " + Fmt.Until(research.HeldForUtc.Value, now) + " (" + Fmt.Clock(research.HeldForUtc.Value) + ")"
+                    + (research.LineUp != null && research.LineUp.Started ? "\n" + ResearchWarPlan.Describe(research.LineUp, now, ResearchWarPlan.LocalClock) : "");
             }
             else
             {

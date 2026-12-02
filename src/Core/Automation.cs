@@ -194,6 +194,12 @@ namespace AnvilAide.Core
         /// </summary>
         public bool LineUpForWar;
         /// <summary>
+        /// With <see cref="LineUpForWar"/>: reserve the highest-tier research of the goals' trees for those days (the owner, 2026-12-01: "line up a heavy
+        /// research (like rank 5) so it's ready at the start of the war day where tech research is rewarded"); shorter research runs before it only
+        /// while it ends in time (ResearchWarPlan.Decide). Off: only the finished research is kept (the hold).
+        /// </summary>
+        public bool ReserveForWar = true;
+        /// <summary>
         /// The clan war days that score finished research ("Finish Tech Tree I..V Upgrade"; Day 2 and Day 5 in 2026-11). 1..6. Used for the days whose
         /// objectives the clan war reading has not read; a day it has read counts only when its objectives include finishing research.
         /// </summary>

@@ -112,6 +112,14 @@ namespace AnvilAide.Tasks
             string openTree;
             string lastPlan = "";
             readonly HashSet<string> dirtyTrees = new HashSet<string>();
+            /// <summary>The research reserved for the next war day that scores finished research (ResearchWarPlan.Decide); null when none is.</summary>
+            ResearchLineUp lineUp;
+            /// <summary>Set while shorter research runs before the reserved one: a research that would end after this is not started.</summary>
+            DateTime? finishBy;
+            /// <summary>How many nodes were passed over because they would end after <see cref="finishBy"/>.</summary>
+            int finishBySkips;
+            /// <summary>Set while the reserved research itself is being started.</summary>
+            bool startingLineUp;
 
             public Session(ResearchTask task, TaskContext ctx) { this.task = task; this.ctx = ctx; id = task.Id; }
 
@@ -120,6 +128,9 @@ namespace AnvilAide.Tasks
             public TaskOutcome Run()
             {
                 now = TaskHelpers.Now(ctx);
+                ResearchStatus before = ctx.Knowledge.Research;
+                ResearchOptions options = ctx.Settings.Research;
+                lineUp = options != null && options.LineUpForWar && options.ReserveForWar && before != null && before.LineUp != null && before.LineUp.DayStartUtc + EggPlan.Day > now ? before.LineUp : null;
                 TaskOutcome o = ReadRoot();
                 if (o != null) return o;
 
@@ -136,8 +147,14 @@ namespace AnvilAide.Tasks
                 {
                     TechCard complete = root.Cards.FirstOrDefault(c => c.Present && c.Complete);
                     if (complete == null) break;
+                    string claimedTree = CardTrees[complete.Index];
                     o = Claim(complete.Index);
                     if (o != null) return o;
+                    if (lineUp != null && lineUp.Started && lineUp.Tree == claimedTree)
+                    {
+                        ctx.Info("Research: claimed " + lineUp.Name + ", the research lined up for war day " + lineUp.Day + ".");
+                        lineUp = null;
+                    }
                     o = ReadRoot();
                     if (o != null) return o;
                 }
@@ -160,8 +177,9 @@ namespace AnvilAide.Tasks
                 string node = null;
                 TreeMap map = LoadMap(tree);
                 if (map != null) { TreeNode n = map.Nodes.FirstOrDefault(x => x.Researching); if (n != null) node = string.IsNullOrEmpty(n.Name) ? n.Id : n.Name; }
-                Publish(true, tree, node, done, lastPlan, "A research is running in the " + TreeIds.DisplayName(tree) + " tree.");
-                return TaskOutcome.Nothing("Researching" + (node == null ? "" : " " + node) + " in " + TreeIds.DisplayName(tree) + " (" + TaskHelpers.Duration(card.Remaining.Value) + " left).", done);
+                string reserved = lineUp == null ? "" : " " + ResearchWarPlan.Describe(lineUp, now, ResearchWarPlan.LocalClock);
+                Publish(true, tree, node, done, lastPlan, "A research is running in the " + TreeIds.DisplayName(tree) + " tree." + reserved);
+                return TaskOutcome.Nothing("Researching" + (node == null ? "" : " " + node) + " in " + TreeIds.DisplayName(tree) + " (" + TaskHelpers.Duration(card.Remaining.Value) + " left)." + reserved, done);
             }
 
             // ================================================================ the war-day line-up
@@ -174,6 +192,15 @@ namespace AnvilAide.Tasks
             {
                 ResearchOptions options = ctx.Settings.Research;
                 if (options == null || !options.LineUpForWar || card.Index >= CardTrees.Length) return null;
+                if (lineUp != null && lineUp.Started && lineUp.Tree == CardTrees[card.Index] && ResearchWarPlan.ShouldHoldLinedUp(now, lineUp.DayStartUtc))
+                {
+                    // the heavy research reserved for the day: kept whatever the next research would take, because it is what the day should score
+                    string kept = "Finished " + lineUp.Name + " waits for war day " + lineUp.Day + ", which starts in " + TaskHelpers.Duration(lineUp.DayStartUtc - now)
+                        + "; it is claimed as the day begins. " + ResearchWarPlan.Describe(lineUp, now, ResearchWarPlan.LocalClock);
+                    Publish(false, lineUp.Tree, lineUp.Name, null, lastPlan, kept, lineUp.DayStartUtc, lineUp.Day);
+                    ctx.Info("Research: " + kept);
+                    return TaskOutcome.Nothing(kept, ResearchWarPlan.ClaimAt(lineUp.DayStartUtc));
+                }
                 int fromReading;
                 List<int> days = ResearchWarPlan.Days(ctx.Knowledge.ClanWar, options.WarDays, out fromReading);
                 DateTime start; int day;
@@ -191,6 +218,121 @@ namespace AnvilAide.Tasks
                 Publish(false, tree, node, null, lastPlan, text, start, day);
                 ctx.Info("Research: " + text);
                 return TaskOutcome.Nothing(text, ResearchWarPlan.ClaimAt(start));
+            }
+
+            /// <summary>
+            /// Works out the war-day line-up for an idle slot (<see cref="ResearchWarPlan.Decide"/>), reading the research time of up to
+            /// <see cref="ResearchWarPlan.PeeksPerRun"/> candidate nodes from their panels on the way. Null unless a step stopped the run.
+            /// </summary>
+            TaskOutcome PlanLineUp(List<ResearchGoal> goals, out LineUpDecision decision)
+            {
+                decision = null;
+                ResearchOptions options = ctx.Settings.Research;
+                if (options == null || !options.LineUpForWar || !options.ReserveForWar) { lineUp = null; return null; }
+                if (lineUp != null && lineUp.Started)
+                {
+                    // the slot is idle and nothing waits for a claim, so the lined-up research is gone (claimed by hand, say): plan again
+                    ctx.Info("Research: " + lineUp.Name + ", lined up for war day " + lineUp.Day + ", is no longer in the research slot.");
+                    lineUp = null;
+                }
+                int fromReading;
+                List<int> days = ResearchWarPlan.Days(ctx.Knowledge.ClanWar, options.WarDays, out fromReading);
+                DateTime start; int day;
+                if (!EggPlan.NextWarDay(ctx.Knowledge.ClanWar, days, now, out start, out day)) { lineUp = null; return null; }
+                int peeks = ResearchWarPlan.PeeksPerRun;
+                while (true)
+                {
+                    var candidates = new List<LineUpCandidate>();
+                    var trees = new HashSet<string>();
+                    for (int g = 0; g < goals.Count; g++)
+                    {
+                        string tree = goals[g] == null ? "" : (goals[g].Tree ?? "").ToLowerInvariant();
+                        int index = Array.IndexOf(CardTrees, tree);
+                        if (index < 0 || !root.Cards[index].Present || !trees.Add(tree)) continue;
+                        candidates.AddRange(ResearchWarPlan.Candidates(LoadMap(tree), g));
+                    }
+                    decision = ResearchWarPlan.Decide(TaskHelpers.Now(ctx), start, candidates, peeks);
+                    if (decision.Action != LineUpAction.Peek) break;
+                    peeks--;
+                    TaskOutcome o = Peek(decision.Heavy);
+                    if (o != null) return o;
+                }
+                ctx.Info("Research: line-up for war day " + day + ": " + decision);
+                if (decision.Action == LineUpAction.None) { lineUp = null; return null; }
+                LineUpCandidate h = decision.Heavy;
+                lineUp = new ResearchLineUp { Day = day, DayStartUtc = start, Tree = h.Tree, NodeId = h.NodeId, Name = h.Name, Tier = h.Tier,
+                    Points = ResearchWarPlan.PointsFor(ctx.Knowledge.ClanWar, day, h.Tier), LengthMinutes = Math.Round(h.Length.Value.TotalMinutes, 1), StartByUtc = decision.StartBy };
+                return null;
+            }
+
+            /// <summary>Starts the reserved research. Null (with a note) when it could not be started, so the goals go on as usual.</summary>
+            TaskOutcome StartLinedUp(LineUpDecision plan, List<string> notes)
+            {
+                LineUpCandidate h = plan.Heavy;
+                int index = Array.IndexOf(CardTrees, h.Tree);
+                if (index < 0 || !root.Cards[index].Present) { notes.Add("war day line-up: the " + TreeIds.DisplayName(h.Tree) + " tree is not available"); return null; }
+                startingLineUp = true;
+                GoalResult r;
+                try { r = TryGoal(new ResearchGoal { Tree = h.Tree, Mode = ResearchModes.Focus, FocusNode = h.NodeId }, index); }
+                finally { startingLineUp = false; }
+                if (r.Kind != GoalKind.Skip) return r.Outcome;
+                ctx.Info("Research: the research lined up for war day " + lineUp.Day + " (" + h.Name + ") could not be started: " + r.Note + ".");
+                notes.Add("war day line-up " + h.Name + ": " + r.Note);
+                lineUp = null;
+                return null;
+            }
+
+            /// <summary>Opens a candidate's panel only to read its research time, and closes it again (nothing else is pressed). Null unless the run must stop.</summary>
+            TaskOutcome Peek(LineUpCandidate c)
+            {
+                int index = Array.IndexOf(CardTrees, c.Tree);
+                if (index < 0) return null;
+                TaskOutcome o = OpenTree(index);
+                if (o != null) return o;
+                TreeMap map = LoadMap(c.Tree);
+                if (map == null || dirtyTrees.Contains(c.Tree) || map.SurveyedUtc == default(DateTime) || TaskHelpers.Now(ctx) - map.SurveyedUtc > MapMaxAge)
+                {
+                    map = Survey(c.Tree, map, out o);
+                    if (map == null) return o;
+                    dirtyTrees.Remove(c.Tree);
+                }
+                TreeNode node = map.Find(c.NodeId);
+                if (node == null || node.Maxed || node.Locked || node.LevelUnknown || node.KnownLength.HasValue) return null;   // the candidates are worked out again
+                NodeTarget target = navigator.GoToNode(map, node.Id);
+                if (!target.Success)
+                {
+                    ctx.Info("Research: could not bring " + TechTreeNames.Describe(node) + " on screen to read its research time: " + target.Reason);
+                    return null;
+                }
+                o = TapNode(target, "node " + node.Id + " of the " + TreeIds.DisplayName(c.Tree) + " tree");
+                if (o != null) return o;
+                WaitResult opened = TaskHelpers.WaitFor(ctx, 4, ScreenId.TechPanel);
+                if (!opened.Matched) return Unexpected(opened, "the node panel did not open");
+                PanelView pv = ReadPanel();
+                string detail = "";
+                Identity who = pv.Info == null ? Identity.Unverifiable : Verify(node, pv.Info, out detail);
+                if ((pv.Kind == PanelKind.Startable || pv.Kind == PanelKind.Blocked) && (who == Identity.Ok || who == Identity.MapStale))
+                {
+                    if (who == Identity.MapStale) { node.Level = pv.Info.Level.Value; node.Max = pv.Info.MaxLevel ?? node.Max; node.IsMax = node.Max > 0 && node.Level >= node.Max; }
+                    if (string.IsNullOrEmpty(node.Name) && !string.IsNullOrEmpty(pv.Info.Title) && pv.Info.Title.Length >= 4) node.Name = pv.Info.Title;
+                    RecordLength(node, pv.Info);
+                    Commit(c.Tree, map);
+                    ctx.Info("Research: " + TechTreeNames.Describe(node) + " takes " + (node.KnownLength.HasValue ? TaskHelpers.Duration(node.KnownLength.Value) : "an unread time") + " from level " + node.Level + ".");
+                }
+                else ctx.Info("Research: the panel of " + TechTreeNames.Describe(node) + " gave no research time (" + pv.Kind + ", " + who + (detail.Length > 0 ? ", " + detail : "") + ").");
+                return ClosePanel();
+            }
+
+            /// <summary>Remembers the node's research time from its panel when the panel's level is the node's. True when something changed.</summary>
+            static bool RecordLength(TreeNode node, TechPanelInfo info)
+            {
+                if (info == null || !info.Duration.HasValue || info.Duration.Value <= TimeSpan.Zero || node.Level < 0) return false;
+                if (info.Level.HasValue && info.Level.Value != node.Level) return false;
+                double minutes = Math.Round(info.Duration.Value.TotalMinutes, 1);
+                // at the same level the longer time wins: the panel's time can lose a part to OCR, the card's timer after a start does not
+                if (node.LengthLevel == node.Level && minutes <= node.LengthMinutes + 0.05) return false;
+                node.LengthMinutes = minutes; node.LengthLevel = node.Level;
+                return true;
             }
 
             // ================================================================ the root cards
@@ -217,7 +359,8 @@ namespace AnvilAide.Tasks
                 ResearchStatus previous = ctx.Knowledge.Research;
                 var status = new ResearchStatus { ObservedUtc = now, Active = active, Tree = tree, Node = node, DoneUtc = done, Plan = plan, Note = note,
                     HeldForUtc = heldFor, HeldDay = heldFor.HasValue ? heldDay : 0,
-                    LastLengthMinutes = length.HasValue && length.Value > TimeSpan.Zero ? length.Value.TotalMinutes : previous == null ? 0 : previous.LastLengthMinutes };
+                    LastLengthMinutes = length.HasValue && length.Value > TimeSpan.Zero ? length.Value.TotalMinutes : previous == null ? 0 : previous.LastLengthMinutes,
+                    LineUp = lineUp };
                 if (root != null)
                     foreach (TechCard c in root.Cards)
                         if (c.Present && c.Percent.HasValue && c.Index < CardTrees.Length) status.TreePercent[CardTrees[c.Index]] = c.Percent.Value;
@@ -445,6 +588,39 @@ namespace AnvilAide.Tasks
                 var goals = ctx.Settings.Research.Goals ?? new List<ResearchGoal>();
                 if (goals.Count == 0) goals = new List<ResearchGoal> { new ResearchGoal() };
                 var notes = new List<string>();
+
+                // The war-day line-up (ResearchOptions.LineUpForWar): a heavy research reserved for the next day that scores finished research.
+                LineUpDecision plan;
+                TaskOutcome o = PlanLineUp(goals, out plan);
+                if (o != null) return o;
+                if (plan != null && plan.Action == LineUpAction.StartHeavy)
+                {
+                    o = StartLinedUp(plan, notes);
+                    if (o != null) return o;
+                }
+                else if (plan != null && plan.Action == LineUpAction.FillFirst)
+                {
+                    // shorter research first, as long as it ends before the reserved one has to start
+                    finishBy = plan.StartBy; finishBySkips = 0;
+                    o = RunGoals(goals, notes);
+                    finishBy = null;
+                    if (o != null) return o;
+                    if (plan.HeavyIfNoFill)
+                    {
+                        o = StartLinedUp(plan, notes);
+                        if (o != null) return o;
+                    }
+                    if (finishBySkips == 0) return NothingStartable(notes);
+                    notes.Clear();
+                }
+                o = RunGoals(goals, notes);
+                if (o != null) return o;
+                return NothingStartable(notes);
+            }
+
+            /// <summary>Tries the goals in order; the outcome of the first that starts (or stops the run), or null when every goal was passed over.</summary>
+            TaskOutcome RunGoals(List<ResearchGoal> goals, List<string> notes)
+            {
                 foreach (ResearchGoal goal in goals)
                 {
                     if (goal == null) continue;
@@ -456,6 +632,11 @@ namespace AnvilAide.Tasks
                     if (r.Kind == GoalKind.Skip) { notes.Add(label + ": " + r.Note); continue; }
                     return r.Outcome;
                 }
+                return null;
+            }
+
+            TaskOutcome NothingStartable(List<string> notes)
+            {
                 string why = notes.Count == 0 ? "no goals are set" : string.Join("; ", notes);
                 string attention = "Nothing could be researched: " + why + ". Pick another focus node, mode or tree.";
                 Publish(false, null, null, null, lastPlan, attention);
@@ -582,6 +763,7 @@ namespace AnvilAide.Tasks
                         return GoalResult.Stop(attention);
                     }
                     if (string.IsNullOrEmpty(node.Name) && !string.IsNullOrEmpty(pv.Info.Title) && pv.Info.Title.Length >= 4) { node.Name = pv.Info.Title; Commit(tree, map); }
+                    if (RecordLength(node, pv.Info)) Commit(tree, map);
 
                     TechPanelInfo info = pv.Info;
                     double? potions = root.Potions;
@@ -604,6 +786,12 @@ namespace AnvilAide.Tasks
                             if (o != null) return GoalResult.Stop(o);
                             continue;
                         }
+                        if (startingLineUp)
+                        {
+                            o = ClosePanel();
+                            if (o != null) return GoalResult.Stop(o);
+                            return GoalResult.Skip(PotionsNote(info, potions));
+                        }
                         return GoalResult.Stop(PotionsShort(tree, node, info, potions));
                     }
 
@@ -611,6 +799,7 @@ namespace AnvilAide.Tasks
                     if (potions.HasValue && info.PotionCost.HasValue && info.PotionCost.Value > potions.Value)
                     {
                         o = ClosePanel();
+                        if (o == null && startingLineUp) return GoalResult.Skip(PotionsNote(info, potions));
                         return GoalResult.Stop(o ?? PotionsShort(tree, node, info, potions));
                     }
                     if (info.GemIcon || !info.Duration.HasValue || !info.PotionCost.HasValue)
@@ -619,9 +808,26 @@ namespace AnvilAide.Tasks
                         ClosePanel();
                         return GoalResult.Stop(attention);
                     }
+                    TimeSpan expected = node.KnownLength.HasValue && node.KnownLength.Value > info.Duration.Value ? node.KnownLength.Value : info.Duration.Value;
+                    if (finishBy.HasValue && TaskHelpers.Now(ctx) + expected > finishBy.Value)
+                    {
+                        // it would still run when the research reserved for the war day has to start: try a shorter node instead
+                        finishBySkips++;
+                        ctx.Info("Research: " + TechTreeNames.Describe(node) + " (" + TaskHelpers.Duration(expected) + ") would still run when " + lineUp.Name + " has to start for war day " + lineUp.Day + ".");
+                        exclude.Add(node.Id);
+                        o = ClosePanel();
+                        if (o != null) return GoalResult.Stop(o);
+                        if (exclude.Count >= 3) return GoalResult.Skip("nothing short enough to end before " + lineUp.Name + " has to start");
+                        continue;
+                    }
                     return GoalResult.Stop(StartResearch(tree, map, node, index, pv));
                 }
                 return GoalResult.Skip("no node could be started after " + MaxPicksPerGoal + " tries");
+            }
+
+            static string PotionsNote(TechPanelInfo info, double? potions)
+            {
+                return "not enough potions" + (info.PotionCost.HasValue ? " (costs " + FormatCost(info.PotionCost) + (potions.HasValue ? ", have " + FormatCost(potions) : "") + ")" : "");
             }
 
             TaskOutcome PotionsShort(string tree, TreeNode node, TechPanelInfo info, double? potions)
@@ -658,11 +864,23 @@ namespace AnvilAide.Tasks
                     return TaskHelpers.AttentionWithFrame(ctx, id, rootFrame, "Pressed Research for " + title + " but the " + TreeIds.DisplayName(tree) + " card shows no running timer. Please check the game.", now + BusyRecheck);
 
                 DateTime done = TaskHelpers.Now(ctx) + card.Remaining.Value;
+                // The card's fresh timer is the length: the panel's time can lose a part to OCR ("18h 40m" read as "40m", live 2026-11-30).
+                TimeSpan length = card.Remaining.Value;
+                if (pv.Info.Duration.HasValue && pv.Info.Duration.Value > length) length = pv.Info.Duration.Value;
+                if (node.Level >= 0) { node.LengthMinutes = Math.Round(length.TotalMinutes, 1); node.LengthLevel = node.Level; }
                 node.Researching = true; node.Complete = false; node.SeenUtc = now;
                 Commit(tree, map);
-                // the war-day line-up takes the next research to be about as long as this one
-                Publish(true, tree, title, done, lastPlan, "Started " + title + ".", length: pv.Info.Duration ?? card.Remaining.Value);
-                return TaskOutcome.Done("Started " + title + " (" + TaskHelpers.Duration(pv.Info.Duration ?? card.Remaining.Value) + ", " + FormatCost(pv.Info.PotionCost) + " potions) in the " + TreeIds.DisplayName(tree) + " tree.", done);
+                string note = "Started " + title + ".";
+                if (startingLineUp && lineUp != null)
+                {
+                    lineUp.Started = true; lineUp.StartedUtc = TaskHelpers.Now(ctx); lineUp.LengthMinutes = Math.Round(length.TotalMinutes, 1);
+                    note = "Started " + title + ", lined up for war day " + lineUp.Day + ".";
+                }
+                if (lineUp != null) note += " " + ResearchWarPlan.Describe(lineUp, now, ResearchWarPlan.LocalClock);
+                // the war-day hold takes the next research to be about as long as this one
+                Publish(true, tree, title, done, lastPlan, note, length: length);
+                return TaskOutcome.Done("Started " + title + " (" + TaskHelpers.Duration(length) + ", " + FormatCost(pv.Info.PotionCost) + " potions) in the " + TreeIds.DisplayName(tree) + " tree."
+                    + (startingLineUp && lineUp != null ? " Lined up for war day " + lineUp.Day + "." : lineUp != null ? " Reserved for war day " + lineUp.Day + ": " + lineUp.Name + ", started by " + ResearchWarPlan.LocalClock(lineUp.StartByUtc) + "." : ""), done);
             }
 
             static string FormatCost(double? cost)

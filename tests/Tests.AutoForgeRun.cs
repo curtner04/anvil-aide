@@ -79,7 +79,7 @@ public static partial class Tests
     }
 
     /// <summary>Every tap of an Auto Forge run is one of these targets (the popup's own Keep / Filter / hammers / Continue controls are never in the catalog).</summary>
-    static readonly string[] AutoTargets = { "Home.AutoForge", "AutoForge.Start", "AutoForge.Close", "Home.AutoForgeStop", "ForgedItem.Equip", "ForgedItem.Sell", "Home.Anvil", "Home.WaitingItem", "Home.WaitingStack" };
+    static readonly string[] AutoTargets = { "Home.AutoForge", "AutoForge.Start", "AutoForge.Close", "Home.AutoForgeStop", "ForgedItem.Equip", "ForgedItem.Sell", "Home.Anvil", "Home.WaitingItem", "Home.WaitingStack", "Home.WaitingStackLarge", "Home.WaitingStackHuge" };
 
     static void AutoAssertSafe(string label, BattEnv env, string owner = "forge")
     {

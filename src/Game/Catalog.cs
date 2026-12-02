@@ -150,11 +150,23 @@ namespace AnvilAide.Game
             public static readonly Target WaitingStack = new Target("Home.WaitingStack", S(ScreenId.Home), Layout.HomeWaitingStackTap, f => ScreenClassifier.WaitingCardTapProblem(f, Layout.HomeWaitingStackTap.CenterX), null,
                 "Opens the front card of a large stack of kept items on the anvil, whose front card sits left of Home.WaitingItem's tap.", true);
 
-            /// <summary>The waiting-card target whose tap lands on the front card of this frame: <see cref="WaitingItem"/>, or <see cref="WaitingStack"/> for a large stack.</summary>
+            /// <summary>
+            /// The same card for a still larger stack (live 2026-12-02: front card at about x 324, out of reach of both taps above). Verified exactly like
+            /// <see cref="WaitingItem"/>, each for its own tap point: x 360 (front cards x 248..340) and x 280 (x 168..260).
+            /// </summary>
+            public static readonly Target WaitingStackLarge = new Target("Home.WaitingStackLarge", S(ScreenId.Home), Layout.HomeWaitingLargeStackTap, f => ScreenClassifier.WaitingCardTapProblem(f, Layout.HomeWaitingLargeStackTap.CenterX), null,
+                "Opens the front card of a very large stack of kept items on the anvil, whose front card sits left of Home.WaitingStack's tap.", true);
+            public static readonly Target WaitingStackHuge = new Target("Home.WaitingStackHuge", S(ScreenId.Home), Layout.HomeWaitingHugeStackTap, f => ScreenClassifier.WaitingCardTapProblem(f, Layout.HomeWaitingHugeStackTap.CenterX), null,
+                "Opens the front card of the largest stacks of kept items on the anvil, whose front card sits left of Home.WaitingStackLarge's tap.", true);
+
+            /// <summary>The waiting-card target whose tap lands on the front card of this frame: <see cref="WaitingItem"/>, or for ever larger stacks
+            /// <see cref="WaitingStack"/>, <see cref="WaitingStackLarge"/>, <see cref="WaitingStackHuge"/>. No frame, or no tap that fits: <see cref="WaitingItem"/> (whose own check then refuses).</summary>
             public static Target WaitingCardFor(FrameFacts f)
             {
-                return f != null && ScreenClassifier.WaitingCardTapProblem(f, Layout.HomeWaitingCardTap.CenterX) != null
-                    && ScreenClassifier.WaitingCardTapProblem(f, Layout.HomeWaitingStackTap.CenterX) == null ? WaitingStack : WaitingItem;
+                if (f == null || ScreenClassifier.WaitingCardTapProblem(f, Layout.HomeWaitingCardTap.CenterX) == null) return WaitingItem;
+                foreach (Target t in new[] { WaitingStack, WaitingStackLarge, WaitingStackHuge })
+                    if (ScreenClassifier.WaitingCardTapProblem(f, t.Rect.CenterX) == null) return t;
+                return WaitingItem;
             }
             /// <summary>The equipped mount's wide tile on Home (live 2026-11-25): opens the Mounts popup. Verified by the tile's black outline on its left and top edges.</summary>
             public static readonly Target Mount = new Target("Home.Mount", S(ScreenId.Home), Around(787, 1350, 60, 40),
