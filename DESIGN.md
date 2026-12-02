@@ -1253,7 +1253,24 @@ now)". Those days score "Finish Tech Tree I..V Upgrade" (SCREENS, the Day 2 list
   stands still for less than one research's length. The run is due 2 minutes into the day (`StartMargin`, for the countdown's rounding), and then
   the claim and the next start happen as usual. A research day that is already running never holds. `ResearchStatus.HeldForUtc` / `HeldDay` give
   the Dashboard line ("finished, kept for war day 2").
-- **Safety**: no new tap. Holding only skips the claim; Skip and Cancel stay forbidden.
-- **Tests**: `tests\Tests.ResearchWar.cs`: `ResearchWarPlan` (options, days from the reading, the hold rule) and `ResearchWarRun` (CoreSim on the
+- **Reserving a heavy research** (the owner, 2026-12-01: "line up a heavy research (like rank 5) so it's ready at the start of the war day where
+  tech research is rewarded ... look a couple days in advance and adjust timers as necessary"; `ResearchOptions.ReserveForWar`, on by default, used
+  only with `LineUpForWar`). The day scores a finished node by its tier ("Finish Tech Tree I..VI Upgrade": +920 .. +90,700 for V), and the tier is the
+  node's row tier (`TechTreeNames.Tier`; "Equipment Sell Price III" is tier III). When the slot is idle and a research day starts within 3 days
+  (`PlanAhead`) or is running, `ResearchWarPlan.Decide` picks the heavy research: of each goal tree's open nodes (one per tier, the lowest level),
+  the highest tier (an earlier goal's tree wins a tie) that, started now, ends at least an hour before the day ends. Its time comes from
+  `TreeNode.LengthMinutes` / `LengthLevel` (the panel's time at that level, or the card's fresh timer after a start, which wins when longer: the
+  panel lost "18h" of "18h 40m" live on 2026-11-30); an unknown one is read from its panel first (open, read, close: at most 2 per run). Then:
+  during the day, or when it would not be ready before the day anyway, it starts now; otherwise research before it runs only when it ends by
+  `dayStart - length` (a longer node is passed over, up to 3 per goal), and when nothing does the heavy research starts now if it then waits at most
+  a day, else research goes on as usual (too early). A started reserved research is kept unclaimed until the day starts (`ShouldHoldLinedUp`,
+  whatever the next research would take), then claimed as above. `ResearchStatus.LineUp` (`ResearchLineUp`) carries the node, tier, points, day,
+  latest start and whether it started; the Dashboard and the Research page print `ResearchWarPlan.Describe` ("Reserved for war day 2 (starts Wed
+  7:00 PM): Belt Bonus V (Tech Tree V, +90,700 war points, 20h 0m). It is started by Tue 11:00 PM ..."). A reserved node that cannot be started
+  (potions) is dropped for that run and the goals go on.
+- **Safety**: no new kind of tap. Holding only skips the claim; reading a reserved node's time opens its panel and closes it with the verified X;
+  Skip and Cancel stay forbidden.
+- **Tests**: `tests\Tests.ResearchWar.cs`: `ResearchWarLineUp` (option, tiers, points, candidates, every `Decide` branch, the hold, the status
+  line) and `ResearchWarPlan` (options, days from the reading, the hold rule) and `ResearchWarRun` (CoreSim on the
   live finished-research frames: kept before day 2 and due as it begins, claimed once it has begun, claimed at once when the next research fits,
   with the option off, when the reading says day 2 has no research, when day 2 is not chosen, and without a reading).

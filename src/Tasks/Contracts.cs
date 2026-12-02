@@ -265,6 +265,35 @@ namespace AnvilAide.Tasks
         public int HeldDay;
         /// <summary>How long the last research Anvil Aide started takes, in minutes (its Research button's time); 0 when not seen. The line-up's estimate of the next one.</summary>
         public double LastLengthMinutes;
+        /// <summary>The heavy research reserved for the next war day that scores finished research; null when none is (ResearchWarPlan.Decide).</summary>
+        public ResearchLineUp LineUp;
+    }
+
+    /// <summary>
+    /// The research Anvil Aide reserves for a war day that scores finished research (the owner, 2026-12-01: "line up a heavy research (like rank 5) so it's
+    /// ready at the start of the war day where tech research is rewarded"). The highest tier that fits is chosen, because the day scores a finished tier
+    /// V node far above a tier I one; shorter research runs first only while it ends before <see cref="StartByUtc"/>.
+    /// </summary>
+    public sealed class ResearchLineUp
+    {
+        /// <summary>The war day (1..6) and when it starts and ends (UTC).</summary>
+        public int Day;
+        public DateTime DayStartUtc;
+        /// <summary>The reserved node: tree id, map id, name and tier (0 = "I" .. 5 = "VI").</summary>
+        public string Tree;
+        public string NodeId;
+        public string Name;
+        public int Tier;
+        /// <summary>What finishing it scores on that day ("Finish Tech Tree V Upgrade"), from the clan war reading; 0 when not read.</summary>
+        public double Points;
+        /// <summary>Its research time in minutes, as seen on its panel.</summary>
+        public double LengthMinutes;
+        /// <summary>The latest start that still has it finished as the day begins; research started before it must end by then.</summary>
+        public DateTime StartByUtc;
+        /// <summary>It was started (it runs, or it finished and waits for the day).</summary>
+        public bool Started;
+        /// <summary>When it was started (UTC), when <see cref="Started"/>.</summary>
+        public DateTime? StartedUtc;
     }
 
     public sealed class PvpCandidate
