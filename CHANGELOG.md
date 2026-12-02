@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Fixed: Forge Upgrade skipped forging behind a very large stack of gear.** A stack of kept items bigger than about 20 moved its front
+  card past where Anvil Aide looked, so the stack was not recognised, the hammer count stayed hidden and forging for crowns was
+  skipped ("the hammer count could not be read"). Stacks up to about twice that size are recognised now, sold or equipped item by
+  item, and the forging goes on.
 - **Fixed: Forge Upgrade stopped at a stack of forged gear.** When the game's Auto Forge filled its stack of kept items and your stat
   card was more than 7 hours old, the forge upgrade stopped ("it cannot be decided yet") and moved on, leaving the gear unsold. Each
   round now starts with My stats, then the forge upgrade, so the card is fresh when the stack is sorted. With **Randomize task order**

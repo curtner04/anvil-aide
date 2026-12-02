@@ -704,6 +704,9 @@ that keeps me strong." The dashboard's forge switch therefore became two chores,
     x 370, left of `WaitingCardMinX` (then 380), so the forge upgrade skipped forging for crowns for 16 hours ("the hammer count could not be read").
     `WaitingCardMinX` is 330 (room for about 25 cards), and `ForgeTask.OpenWaitingItem` taps `Catalog.Home.WaitingCardFor(frame)`: `Home.WaitingItem`
     (x 500), or `Home.WaitingStack` (x 440, same verification) when only that one lands on the front card.
+    Live 2026-12-02 10:49: a still larger stack put the front card at about x 324 and the forge upgrade skipped forging again ("the hammer count could not
+    be read"). `WaitingCardMinX` is 170 now, and two more card taps with the same verification reach such front cards: `Home.WaitingStackLarge` (x 360,
+    front cards x 248..340) and `Home.WaitingStackHuge` (x 280, x 168..260). `WaitingCardFor` takes the first of the four whose tap lands on the front card.
     0.5.7 (live 2026-11-27 18:02, `research\live-w27\w27-start-refused-stack.png`): the game ended a run because its stack was full, the look right after
     it did not see the stack yet, and Start left the game on Home with the stack showing. `StartRun` now treats "Home with a waiting card, twice 0.7 s apart"
     after Start as the game refusing to forge past a full stack (`Watch.StackRefused`; the run is not counted): `Go` sorts the stack (`SortWaitingItems`),
