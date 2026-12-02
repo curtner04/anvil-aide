@@ -338,11 +338,24 @@ namespace AnvilAide.Tasks
         /// <summary>Looks (PollMs apart, plus the capture time) the stack must stay without a popup after a decision before it is tapped.</summary>
         internal const int StackSettleLooks = 4;
 
-        bool SortWaitingItems(TaskContext ctx, ForgeTask popups, ForgeTask.RunState st, AutoForgeResult res, bool afterRun, ref Frame home, ref Classification c)
+        /// <summary>
+        /// Looks (PollMs apart) the anvil is watched for the stack of kept items right after a run ends, before it counts as clear. Live 2026-12-02 13:11:54: the forge
+        /// upgrade stopped its last run on the crown goal, the first look after the stop showed no card yet, the stack came a moment later, and it was left on the
+        /// anvil (the upgrade then ran for 4 days, so nothing opened it). Ends at once when a card or a popup is seen.
+        /// </summary>
+        internal const int AfterRunStackLooks = 5;
+
+        internal bool SortWaitingItems(TaskContext ctx, ForgeTask popups, ForgeTask.RunState st, AutoForgeResult res, bool afterRun, ref Frame home, ref Classification c)
         {
             int opened = 0;
             bool settled = false;
             int stackLooks = 0;
+            if (afterRun)
+                for (int k = 0; k < AfterRunStackLooks && BattleSupport.Trusted(c, ScreenId.Home) && !c.ItemWaiting; k++)
+                {
+                    ctx.Sleep(PollMs);
+                    c = BattleSupport.Look(ctx, out home);
+                }
             while (true)
             {
                 // After a Sell the game shows the stack for a moment and then opens its next item BY ITSELF (live 2026-11-19 14:19, research\live-w19\anvil-stack\

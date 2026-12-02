@@ -598,7 +598,7 @@ namespace AnvilAide.Tasks
         {
             if (ctx.Input.DryRun) return outcome;
             NavResult nav = TaskHelpers.GoTo(ctx, Id, ScreenId.Home);
-            if (nav.Arrived) return outcome;
+            if (nav.Arrived) return SortLeftovers(ctx, run, outcome);
             TaskOutcome problem = TaskHelpers.NavFailure(ctx, nav, "the home screen after the forge panel");
             if (outcome.Status == TaskStatus.Attention)
             {
@@ -612,6 +612,40 @@ namespace AnvilAide.Tasks
             }
             problem.Summary = outcome.Summary + " " + problem.Summary;
             return problem;
+        }
+
+        /// <summary>
+        /// After this run forged for crowns, kept items may still wait on the anvil when the task ends (live 2026-12-02 13:12: the last run stopped on the crown goal,
+        /// its stack came after the look, the upgrade started, and the gear stayed there for the 4 days of the upgrade). On Home they are opened and decided like
+        /// any other (sold or equipped by the usual rules), and the outcome says so. Nothing is done when no forging ran, the decision guard is off, or the outcome
+        /// is an Attention; an item that cannot be decided is left and the outcome says why.
+        /// </summary>
+        TaskOutcome SortLeftovers(TaskContext ctx, RunState run, TaskOutcome outcome)
+        {
+            if (run.ForgeRuns == 0 || outcome == null || outcome.Status == TaskStatus.Attention || !ctx.Input.IsGuardEnabled(ForgeTask.DecisionGuard)) return outcome;
+            Frame f;
+            Classification c = BattleSupport.Look(ctx, out f);
+            for (int k = 0; k < AutoForgeRun.AfterRunStackLooks && BattleSupport.Trusted(c, ScreenId.Home) && !c.ItemWaiting; k++)
+            {
+                ctx.Sleep(PollMs);
+                c = BattleSupport.Look(ctx, out f);
+            }
+            if (!(BattleSupport.Trusted(c, ScreenId.Home) && c.ItemWaiting) && !BattleSupport.Trusted(c, ScreenId.ForgedItem)) return outcome;
+            int handled = run.Popup.Handled, sold = run.Popup.Sold, equipped = run.Popup.EquippedCount;
+            var res = new AutoForgeResult();
+            bool clear = AutoRun.SortWaitingItems(ctx, Popups, run.Popup, res, true, ref f, ref c);
+            int n = run.Popup.Handled - handled;
+            string note = n > 0 ? " Then sorted the " + n + " forged item" + (n == 1 ? "" : "s") + " left on the anvil (sold " + (run.Popup.Sold - sold) + ", equipped " + (run.Popup.EquippedCount - equipped) + ")." : "";
+            if (!clear && res.Failure != null)
+            {
+                res.Failure.Summary = outcome.Summary + note + " " + res.Failure.Summary;
+                return res.Failure;
+            }
+            if (!clear && res.StopReason != null) note += " Forged items were left on the anvil: " + res.StopReason + ".";
+            outcome.Summary += note;
+            if (res.PopupLeft && run.Popup.LeftForUser != null && !run.Popup.DryRun) outcome.LeftForUser = run.Popup.LeftForUser;
+            if (n > 0) ctx.Info("Sorted the forged items left on the anvil after the forge upgrade" + (note.Length > 0 ? ":" + note : "."));
+            return outcome;
         }
 
         TaskOutcome Finish(TaskContext ctx, RunState run, DateTime now, string note)

@@ -707,6 +707,10 @@ that keeps me strong." The dashboard's forge switch therefore became two chores,
     Live 2026-12-02 10:49: a still larger stack put the front card at about x 324 and the forge upgrade skipped forging again ("the hammer count could not
     be read"). `WaitingCardMinX` is 170 now, and two more card taps with the same verification reach such front cards: `Home.WaitingStackLarge` (x 360,
     front cards x 248..340) and `Home.WaitingStackHuge` (x 280, x 168..260). `WaitingCardFor` takes the first of the four whose tap lands on the front card.
+    Live 2026-12-02 13:11:54: Anvil Aide stopped the last run on the crown goal, the first look after the stop showed the bare Home, the stack came a moment
+    later, and it stayed on the anvil through the 4-day upgrade. After a run `SortWaitingItems` now watches the anvil for up to `AfterRunStackLooks` (5)
+    looks, 0.7 s apart, before it counts as clear (it ends at once on a card or a popup). And `ForgeUpgradeTask.Close`, when the task forged for crowns
+    and ends on Home with an outcome that is not an Attention, sorts any kept items still waiting there (`SortLeftovers`); its outcome says how many.
     0.5.7 (live 2026-11-27 18:02, `research\live-w27\w27-start-refused-stack.png`): the game ended a run because its stack was full, the look right after
     it did not see the stack yet, and Start left the game on Home with the stack showing. `StartRun` now treats "Home with a waiting card, twice 0.7 s apart"
     after Start as the game refusing to forge past a full stack (`Watch.StackRefused`; the run is not counted): `Go` sorts the stack (`SortWaitingItems`),

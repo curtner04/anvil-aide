@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Fixed: Forge Upgrade left its last forged gear on the anvil.** When Anvil Aide stopped the game's Auto Forge itself (the crowns for
+  the next tier were reached), it looked at the anvil before the game had put the kept items there, saw it empty and moved on. The
+  last stack then stayed on the anvil while the upgrade ran. Now it watches the anvil for a few seconds after each run, and Forge
+  Upgrade sorts any gear still waiting there before it finishes.
 - **New: keep a stock of eggs for the war's egg days.** On the Eggs card, **Keep a stock of eggs for the war's egg days** holds back
   **Hours of hatching to keep for each egg day** (24 by default) for every egg day still to come this week. A war egg day scores an egg
   when it is collected that day, so an empty slot only gets an egg from the stock above that, and slots stay empty until the stock is
