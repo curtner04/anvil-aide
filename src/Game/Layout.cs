@@ -77,6 +77,11 @@ namespace AnvilAide.Game
         /// <summary>The tap box on the front card of a large stack (tap at 440,1535, 0.5.6): with about 18 kept items the front card is at x 370..512 (live 2026-11-26),
         /// left of the x 500 tap's reach. It covers front cards from x 328 to 420; the x 500 box covers 388 to 480.</summary>
         public static readonly Rect HomeWaitingStackTap = new Rect(410, 1480, 60, 110);
+        /// <summary>The tap boxes on the front card of a still larger stack (live 2026-12-02 10:49: the front card at about x 324, left of the x 440 tap's reach, so the
+        /// stack was not even recognised and the forge upgrade said "the hammer count could not be read"). Tap at 360,1535 covers front cards from x 248 to 340;
+        /// tap at 280,1535 covers 168 to 260.</summary>
+        public static readonly Rect HomeWaitingLargeStackTap = new Rect(330, 1480, 60, 110);
+        public static readonly Rect HomeWaitingHugeStackTap = new Rect(250, 1480, 60, 110);
 
         // ---- Pets
         public static readonly Rect PetSlotLeft = new Rect(350, 1380, 125, 150);

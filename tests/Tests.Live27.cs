@@ -14,6 +14,19 @@ using AnvilAide.Vision;
 //     0.5.6 measures the printed glyphs and drops every reading whose 1s and 7s contradict them before the vote.
 public static partial class Tests
 {
+    /// <summary>The stack of kept items on the anvil (x 300..660, y 1455..1620) moved <paramref name="dx"/> px left, as a larger stack sits (the game centres it).</summary>
+    static Frame StackMovedLeft(Frame f, int dx)
+    {
+        var copy = new Frame(f.Width, f.Height, (byte[])f.Bgra.Clone());
+        for (int y = 1455; y < 1620; y++)
+            for (int x = 300; x < 660; x++)
+            {
+                var p = f.Px(x, y);
+                copy.SetPx(x - dx, y, p.r, p.g, p.b);
+            }
+        return copy;
+    }
+
     static Frame W27(string name)
     {
         Frame f;
@@ -104,6 +117,37 @@ public static partial class Tests
                 "The big stack is opened at x 440, item by item, then the run starts [" + env.Taken + "]");
             Check(r.Started && r.Failure == null, "...the forge for crowns ran (" + r.WhyNot + ")");
             AutoAssertSafe("big stack before the run", env, TaskIds.ForgeUpgrade);
+        }
+
+        // ---- live 2026-12-02 10:49 (Josh's screenshot): a still larger stack put the front card at about x 324, left of x 330, so it was not recognised and the forge
+        // upgrade skipped forging ("the hammer count could not be read"). The live 18-card stack, moved left, stands in for it: found from x 170, tapped at x 360 / 280.
+        foreach (var t in new[] { (dx: 56, target: Catalog.Home.WaitingStackLarge), (dx: 160, target: Catalog.Home.WaitingStackHuge) })
+        {
+            Frame moved = StackMovedLeft(bigStack, t.dx);
+            Classification c = classifier.Classify(moved, out FrameFacts ff);
+            int left = ScreenClassifier.WaitingCardLeft(ff);
+            Check(IsWaiting(c) && left >= 366 - t.dx && left <= 374 - t.dx, "A stack " + t.dx + " px further left (front card at x " + left + ") is Home with an item waiting (" + c + ")");
+            Check(Catalog.Home.WaitingCardFor(ff) == t.target && t.target.Verifier(ff) == null, "...and is opened by " + t.target.Name + " (picked " + Catalog.Home.WaitingCardFor(ff).Name + ")");
+            Check(Catalog.Home.WaitingItem.Verifier(ff) != null && Catalog.Home.WaitingStack.Verifier(ff) != null, "...the x 500 and x 440 taps are refused there (they would miss the front card)");
+            Check(t.target.BelongsTo(ScreenId.Home) && t.target.Screens.Length == 1 && t.target.Guard == null && t.target.Verifier(new FrameFacts(crowns, null)) != null
+                && t.target.Verifier(new FrameFacts(bigStack, null)) != null, "..." + t.target.Name + " is a Home-only card tap that spends nothing, refused on the plain Home and on the 18-card stack");
+        }
+        {
+            Frame large = StackMovedLeft(bigStack, 56);
+            var clock = new TestClock(); var game = new AutoGame(clock);
+            BattSim sim = WaitingSim(game, "home");
+            sim.Register("larger", large);
+            int left = 3;
+            sim.Link("larger", "Home.WaitingStackLarge", () => "wpopup");
+            sim.Link("wpopup", "ForgedItem.Sell", () => --left > 0 ? "larger" : "home");
+            sim.Jump("larger");
+            ForgeTask task;
+            BattEnv env = AutoEnv(sim, game, out task, null, clock);
+            var spec = new AutoForgeSpec { Owner = TaskIds.ForgeUpgrade, ReserveHammers = 100, StopAtCrowns = 5000, Purpose = "Forge upgrade (crowns)" };
+            AutoForgeResult r = task.AutoRun.Execute(env.Ctx, spec, task, new ForgeTask.RunState { Owner = TaskIds.ForgeUpgrade });
+            Check(env.Names.Count(n => n == "Home.WaitingStackLarge") == 3 && env.Names.Contains("AutoForge.Start") && r.Started && r.Failure == null,
+                "The larger stack is opened at x 360, item by item, then the forge for crowns runs [" + env.Taken + "] (" + r.WhyNot + ")");
+            AutoAssertSafe("larger stack before the run", env, TaskIds.ForgeUpgrade);
         }
 
         // ---- live 2026-11-27 18:02 (0.5.7): Start left the game on Home with its full stack showing. It is the stack, not a hidden run: it is sorted and

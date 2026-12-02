@@ -349,11 +349,13 @@ namespace AnvilAide.Game
 
         /// <summary>
         /// The range searched for the front waiting card's left outline. 0.5.6: from x 330 (it was 380, and a stack of about 18 kept items, front card at x 370,
-        /// was not seen, so the hammer count stayed hidden and forging for crowns was skipped for a day). Each further card moves the front card about 6 px left;
-        /// x 330 leaves room for about 25. Every front card in this range is under one of the two tap points (<see cref="Catalog.Home.WaitingItem"/> at x 500,
-        /// <see cref="Catalog.Home.WaitingStack"/> at x 440).
+        /// was not seen, so the hammer count stayed hidden and forging for crowns was skipped for a day). Each further card moves the front card about 8 px left.
+        /// Live 2026-12-02 10:49 (Josh's screenshot): a larger stack put the front card at about x 324, so it was missed again and the forge upgrade skipped forging
+        /// ("the hammer count could not be read"). Now from x 170, about 18 more cards. Every front card in this range is under one of the four tap points
+        /// (<see cref="Catalog.Home.WaitingItem"/> at x 500, <see cref="Catalog.Home.WaitingStack"/> at x 440, <see cref="Catalog.Home.WaitingStackLarge"/> at x 360,
+        /// <see cref="Catalog.Home.WaitingStackHuge"/> at x 280).
         /// </summary>
-        internal const int WaitingCardMinX = 330, WaitingCardMaxX = 475;
+        internal const int WaitingCardMinX = 170, WaitingCardMaxX = 475;
 
         /// <summary>
         /// Why the tap at <paramref name="tapX"/> would not land on the front waiting card clear of its red dot (at least 20 px inside its left outline and 7 px left of
