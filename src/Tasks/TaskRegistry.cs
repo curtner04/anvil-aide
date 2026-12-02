@@ -9,11 +9,11 @@ namespace AnvilAide.Tasks
         {
             return new List<ITask>
             {
+                new OwnCardTask(),
+                new ForgeUpgradeTask(),
                 new RewardsTask(),
                 new ResearchTask(),
                 new EggTask(),
-                new ForgeUpgradeTask(),
-                new OwnCardTask(),
                 new PetTask(),
                 new MountTask(),
                 new DungeonTask(),

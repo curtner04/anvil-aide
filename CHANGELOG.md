@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Fixed: Forge Upgrade stopped at a stack of forged gear.** When the game's Auto Forge filled its stack of kept items and your stat
+  card was more than 7 hours old, the forge upgrade stopped ("it cannot be decided yet") and moved on, leaving the gear unsold. Each
+  round now starts with My stats, then the forge upgrade, so the card is fresh when the stack is sorted. With **Randomize task order**
+  on, My stats still always runs before the forge upgrade.
 - **Fixed: Eggs stalled once the last eggs were used.** With no egg left, the game opens nothing when an empty slot is tapped, and
   Anvil Aide reported "Egg flow stalled" every run. Worse, the stall stopped the run before the other slot's finished egg was
   hatched. Now Anvil Aide checks the Pets list: no egg there means "No eggs left to start" (looked at again in 6 hours), and the
