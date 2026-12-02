@@ -51,7 +51,6 @@ public static partial class Tests
         readonly Dictionary<string, Frame> frames = new Dictionary<string, Frame>();
         readonly Dictionary<string, Func<string>> links = new Dictionary<string, Func<string>>();
         readonly Dictionary<string, string[]> sequences = new Dictionary<string, string[]>();
-        readonly Dictionary<string, string> swipes = new Dictionary<string, string>();
         public string Current { get; private set; }
 
         public BattSim(string start)
@@ -59,12 +58,6 @@ public static partial class Tests
             Show(start);
             Device.OnInput = line =>
             {
-                if (line.StartsWith("swipe ", StringComparison.Ordinal))
-                {
-                    string next;
-                    if (swipes.TryGetValue(Current, out next)) Show(next);
-                    return;
-                }
                 if (!line.StartsWith("tap ", StringComparison.Ordinal)) return;
                 string[] p = line.Split(' ');
                 int x = int.Parse(p[1]), y = int.Parse(p[2]);
@@ -100,8 +93,6 @@ public static partial class Tests
         public BattSim Link(string from, string target, Func<string> to) { links[from + "|" + target] = to; return this; }
         public BattSim Link(string from, string target, string to) { links[from + "|" + target] = () => to; return this; }
         public BattSim Sequence(string name, params string[] then) { sequences[name] = then; return this; }
-        /// <summary>Any swipe on <paramref name="from"/> shows <paramref name="to"/> (a scrolled list).</summary>
-        public BattSim OnSwipe(string from, string to) { swipes[from] = to; return this; }
 
         /// <summary>The links of the screens the battle tasks pass through.</summary>
         public BattSim Standard()

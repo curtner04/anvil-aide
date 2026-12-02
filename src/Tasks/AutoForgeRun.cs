@@ -211,10 +211,6 @@ namespace AnvilAide.Tasks
                 c = BattleSupport.Look(ctx, out home);
             }
             else OwnInterruptedRun(ctx, c);   // Home: the interrupted run did not resume, so nothing is left to stop
-            // ---- the kept targets are decided on the own card: one too old (or missing) to decide on is read now, before any hammer is spent, so the stack
-            // of kept items the run fills can be sorted and sold instead of ending the run (live 2026-12-02 08:39: the forge upgrade stopped at a full stack
-            // because the card was older than 7 hours, and My stats read it 16 seconds later)
-            if (BattleSupport.Trusted(c, ScreenId.Home) && popups.RefreshOwnCard(ctx, st)) c = BattleSupport.Look(ctx, out home);
             // ---- forged items wait on the anvil (one the game kept after a crash, or the stack of kept targets an earlier run left): each is opened with one verified
             // tap and decided by the usual logic, until the anvil and its hammer count show again
             if (!SortWaitingItems(ctx, popups, st, res, false, ref home, ref c)) return;
@@ -377,12 +373,6 @@ namespace AnvilAide.Tasks
                 else
                 {
                     string cannot = popups.WaitingItemBlocked(ctx, st);
-                    // only the own card is missing: My stats reads it from Home (the stack stays on the anvil meanwhile) and the sorting goes on
-                    if (cannot != null && !popupOpen && popups.RefreshOwnCard(ctx, st))
-                    {
-                        c = BattleSupport.Look(ctx, out home);
-                        continue;
-                    }
                     if (cannot != null) why = "a forged item is waiting on the anvil, and " + cannot;
                 }
                 if (why != null)
