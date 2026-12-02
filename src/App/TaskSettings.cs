@@ -41,6 +41,11 @@ namespace AnvilAide.App
                         s => s.Automation.Eggs.LineUpForWar, (s, v) => s.Automation.Eggs.LineUpForWar = v);
                     f.Text("War days with eggs as an objective", "Day numbers 1 to 6, for example 3 or 3, 5. Today the egg days are 3 and 5; change them if the game does.", 120,
                         s => s.Automation.Eggs.WarDaysText(), (s, v) => s.Automation.Eggs.WarDays = EggOptions.ParseWarDays(v));
+                    // 0.6.3 (the owner, 2026-12-01): "make sure there are always 24hrs worth of eggs for each day of the war".
+                    f.Check("Keep a stock of eggs for the war's egg days", "A war egg day scores an egg when it is collected that day. Anvil Aide counts the eggs in your Pets list (it only scrolls it) and starts a new egg only from the stock above the hours below for every egg day still to come this week, so slots can stay empty until the stock is built up. The egg day running now is not kept for: its share is hatched. The Dashboard shows the hours of hatching in stock and what is kept back.",
+                        s => s.Automation.Eggs.ReserveForWar, (s, v) => s.Automation.Eggs.ReserveForWar = v);
+                    f.Number("Hours of hatching to keep for each egg day", "The eggs' hatch times added up. Two slots hatch at once, so 24 hours of eggs keeps both slots busy for about 12 hours; 48 covers a whole day.", "hours", 1, 96, false,
+                        s => s.Automation.Eggs.ReserveHours, (s, v) => s.Automation.Eggs.ReserveHours = v);
                     f.Heading("PETS");
                     f.Check("Scan my pets and recommend the best three", "Read only: opens each pet's info popup and closes it again, then the Pets tab shows the best three for your stat goals and strength. It never hatches, upgrades or equips by itself. It works with or without hatching.",
                         s => s.Automation.Pets.Enabled, (s, v) => s.Automation.Pets.Enabled = v);

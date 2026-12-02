@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **New: keep a stock of eggs for the war's egg days.** On the Eggs card, **Keep a stock of eggs for the war's egg days** holds back
+  **Hours of hatching to keep for each egg day** (24 by default) for every egg day still to come this week. A war egg day scores an egg
+  when it is collected that day, so an empty slot only gets an egg from the stock above that, and slots stay empty until the stock is
+  built up. The egg day running now is not kept for: its share is hatched. Anvil Aide counts the eggs in your Pets list by colour (it
+  only scrolls the list) every 6 hours. The Dashboard's Eggs line shows the hours of hatching in stock, what is kept back for which war
+  days, and why; the task's result says so too. It needs the clan war reading for the war's calendar; without it every egg day counts.
 - **Fixed: Forge Upgrade skipped forging behind a very large stack of gear.** A stack of kept items bigger than about 20 moved its front
   card past where Anvil Aide looked, so the stack was not recognised, the hammer count stayed hidden and forging for crowns was
   skipped ("the hammer count could not be read"). Stacks up to about twice that size are recognised now, sold or equipped item by

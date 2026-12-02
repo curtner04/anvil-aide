@@ -1274,3 +1274,30 @@ now)". Those days score "Finish Tech Tree I..V Upgrade" (SCREENS, the Day 2 list
   line) and `ResearchWarPlan` (options, days from the reading, the hold rule) and `ResearchWarRun` (CoreSim on the
   live finished-research frames: kept before day 2 and due as it begins, claimed once it has begun, claimed at once when the next research fits,
   with the option off, when the reading says day 2 has no research, when day 2 is not chosen, and without a reading).
+
+## 35. An egg stock kept for the war's egg days (unreleased)
+The owner, 2026-12-01: "In Eggs, I want to make sure there are always 24hrs worth of eggs for each day of the war, so if that means holding off on
+cracking eggs until that is accumulated then I'm okay with that. The eggs task should then show how many hours worth of hatching we have available ...
+status messages should indicate what's being reserved and why." A war egg day scores an egg when it is collected (hatched from Ready!) that day.
+- **Options** (`EggOptions`, the Eggs card under WHICH EGG): `ReserveForWar` (off by default) and `ReserveHours` (1..96, default 24): hours of
+  hatching, the eggs' hatch times added up, kept for each coming egg day. The egg days are `WarDays` (§33).
+- **Which days** (`EggPlan.ReserveDays`): every egg day that has not started and starts within a week of the start of the war day running now. On
+  day 1 with days 3 and 5: both (48h). While day 3 runs: day 5 only (24h); the running day is not kept for, its share is hatched. Days 4 and 6:
+  two again (day 5 and next week's day 3; next week's 3 and 5). Without the war's calendar every egg day counts.
+- **The stock** (`EggTask.CountStock`): the Pets list is paged from the top to the end like the pet scan (`GridWalk`, the 1200 ms drag
+  (100,860)->(100,660), no popups opened), so each egg cell gets one place in the whole list and an egg seen on two pages counts once. Its rarity is
+  its shell's colour (`Readers.EggRarity`, SCREENS). An unknown colour takes the rarity of the next known egg after it (the list is rarest
+  first), so the stock is never overstated. A move that cannot be measured ends the count early, and the count is then "at least". The count stands
+  for 6 hours (`StockRecount`), less the eggs Anvil Aide starts; a "no eggs" answer is a stock of 0. Hours per rarity: `EggPlan.HatchEstimate` (§33).
+- **The gate**: an empty slot gets an egg only when the stock less that egg is still at the reserve (`EggPlan.ReserveAllows`). When not even the
+  quickest egg in the stock fits, nothing is opened and the other empty slot is left too. Otherwise the offered or picked egg's popup is read
+  first, and an egg that does not fit is closed with the X. The war-day line-up's egg (§33) is for the day itself and is not checked. Ready! eggs
+  are hatched as before. A run that left a slot empty is due again when the next egg day starts or the count is due, whichever is first.
+- **What it says**: `EggStatus.StockCounts` / `StockMinutes` / `ReserveMinutes` and `Reserve`, the Dashboard's line ("Egg stock: 28h 12m of
+  hatching (12 Epic). Keeping 48h for war days 3 and 5 (24h each; day 3 starts in 1d 10h), because a war egg day scores an egg when it is
+  collected that day. Empty slots wait until the stock reaches that (19h 48m short)."). The task's result adds "Egg stock 58h 45m, 48h kept
+  for war days 3 and 5." or "No new egg started: the egg stock ... is kept for ...".
+- **Safety**: no new tap. Counting only drags the list's white margin; holding only skips a start or closes the popup with its X.
+- **Tests**: `tests\Tests.EggStock.cs`: `EggStockPlan` (options, which days, hours, the gate, unknown colours), `EggStockReading` (every W28 egg's
+  colour) and `TasksCoreEggStock` (CoreSim over the whole W28 list: the count, held below the reserve, started above it, an offer that does not
+  fit, day 3's share, the option off).

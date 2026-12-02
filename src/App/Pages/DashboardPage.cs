@@ -664,7 +664,7 @@ namespace AnvilAide.App
             {
                 Txt("EggLeft").Text = "Left: " + Slot(eggs.Left, now);
                 Txt("EggRight").Text = "Right: " + Slot(eggs.Right, now);
-                Txt("EggNote").Text = ((eggs.NoEggs ? "No eggs left to start. " : "") + (eggs.HatchedToday > 0 ? eggs.HatchedToday + " hatched today. " : "") + (eggs.Plan ?? "")).Trim();
+                Txt("EggNote").Text = ((eggs.NoEggs ? "No eggs left to start. " : "") + (eggs.HatchedToday > 0 ? eggs.HatchedToday + " hatched today. " : "") + (eggs.Plan ?? "") + (string.IsNullOrEmpty(eggs.Reserve) ? "" : " " + eggs.Reserve)).Trim();
             }
         }
 

@@ -78,6 +78,47 @@ namespace AnvilAide.Game
         }
 
         /// <summary>
+        /// The rarity of the egg in a cell of <see cref="EggCells"/>, from the colour of its shell (0.6.3, measured on every egg of research\live-w28\eggs):
+        /// of the strongly coloured pixels in the cell's top 95 px, Epic eggs are all green (hue 100..160), Rare eggs 95% blue (170..220) with brown spots,
+        /// Legendary eggs orange and red with about 22% yellow (hue 45..80), and the Common egg brown (hue 0..40) with no yellow. Null for any other egg
+        /// (the rarities above Legendary were not seen yet): the stock count then takes the rarity of the next known egg in the list.
+        /// </summary>
+        public static string EggRarity(Frame frame, Rect cell)
+        {
+            Frame f;
+            if (frame == null || !frame.TryNormalise(out f)) return null;
+            int n = 0, green = 0, blue = 0, yellow = 0, warm = 0;
+            byte[] p = f.Bgra;
+            for (int y = Math.Max(0, cell.Y); y < Math.Min(f.Height, cell.Y + 95); y++)
+                for (int x = Math.Max(0, cell.X); x < Math.Min(f.Width, cell.X + cell.Width); x++)
+                {
+                    int i = (y * f.Width + x) * 4;
+                    int b = p[i], g = p[i + 1], r = p[i + 2];
+                    int max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b));
+                    if (max < 90 || max == 0 || (max - min) < 0.45 * max) continue;   // value below 0.35 or saturation below 0.45
+                    double d = max - min, h;
+                    if (max == r) h = 60 * (((g - b) / d) % 6);
+                    else if (max == g) h = 60 * ((b - r) / d + 2);
+                    else h = 60 * ((r - g) / d + 4);
+                    if (h < 0) h += 360;
+                    n++;
+                    if (h >= 90 && h < 170) green++;
+                    else if (h >= 170 && h < 250) blue++;
+                    else if (h >= 45 && h < 90) yellow++;
+                    else if (h < 45 || h >= 330) warm++;
+                }
+            if (n < 600) return null;
+            if (green >= 0.7 * n) return "Epic";
+            if (blue >= 0.7 * n) return "Rare";
+            if (warm + yellow >= 0.8 * n)
+            {
+                if (yellow >= 0.12 * n) return "Legendary";
+                if (yellow <= 0.05 * n) return "Common";
+            }
+            return null;
+        }
+
+        /// <summary>
         /// Non-white runs along a column (vertical) or a row (horizontal), with gaps of up to 8 px bridged. White is above <paramref name="white"/> in all
         /// three channels: the pets page's white (235); the Mounts panel passes 245, because a Common mount tile is filled with a pale grey of 236.
         /// </summary>
