@@ -22,8 +22,9 @@ namespace AnvilAide.Tasks
             Pvp = "pvp", OwnCard = "ownCard", Forge = "forge", Clan = "clan", ForgeUpgrade = "forgeUpgrade", ClanWar = "clanWar", Pets = "pets", Mounts = "mounts",
             // Taught routines (0.6.0): last, and due only while the owner has queued routines on the Teach tab (never on a schedule).
             Taught = "taught";
-        // The own stat card comes before everything that needs it (PvP odds, Auto forge gear's Equip/Sell, the pet and mount picks), so the first round has it.
-        public static readonly string[] Priority = { Rewards, Research, Eggs, ForgeUpgrade, OwnCard, Pets, Mounts, Dungeons, Pvp, Forge, Clan, ClanWar, Taught };
+        // The own stat card comes before everything that needs it (PvP odds, the forge upgrade's and Auto forge gear's Equip/Sell, the pet and mount picks), so
+        // the first round has it. The owner (2026-12-02): "the daily order of operations should start as My Stats > Forge Upgrade", so both lead the round.
+        public static readonly string[] Priority = { OwnCard, ForgeUpgrade, Rewards, Research, Eggs, Pets, Mounts, Dungeons, Pvp, Forge, Clan, ClanWar, Taught };
 
         public static string DisplayName(string id)
         {

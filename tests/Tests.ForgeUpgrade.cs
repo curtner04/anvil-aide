@@ -489,7 +489,7 @@ public static partial class Tests
         var task = new ForgeUpgradeTask();
         Check(task.Id == "forgeUpgrade" && task.Name == "Forge upgrade", "The task is 'forgeUpgrade' / 'Forge upgrade'");
         Check(!task.IsEnabled(new AutomationSettings()) && task.IsEnabled(new AutomationSettings { ForgeUpgrade = new ForgeUpgradeOptions { Enabled = true } }), "It is off by default and on with ForgeUpgrade.Enabled");
-        Check(TaskRegistry.CreateAll().Select(t => t.Id).SequenceEqual(TaskIds.Priority), "The registry creates the ten tasks in priority order, the forge upgrade after eggs, Clan war last");
+        Check(TaskRegistry.CreateAll().Select(t => t.Id).SequenceEqual(TaskIds.Priority), "The registry creates the ten tasks in priority order, My stats first, the forge upgrade right after it, Clan war last");
 
         // ---- a running timer under the Forge Level button: nothing to do until it ends, the panel is never opened
         {
