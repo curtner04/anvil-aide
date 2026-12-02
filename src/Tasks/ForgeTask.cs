@@ -118,6 +118,8 @@ namespace AnvilAide.Tasks
             public string Owner;
             /// <summary>Items equipped in this state.</summary>
             public int EquippedCount;
+            /// <summary>My stats was already read in the middle of this state's work (<see cref="RefreshOwnCard"/>): it is tried once.</summary>
+            public bool CardRefreshTried;
         }
 
         /// <summary>
@@ -147,6 +149,33 @@ namespace AnvilAide.Tasks
             // the rest of a stack after an Equip in this same go: the estimate that Equip left is the best card there is (as for queued popups)
             string needs = OwnCardNeeded(ctx, st != null && st.EquippedAny);
             return needs == null ? null : "it cannot be decided yet: " + needs;
+        }
+
+        /// <summary>
+        /// The own card is the only thing that keeps a forged item from being decided (missing, older than the refresh interval and an hour, only an estimate,
+        /// or the power changed since it was read): My stats reads it right now, once per <paramref name="st"/>, and the caller goes on with the fresh card.
+        /// Live 2026-12-02 08:39: the forge upgrade's Auto Forge filled the game's stack of kept items with a card 7 hours old, stopped there and left the stack
+        /// on the anvil; My stats read the card 16 seconds later. The read is navigation only (profile, stat list, fairy popup) and ends on Home. Not when
+        /// the decision guard is off, My stats is switched off, in a dry run, or after Stop. True: the card can be decided on now.
+        /// </summary>
+        internal bool RefreshOwnCard(TaskContext ctx, RunState st)
+        {
+            if (st == null || st.CardRefreshTried || ctx.Input.DryRun || !ctx.Continue) return false;
+            if (!ctx.Input.IsGuardEnabled(DecisionGuard)) return false;
+            if (ctx.Settings == null || ctx.Settings.OwnCard == null || !ctx.Settings.OwnCard.Enabled) return false;
+            string needs = OwnCardNeeded(ctx, st.EquippedAny);
+            if (needs == null) return false;
+            st.CardRefreshTried = true;
+            ctx.Info("Forged items wait to be decided, but " + needs + ": reading My stats now, then going on.");
+            TaskOutcome read = OwnCardTask.ReadCard(ctx, st.Owner ?? Id);
+            if (read == null || read.Status != TaskStatus.Done)
+            {
+                ctx.Info("My stats could not be read in between" + (read == null || string.IsNullOrEmpty(read.Summary) ? "" : " (" + read.Summary + ")") + ".");
+                return false;
+            }
+            ctx.Knowledge.OwnCardStaleSinceUtc = null;   // the card was read again (as the engine does after My stats): decisions on it are allowed
+            ctx.Info("Read My stats in between: " + read.Summary);
+            return OwnCardNeeded(ctx, st.EquippedAny) == null;
         }
 
         /// <summary>True when Home shows an item card on the anvil right now (read only).</summary>

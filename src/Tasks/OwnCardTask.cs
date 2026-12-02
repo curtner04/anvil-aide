@@ -27,18 +27,29 @@ namespace AnvilAide.Tasks
             StatCard known = ctx.Knowledge.OwnCard;
             if (!ctx.Forced && known != null && known.Complete && now - known.CapturedUtc < refresh && known.CapturedUtc <= now)
                 return TaskOutcome.Nothing("Own card is fresh (read " + TaskHelpers.Duration(now - known.CapturedUtc) + " ago).", known.CapturedUtc + refresh);
+            return ReadCard(ctx, Id);
+        }
 
+        /// <summary>
+        /// Reads the card now, whatever its age, and leaves the game on Home. Read only (navigation, the stat list scroll and the fairy popup), so another
+        /// task may call it in the middle of its own work: the forge's Auto Forge run does when a stack of kept items waits on the anvil and the card is too
+        /// old to decide them (the owner, 2026-12-02: Forge Upgrade stopped at the stack instead of selling the gear and going on). <paramref name="owner"/> is
+        /// the task name every tap carries. Done when the card was read (it is in Knowledge.OwnCard then).
+        /// </summary>
+        internal static TaskOutcome ReadCard(TaskContext ctx, string owner)
+        {
+            DateTime now = TaskHelpers.Now(ctx);
             // --- the profile popup
-            NavResult nav = TaskHelpers.GoTo(ctx, Id, ScreenId.OwnProfile);
+            NavResult nav = TaskHelpers.GoTo(ctx, owner, ScreenId.OwnProfile);
             if (!nav.Arrived) return TaskHelpers.NavFailure(ctx, nav, "your profile");
 
             var scanner = new Readers.ProfileScanner(ctx.Input, ctx.Ocr, ms => TaskHelpers.Pause(ctx, ms), () => TaskHelpers.IsCancelled(ctx));
-            ProfileRead read = scanner.ReadFull(true, Id);
+            ProfileRead read = scanner.ReadFull(true, owner);
             if (TaskHelpers.IsCancelled(ctx)) return TaskHelpers.Cancelled();
             if (read == null || read.Card == null || !read.HeaderOk || read.Lines.Count < 3)
             {
-                TaskOutcome fail = TaskHelpers.FailWithFrame(ctx, Id, ctx.Input.LastFrame, "Could not read your profile card", read == null ? null : string.Join("; ", read.Notes));
-                TaskHelpers.GoHome(ctx, Id);
+                TaskOutcome fail = TaskHelpers.FailWithFrame(ctx, owner, ctx.Input.LastFrame, "Could not read your profile card", read == null ? null : string.Join("; ", read.Notes));
+                TaskHelpers.GoHome(ctx, owner);
                 return fail;
             }
             StatCard card = read.Card;
@@ -46,17 +57,17 @@ namespace AnvilAide.Tasks
             card.CapturedUtc = now;
 
             // --- back to Home, then the fairy popup (read only)
-            NavResult home = TaskHelpers.GoTo(ctx, Id, ScreenId.Home);
+            NavResult home = TaskHelpers.GoTo(ctx, owner, ScreenId.Home);
             if (!home.Arrived) return Publish(ctx, now, card, read, "the fairy was not read", TaskHelpers.NavFailure(ctx, home, "the home screen"));
-            string fairyNote = ReadFairy(ctx, card);
-            TaskHelpers.GoHome(ctx, Id);
+            string fairyNote = ReadFairy(ctx, card, owner);
+            TaskHelpers.GoHome(ctx, owner);
             return Publish(ctx, now, card, read, fairyNote, null);
         }
 
         /// <summary>Opens the fairy popup from Home and copies the equipped fairy's rule onto the card. Returns a short note (empty when it went well).</summary>
-        static string ReadFairy(TaskContext ctx, StatCard card)
+        static string ReadFairy(TaskContext ctx, StatCard card, string owner)
         {
-            InputResult tap = ctx.Input.Tap(Catalog.Home.Fairy, ScreenId.Home, TaskIds.OwnCard);
+            InputResult tap = ctx.Input.Tap(Catalog.Home.Fairy, ScreenId.Home, owner);
             if (!tap.Ok) return "the fairy button is not available (" + tap.Reason + ")";
             if (!tap.Sent) return "dry run: the fairy popup was not opened";
             WaitResult w = TaskHelpers.WaitFor(ctx, 4, ScreenId.FairyPopup);

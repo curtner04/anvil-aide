@@ -288,6 +288,43 @@ public static partial class Tests
             AutoAssertSafe("stack before the run", env, TaskIds.ForgeUpgrade);
         }
 
+        // ---- live 2026-12-02 08:39: the forge upgrade's run met a full stack of kept items with an own card older than 7 hours and stopped there ("it cannot be
+        // decided yet"), so the gear was neither sold nor the upgrade forged on. Now My stats is read in between (navigation only) and the stack is sorted and sold.
+        {
+            var clock = new TestClock(); var game = new AutoGame(clock);
+            BattSim sim = StackSim(game, "stack", 3);
+            sim.Link("stack", "Home.OwnStats", OwnTop).OnSwipe(OwnTop, OwnMid).OnSwipe(OwnMid, OwnEnd)
+                .Link(OwnTop, "Profile.CloseOwn", "stack").Link(OwnMid, "Profile.CloseOwn", "stack").Link(OwnEnd, "Profile.CloseOwn", "stack")
+                .Link("stack", "Home.Fairy", FairyShot).Link(FairyShot, "Fairy.Close", "stack");
+            ForgeTask task;
+            BattEnv env = AutoEnv(sim, game, out task, null, clock);
+            env.Ctx.Knowledge.OwnCard.CapturedUtc = clock.Now.AddHours(-8);
+            env.Ctx.Knowledge.OwnCardStaleSinceUtc = clock.Now.AddHours(-1);
+            var spec = new AutoForgeSpec { Owner = TaskIds.ForgeUpgrade, ReserveHammers = 100, StopAtCrowns = 5000, Purpose = "Forge upgrade (crowns)" };
+            var st = new ForgeTask.RunState { Owner = TaskIds.ForgeUpgrade };
+            AutoForgeResult r = task.AutoRun.Execute(env.Ctx, spec, task, st);
+            int stats = Array.IndexOf(env.Names, "Home.OwnStats"), first = Array.IndexOf(env.Names, "Home.WaitingItem"), start = Array.IndexOf(env.Names, "AutoForge.Start");
+            StatCard card = env.Ctx.Knowledge.OwnCard;
+            Check(stats >= 0 && first > stats && start > first && env.Names.Count(n => n == "Home.WaitingItem") == 3 && env.Names.Count(n => n == "ForgedItem.Sell") >= 3,
+                "A card 8 hours old: My stats is read first, then the stack of three is sorted and the run starts [" + env.Taken + "] (" + r.WhyNot + ")");
+            Check(r.Started && r.Failure == null && st.CardRefreshTried && card != null && card.Source == "own" && clock.Now - card.CapturedUtc < TimeSpan.FromMinutes(30) && env.Ctx.Knowledge.OwnCardStaleSinceUtc == null,
+                "...with a fresh card (read " + (card == null ? "never" : (clock.Now - card.CapturedUtc).ToString()) + " ago) and the stale mark cleared");
+            var allowed = new HashSet<string>(AutoTargets) { "Home.OwnStats", "Profile.CloseOwn", "Home.Fairy", "Fairy.Close" };
+            Check(env.Input.Intended.All(i => i.Task == TaskIds.ForgeUpgrade && (i.Kind == "swipe" ? i.Screen == ScreenId.OwnProfile : allowed.Contains(i.Name))),
+                "...every input is an Auto Forge target, the profile's own read (i, list scrolls, close) or the fairy popup's open/close, under the forge upgrade's name [" + env.Taken + "]");
+        }
+        // ---- the same with My stats switched off: nothing reads the card, the run stops at the stack as before and says why
+        {
+            var clock = new TestClock(); var game = new AutoGame(clock);
+            BattSim sim = StackSim(game, "stack", 3);
+            ForgeTask task;
+            BattEnv env = AutoEnv(sim, game, out task, s => s.OwnCard.Enabled = false, clock);
+            env.Ctx.Knowledge.OwnCard.CapturedUtc = clock.Now.AddHours(-8);
+            var spec = new AutoForgeSpec { Owner = TaskIds.ForgeUpgrade, ReserveHammers = 100, StopAtCrowns = 5000, Purpose = "Forge upgrade (crowns)" };
+            AutoForgeResult r = task.AutoRun.Execute(env.Ctx, spec, task, new ForgeTask.RunState { Owner = TaskIds.ForgeUpgrade });
+            Check(env.Input.Intended.Count == 0 && r.NotStarted && r.WhyNot != null && r.WhyNot.Contains("older than"), "My stats off: an old card is not read in between, nothing is tapped and the reason is given [" + env.Taken + "] (" + r.WhyNot + ")");
+        }
+
         // ---- the run itself leaves the stack ("Continue forging": the game stops once the stack is full): it is sorted through, then the hammers are read again
         {
             var clock = new TestClock(); var game = new AutoGame(clock);

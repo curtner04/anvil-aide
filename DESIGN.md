@@ -708,6 +708,12 @@ that keeps me strong." The dashboard's forge switch therefore became two chores,
     reads the hammers and crowns again, checks the goal and the reserve, and taps Start again, at most `MaxStackRetries` (2) times; then it ends with a
     plain stop reason, not Blocked. 0.5.8: the count is of refusals in a row; a Start that runs resets it (the game fills its stack after about every run,
     live 2026-11-27 20:14). Any other Home or popup after Start is still "Start was tapped but the game did not show a running Auto Forge".
+    Unreleased (live 2026-12-02 08:39): the forge upgrade's run met a full stack with an own card older than `OwnCard.RefreshHours` + 1 and stopped there
+    ("it cannot be decided yet"), leaving the gear unsold and the upgrade short of crowns; My stats read the card 16 s later. Now `ForgeTask.RefreshOwnCard`
+    reads My stats in between (`OwnCardTask.ReadCard`, navigation only: profile, stat-list scrolls, fairy popup, back to Home, taps under the caller's name)
+    when the own card is the only thing that blocks a decision: once before a run starts (from Home) and, if needed, when `SortWaitingItems` meets the stack
+    on Home. Once per `RunState`; not when My stats or the `forge-decision` guard is off, in a dry run, or after Stop. A popup already open is not left to read
+    the card. A successful read clears `OwnCardStaleSinceUtc`, as the engine does after My stats.
   - **The game closed during a run.** A `Landscape` frame (BlueStacks' launcher: the game crashed or was closed) during the watch or the stop is confirmed on
     three more looks (about 2 s; a passing wide frame is not a closed game). Then the run is over with the game: no stop tap (nothing to tap), no Attention
     (nothing spends hammers any more), `res.GameClosed`, the outcome Blocked with "The game closed during the Auto Forge run (about N hammers used); the run ended
