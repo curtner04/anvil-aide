@@ -57,6 +57,9 @@ public static partial class Tests
     {
         int pvp = Array.IndexOf(TaskIds.Priority, TaskIds.Pvp), own = Array.IndexOf(TaskIds.Priority, TaskIds.OwnCard);
         Check(own >= 0 && own < pvp, "The own card is read before PvP in the round order (ownCard " + own + ", pvp " + pvp + ")");
+        // the owner, 2026-12-02: "the daily order of operations should start as My Stats > Forge Upgrade"
+        Check(TaskIds.Priority.Take(2).SequenceEqual(new[] { TaskIds.OwnCard, TaskIds.ForgeUpgrade }) && TaskOrder.Precedes(TaskIds.OwnCard, TaskIds.ForgeUpgrade),
+            "A round starts with My stats, then the forge upgrade, and a shuffled order keeps My stats before it (" + string.Join(",", TaskIds.Priority) + ")");
 
         // the first round on a fresh install: the card must exist when PvP runs
         using (var rig = new EnRig())

@@ -15,10 +15,12 @@ namespace AnvilAide.Engine
         /// <summary>
         /// Orders a task depends on, as (first, then) pairs: the first runs before the second whenever both are in the same round. My stats
         /// reads the own stat card, and PvP odds, Auto forge gear's Equip/Sell, the pet plan and the clan scan (which finds you in the member
-        /// list by the card's name) all need it fresh in the round that runs them (DESIGN section 8, Wave 4).
+        /// list by the card's name) all need it fresh in the round that runs them (DESIGN section 8, Wave 4). The forge upgrade too: its Auto Forge fills
+        /// the game's stack of kept items, and a card older than the refresh interval and an hour stopped it there with the gear unsold (live 2026-12-02 08:39).
         /// </summary>
         public static readonly string[][] MustRunBefore =
         {
+            new[] { TaskIds.OwnCard, TaskIds.ForgeUpgrade },
             new[] { TaskIds.OwnCard, TaskIds.Pets },
             new[] { TaskIds.OwnCard, TaskIds.Mounts },
             new[] { TaskIds.OwnCard, TaskIds.Pvp },

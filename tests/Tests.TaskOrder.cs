@@ -10,7 +10,7 @@ using AnvilAide.Tasks;
 // EnTask, the engine rig on FakeDevice and the 02-home capture; nothing here reaches an emulator.
 public static partial class Tests
 {
-    static readonly string[] ToAll = { "rewards", "research", "eggs", "forgeUpgrade", "ownCard", "pets", "dungeons", "pvp", "forge", "clan", "clanWar" };
+    static readonly string[] ToAll = { "ownCard", "forgeUpgrade", "rewards", "research", "eggs", "pets", "dungeons", "pvp", "forge", "clan", "clanWar" };
 
     /// <summary>A repeatable stand-in for the random source: the given draws in turn, then round again.</summary>
     static Func<double> ToDraws(params double[] draws) { int i = 0; return () => draws[i++ % draws.Length]; }
@@ -58,8 +58,8 @@ public static partial class Tests
         }
 
         // ---- the dependency table
-        Check(TaskOrder.Precedes("ownCard", "pvp") && TaskOrder.Precedes("ownCard", "forge") && TaskOrder.Precedes("ownCard", "pets") && TaskOrder.Precedes("ownCard", "clan"),
-            "My stats comes before PvP, Auto forge gear, Pets and Clan");
+        Check(TaskOrder.Precedes("ownCard", "pvp") && TaskOrder.Precedes("ownCard", "forge") && TaskOrder.Precedes("ownCard", "pets") && TaskOrder.Precedes("ownCard", "clan")
+            && TaskOrder.Precedes("ownCard", "forgeUpgrade"), "My stats comes before the forge upgrade, PvP, Auto forge gear, Pets and Clan");
         Check(!TaskOrder.Precedes("pvp", "ownCard") && !TaskOrder.Precedes("eggs", "research"), "Nothing else is tied");
         foreach (var p in TaskOrder.MustRunBefore)
             Check(TaskOrder.Rank(p[0]) < TaskOrder.Rank(p[1]), "The fixed priority order already keeps " + p[0] + " before " + p[1]);
@@ -69,8 +69,8 @@ public static partial class Tests
             var tasks = ToTasks(ToAll);
             Equal(ToIds(tasks), ToIds(TaskOrder.Shuffle(tasks, () => 0)), "Draws of 0 always pick the first ready task: the priority order");
             Equal(string.Join(",", ToAll), ToIds(tasks), "Shuffle returns a new list and leaves the input alone");
-            // the last ready task each time: the four card readers are not ready until My stats has gone, so it comes third
-            Equal("clanWar,dungeons,ownCard,clan,forge,pvp,pets,forgeUpgrade,eggs,research,rewards", ToIds(TaskOrder.Shuffle(tasks, () => 0.999)),
+            // the last ready task each time: the five card readers are not ready until My stats has gone, so they come last
+            Equal("clanWar,dungeons,eggs,research,rewards,ownCard,clan,forge,pvp,pets,forgeUpgrade", ToIds(TaskOrder.Shuffle(tasks, () => 0.999)),
                 "Draws near 1 pick the last ready task, and My stats still comes first among the card readers");
             var rng = new Random(20261119);
             var seen = new HashSet<string>();
@@ -106,7 +106,7 @@ public static partial class Tests
             var list = ToTasks("rewards", "eggs", "pvp", "clan");
             var own = new EnTask("ownCard");
             TaskOrder.Insert(list, own, false, () => 0.999);
-            Equal("rewards,eggs,ownCard,pvp,clan", ToIds(list), "Off: the added task takes its priority place, whatever the draw");
+            Equal("ownCard,rewards,eggs,pvp,clan", ToIds(list), "Off: the added task takes its priority place, whatever the draw");
 
             foreach (double d in new[] { 0.0, 0.5, 0.999 })
             {
@@ -137,7 +137,7 @@ public static partial class Tests
             ToEnableAll(new Settings { Automation = off });
             sched.OrderRandom = () => 0.999;
             string fixedOrder = ToIds(sched.DueTasks(clock.Now, off, true, TimeSpan.Zero));
-            Check(fixedOrder.StartsWith("rewards,research,eggs,forgeUpgrade,ownCard,pets"), "Off: the priority order, even with a draw that would reorder (" + fixedOrder + ")");
+            Check(fixedOrder.StartsWith("ownCard,forgeUpgrade,rewards,research,eggs,pets"), "Off: the priority order, even with a draw that would reorder (" + fixedOrder + ")");
             var onSet = off.Clone(); onSet.RandomizeTaskOrder = true;
             List<ITask> mixed = sched.DueTasks(clock.Now, onSet, true, TimeSpan.Zero);
             Check(ToIds(mixed) != fixedOrder && ToBroken(mixed) == null, "On: a different order that keeps My stats first among the card readers (" + ToIds(mixed) + ")");
@@ -163,7 +163,7 @@ public static partial class Tests
             host.Scheduler.OrderRandom = () => 0.999;
             EnExec(rig, "start");
             Equal(1, rig.Pump(), "Off: one round runs");
-            Equal("rewards,research,eggs,ownCard,pets,pvp,clan", string.Join(",", rig.Order), "Off: the round runs the priority order");
+            Equal("ownCard,rewards,research,eggs,pets,pvp,clan", string.Join(",", rig.Order), "Off: the round runs the priority order, My stats first");
         }
         using (var rig = new EnRig(tweak: s => { ToEnableAll(s); s.Automation.RandomizeTaskOrder = true; }))
         {
@@ -172,14 +172,14 @@ public static partial class Tests
             host.Scheduler.OrderRandom = () => 0.999;
             EnExec(rig, "start");
             Equal(1, rig.Pump(), "On: one round runs");
-            Equal("ownCard,clan,pvp,pets,eggs,research,rewards", string.Join(",", rig.Order), "On: the round runs the shuffled order, My stats before Clan, PvP and Pets");
+            Equal("eggs,research,rewards,ownCard,clan,pvp,pets", string.Join(",", rig.Order), "On: the round runs the shuffled order, My stats before Clan, PvP and Pets");
 
             // the next round shuffles again (a fresh draw per round)
             rig.Order.Clear();
             host.Scheduler.OrderRandom = ToDraws(0.3, 0.8, 0.1, 0.6, 0.95, 0.2, 0.5);
             rig.Advance(TimeSpan.FromMinutes(21));
             Equal(1, rig.Pump(), "On: the next round runs when the tasks are due again");
-            Check(string.Join(",", rig.Order) != "ownCard,clan,pvp,pets,eggs,research,rewards" && ToBroken(rig.Order.Select(id => (ITask)new EnTask(id)).ToList()) == null && rig.Order.Count == roundIds.Length,
+            Check(string.Join(",", rig.Order) != "eggs,research,rewards,ownCard,clan,pvp,pets" && ToBroken(rig.Order.Select(id => (ITask)new EnTask(id)).ToList()) == null && rig.Order.Count == roundIds.Length,
                 "On: the next round has a new order, every task once, dependencies kept (" + string.Join(",", rig.Order) + ")");
 
             // ---- the "I'm playing" pause holds with the shuffle on
@@ -208,8 +208,8 @@ public static partial class Tests
                 });
             }
             var host = rig.Create();
-            // ready research, eggs, ownCard: 0.5 picks eggs; then research, ownCard: 0 picks research, which presses "I'm playing"
-            host.Scheduler.OrderRandom = ToDraws(0.5, 0, 0, 0);
+            // ready ownCard, research, eggs (priority order): 0.999 picks eggs; then ownCard, research: 0.999 picks research, which presses "I'm playing"
+            host.Scheduler.OrderRandom = ToDraws(0.999, 0.999, 0, 0);
             EnExec(rig, "start");
             rig.Pump();
             Equal("eggs,research", string.Join(",", rig.Order), "On: the round stops after the task during which you pressed I'm playing");

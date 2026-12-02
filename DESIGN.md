@@ -254,12 +254,14 @@ pvp, skills, forge. Each deadline stores the observed timer, observation time an
 A **round** starts when any enabled deadline is due (or Run now):
 1. Ensure instance running (`HD-Player.exe --instance <id>`), ADB connected, game foreground; wait
    for Home (handle Offline Reward popup).
-2. Run due tasks in priority (`TaskIds.Priority`): rewards → research claim/start → eggs → forge
-   upgrade → own stat card (My stats) → dungeons (after reset, grace 2 min) → PvP → auto forge
+2. Run due tasks in priority (`TaskIds.Priority`): own stat card (My stats) → forge upgrade → rewards →
+   research claim/start → eggs → pets → mounts → dungeons (after reset, grace 2 min) → PvP → auto forge
    gear → clan scan. (Wave 4: My stats runs before PvP and Auto forge gear because both need a
-   fresh own card.) **Randomize task order** (0.4.3; Settings > Safety, `Automation.RandomizeTaskOrder`, off by default):
+   fresh own card. The owner, 2026-12-02: "My Stats > Forge Upgrade" lead the round, because the forge upgrade's Auto Forge
+   decides the game's stack of kept items on the card, and a card older than `OwnCard.RefreshHours` + 1 stopped it at the stack
+   with the gear unsold, live 2026-12-02 08:39.) **Randomize task order** (0.4.3; Settings > Safety, `Automation.RandomizeTaskOrder`, off by default):
    `Scheduler.DueTasks` returns the due tasks shuffled afresh each round (`Engine.TaskOrder.Shuffle`, its own random source
-   `Scheduler.OrderRandom`), keeping every pair in `TaskOrder.MustRunBefore` (My stats before Pets, PvP, Auto forge gear and
+   `Scheduler.OrderRandom`), keeping every pair in `TaskOrder.MustRunBefore` (My stats before the forge upgrade, Pets, PvP, Auto forge gear and
    Clan, which read the card). A task the round adds itself (My stats after a power change, the forge upgrade) goes to a random
    place that keeps those pairs (`TaskOrder.Insert`); off, it takes its priority place as before. The dashboard rows, the "I'm
    playing" pause, Stop and the random waits are unchanged. Settings are re-read before every task:
@@ -539,7 +541,7 @@ Wave 3 contracts (keep stable, add freely):
 ## 19. Forge upgrade and Auto forge gear (0.3.0, 2026-11-05)
 The owner: "The forge toggle was meant to be to upgrade the forge itself, not auto forge gear. But I want an option to auto forge gear
 that keeps me strong." The dashboard's forge switch therefore became two chores, both off by default:
-- **Forge upgrade** (`forgeUpgrade`, `ForgeUpgradeTask`, after Eggs in `TaskIds.Priority`; `Automation.ForgeUpgrade {Enabled,
+- **Forge upgrade** (`forgeUpgrade`, `ForgeUpgradeTask`, right after My stats in `TaskIds.Priority`; `Automation.ForgeUpgrade {Enabled,
   KeepCrowns}`; SafeInput guard `forge-upgrade`). From Home it reads the timer under the Forge Level button
   (`Readers.HomeForge`): a running timer is NothingToDo until the timer ends + 1 min. Otherwise it opens the panel (free) and reads
   it (`Readers.ForgePanel`: state, level pair, timer, tier blocks, crown price with its gold crown icon, crown balance, the located

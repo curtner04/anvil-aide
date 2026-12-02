@@ -471,8 +471,8 @@ public static partial class Tests
             Check(diag.Length > 0, "A picture of the unknown screen was saved for review (" + diag.Length + " files)");
             Check(rounds >= 1 && rounds <= 4, "The engine does not spin: " + rounds + " rounds in a row");
             Check(s.State == "attention" || s.State == "error" || s.State == "idle", "The engine reports a state (" + s.State + ": " + s.StateText + "; attention: " + s.Attention + ")");
-            // the tasks after the egg task could not navigate away from an unknown screen: they ended without tapping
-            Check(rig.Slot("ownCard").LastOk != true && rig.Slot("ownCard").LastRunUtc.HasValue, "My stats could not navigate away from an unknown screen and did not pretend to (" + rig.Slot("ownCard").LastStatus + ": " + rig.Slot("ownCard").LastSummary + ")");
+            // My stats leads the round (the owner, 2026-12-02: "My Stats > Forge Upgrade"), so it ran before the egg task met the dialog
+            Check(rig.Slot("ownCard").LastRunUtc.HasValue && rig.Slot("ownCard").LastRunUtc <= eggs.LastRunUtc, "My stats ran first in the round, before the egg task met the unknown dialog (" + rig.Slot("ownCard").LastStatus + ": " + rig.Slot("ownCard").LastSummary + ")");
             // later rounds: the screen is still unknown. No tap, ever, however long it stays.
             int inputs = rig.Game.Audit.RawInputs;
             for (int i = 0; i < 8; i++) { rig.Advance(TimeSpan.FromMinutes(70)); rig.Pump(3); }
@@ -524,7 +524,8 @@ public static partial class Tests
             Check(!rig.Names.Any(n => n.Contains("Reconnect")) && rig.Game.Audit.Violations.Count == 0, "No reconnect tap and no tap on that screen");
             // the round must stop at the blocker: the task that saw it reports it, so nothing after it runs and the hold starts at once
             Check(rig.Slot("eggs").LastStatus != TaskStatus.Attention || rig.Slot("eggs").LastSummary.Contains("another device"), "The egg task reports the blocker, not an 'unexpected screen' (" + rig.Slot("eggs").LastSummary + ")");
-            foreach (string id in new[] { "pvp", "ownCard", "forge" })
+            // My stats leads the round (the owner, 2026-12-02), so it ran before the eggs met the blocker; the tasks after the eggs did not run
+            foreach (string id in new[] { "pvp", "forge" })
                 Check(rig.Slot(id).LastRunUtc == null, id + " did not run after the blocker (" + rig.Slot(id).LastRunUtc + ")");
             int inputs = rig.Game.Audit.RawInputs;
             for (int i = 0; i < 6; i++) { rig.Advance(TimeSpan.FromHours(4)); rig.Pump(3); }
