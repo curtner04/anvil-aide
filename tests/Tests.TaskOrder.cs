@@ -163,7 +163,7 @@ public static partial class Tests
             host.Scheduler.OrderRandom = () => 0.999;
             EnExec(rig, "start");
             Equal(1, rig.Pump(), "Off: one round runs");
-            Equal("rewards,research,eggs,ownCard,pets,pvp,clan", string.Join(",", rig.Order), "Off: the round runs the priority order");
+            Equal("ownCard,rewards,research,eggs,pets,pvp,clan", string.Join(",", rig.Order), "Off: the round runs the priority order, My stats first");
         }
         using (var rig = new EnRig(tweak: s => { ToEnableAll(s); s.Automation.RandomizeTaskOrder = true; }))
         {
@@ -172,14 +172,14 @@ public static partial class Tests
             host.Scheduler.OrderRandom = () => 0.999;
             EnExec(rig, "start");
             Equal(1, rig.Pump(), "On: one round runs");
-            Equal("ownCard,clan,pvp,pets,eggs,research,rewards", string.Join(",", rig.Order), "On: the round runs the shuffled order, My stats before Clan, PvP and Pets");
+            Equal("eggs,research,rewards,ownCard,clan,pvp,pets", string.Join(",", rig.Order), "On: the round runs the shuffled order, My stats before Clan, PvP and Pets");
 
             // the next round shuffles again (a fresh draw per round)
             rig.Order.Clear();
             host.Scheduler.OrderRandom = ToDraws(0.3, 0.8, 0.1, 0.6, 0.95, 0.2, 0.5);
             rig.Advance(TimeSpan.FromMinutes(21));
             Equal(1, rig.Pump(), "On: the next round runs when the tasks are due again");
-            Check(string.Join(",", rig.Order) != "ownCard,clan,pvp,pets,eggs,research,rewards" && ToBroken(rig.Order.Select(id => (ITask)new EnTask(id)).ToList()) == null && rig.Order.Count == roundIds.Length,
+            Check(string.Join(",", rig.Order) != "eggs,research,rewards,ownCard,clan,pvp,pets" && ToBroken(rig.Order.Select(id => (ITask)new EnTask(id)).ToList()) == null && rig.Order.Count == roundIds.Length,
                 "On: the next round has a new order, every task once, dependencies kept (" + string.Join(",", rig.Order) + ")");
 
             // ---- the "I'm playing" pause holds with the shuffle on
@@ -208,8 +208,8 @@ public static partial class Tests
                 });
             }
             var host = rig.Create();
-            // ready research, eggs, ownCard: 0.5 picks eggs; then research, ownCard: 0 picks research, which presses "I'm playing"
-            host.Scheduler.OrderRandom = ToDraws(0.5, 0, 0, 0);
+            // ready ownCard, research, eggs (priority order): 0.999 picks eggs; then ownCard, research: 0.999 picks research, which presses "I'm playing"
+            host.Scheduler.OrderRandom = ToDraws(0.999, 0.999, 0, 0);
             EnExec(rig, "start");
             rig.Pump();
             Equal("eggs,research", string.Join(",", rig.Order), "On: the round stops after the task during which you pressed I'm playing");
