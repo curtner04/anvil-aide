@@ -220,7 +220,7 @@ namespace AnvilAide.Tasks
             else if (card == null || ctx.Knowledge.OwnCardStaleSinceUtc.HasValue) why = "your stat card is missing or out of date (My stats reads it again)";
             else if (!asked && plan.Current != null && plan.Best.Score - plan.Current.Score < ctx.Settings.Pets.MinImprovementPoints)
                 why = "the gain is below the Auto equip threshold";
-            if (plan != null && plan.AlreadyBest) { inv.EquipNote = "Already wearing the best pets."; ctx.Knowledge.Pets = inv; return asked ? inv.EquipNote : null; }
+            if (plan != null && plan.AlreadyBest) { inv.EquipProblem = null; inv.EquipNote = "Already wearing the best pets."; ctx.Knowledge.Pets = inv; return asked ? inv.EquipNote : null; }
             if (why != null)
             {
                 inv.EquipNote = "Pets not changed: " + why + ".";
@@ -248,6 +248,7 @@ namespace AnvilAide.Tasks
                     p.Equipped = true; added++;
                 }
             inv.EquippedUtc = now;
+            inv.EquipProblem = problem;
             inv.EquipNote = problem == null
                 ? "Equipped " + string.Join(", ", target.Select(p => p.Label())) + " (" + removed + " removed, " + added + " equipped)."
                 : "Changed " + (removed + added) + " of " + (remove.Count + add.Count) + " pets, then stopped: " + problem + ".";

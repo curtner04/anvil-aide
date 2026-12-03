@@ -454,3 +454,64 @@ static partial class Tests
         }
     }
 }
+
+// The Best mount / Best pets card header (0.6.11, the owner 2026-12-03 about a 40-mount lock list in the status line: "This is a huge wall of text that 0% of
+// people are going to read"): one short status line, warnings only while they matter, the locked list behind a toggle.
+static partial class Tests
+{
+    [TestGroup("ScanCard")]
+    static void ScanCardTests()
+    {
+        DateTime now = new DateTime(2026, 12, 3, 14, 0, 0, DateTimeKind.Utc);
+        var inv = new PetInventory { ScannedUtc = now.AddHours(-13).AddMinutes(-25), Complete = true };
+        for (int i = 0; i < 218; i++)
+            inv.Pets.Add(new PetCard { Rarity = i % 3 == 0 ? "Rare" : "Common", Name = i % 2 == 0 ? "Dino" : "Lily Leaf", Index = i, Locked = i < 40,
+                Stats = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase) { { "Lifesteal", 18.5 }, { "Skill Cooldown", -6.77 } } });
+        // the note 0.6.8 put in the status line for the owner's 2026-12-03 screenshot
+        inv.EquippedUtc = inv.ScannedUtc;
+        inv.EquipNote = "The mount change stopped after 1 of 2 steps: cancelled.";
+        inv.LockNote = "Locked 40 mounts: " + string.Join("; ", Enumerable.Repeat("[Rare] Dino +18.5% Lifesteal (top 7.9%)", 40)) + ".";
+
+        string line = ScanCard.StatusLine(inv, "mount", now);
+        Check(line == "Scanned 13h ago  ·  218 mounts  ·  40 locked", "ScanCard: one short status line (" + line + ")");
+        Check(ScanCard.StatusLine(null, "mount", now) == null && ScanCard.Ago(now.AddSeconds(-20), now) == "just now" && ScanCard.Ago(now.AddMinutes(-12), now) == "12m ago"
+            && ScanCard.Ago(now.AddDays(-3), now) == "3d ago", "ScanCard: the short ages");
+        var odd = new PetInventory { ScannedUtc = now.AddMinutes(-5), Complete = false, Unread = 2, Note = "the scan stopped at its limit of 40 pages or 400 mounts" };
+        odd.Pets.Add(new PetCard { Rarity = "Epic", Name = "Tiger" });
+        Check(ScanCard.StatusLine(odd, "pet", now) == "Scanned 5m ago  ·  1 pet  ·  2 unreadable  ·  list not finished", "ScanCard: unreadable and unfinished scans say so briefly (" + ScanCard.StatusLine(odd, "pet", now) + ")");
+
+        // a swap that stopped: a short warning while it is recent and the best is still not ridden; none once it is, or after a day
+        List<string> w = ScanCard.Warnings(inv, "mount", false, now);
+        Check(w.Count == 1 && w[0] == "The last mount change stopped 13h ago (cancelled).", "ScanCard: a recent stopped swap is one short warning, read from a 0.6.8 note (" + string.Join(" | ", w) + ")");
+        Check(ScanCard.Warnings(inv, "mount", true, now).Count == 0, "ScanCard: no swap warning once the best mount is ridden");
+        Check(ScanCard.Warnings(inv, "mount", false, now.AddHours(11)).Count == 0, "ScanCard: no swap warning a day after it stopped");
+        var done = new PetInventory { ScannedUtc = now, Complete = true, EquippedUtc = now.AddHours(-1), EquipNote = "Equipped [Common] Lily Leaf as your mount." };
+        Check(ScanCard.Warnings(done, "mount", false, now).Count == 0 && ScanCard.EquipProblem(done) == null, "ScanCard: a finished swap is no warning");
+        var stopped = new PetInventory { ScannedUtc = now, Complete = true, EquippedUtc = now.AddHours(-2), EquipNote = "Changed 1 of 4 pets, then stopped: the popup did not open.", EquipProblem = "the popup did not open" };
+        w = ScanCard.Warnings(stopped, "pet", false, now);
+        Check(w.Count == 1 && w[0] == "The last pet change stopped 2h ago (the popup did not open).", "ScanCard: the stored problem is used for pets (" + string.Join(" | ", w) + ")");
+
+        // an unfinished scan and lock failures are short too
+        w = ScanCard.Warnings(odd, "pet", false, now);
+        Check(w.Count == 1 && w[0].StartsWith("The last scan stopped before the end of the list: the scan stopped", StringComparison.Ordinal), "ScanCard: an unfinished scan is one warning (" + string.Join(" | ", w) + ")");
+        var fails = new PetInventory { ScannedUtc = now, Complete = true, LockFailed = new List<string> { "[Rare] Crab +45.6% Melee Damage (top 9%): the padlock was not clear", "x", "y" } };
+        w = ScanCard.Warnings(fails, "mount", false, now);
+        Check(w.Count == 1 && w[0] == "3 mounts could not be locked (see Show locked mounts).", "ScanCard: lock failures are counted, not listed (" + string.Join(" | ", w) + ")");
+        var oldFails = new PetInventory { ScannedUtc = now, Complete = true, LockNote = "Locked 1 mount: a. Not locked: b: the padlock was not clear." };
+        w = ScanCard.Warnings(oldFails, "mount", false, now);
+        Check(w.Count == 1 && w[0].StartsWith("Some mounts could not be locked", StringComparison.Ordinal), "ScanCard: a 0.6.8 lock note with failures still warns (" + string.Join(" | ", w) + ")");
+
+        // the locked list: one line per locked card, best rarity first
+        List<string> locked = ScanCard.LockedLines(inv);
+        Check(locked.Count == 40 && locked[0].StartsWith("[Rare] Dino  +18.5% Lifesteal, -6.77% Skill Cooldown", StringComparison.Ordinal) && locked.Last().StartsWith("[Common]", StringComparison.Ordinal),
+            "ScanCard: the 40 locked mounts, rare first (" + (locked.Count == 0 ? "" : locked[0]) + ")");
+        Check(ScanCard.LockedLines(null).Count == 0 && ScanCard.LockedCount(null) == 0, "ScanCard: no scan, no locked list");
+
+        // the JSON written by 0.6.8 loads; the new fields are saved
+        var ser = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+        PetInventory back = ser.Deserialize<PetInventory>(ser.Serialize(new PetInventory { EquipProblem = "cancelled", LockFailed = new List<string> { "a" } }));
+        Check(back.EquipProblem == "cancelled" && back.LockFailed != null && back.LockFailed.Count == 1, "ScanCard: EquipProblem and LockFailed are saved");
+        PetInventory older = ser.Deserialize<PetInventory>("{\"Complete\":true,\"EquipNote\":\"Equipped x.\"}");
+        Check(older.EquipProblem == null && older.LockFailed == null, "ScanCard: a 0.6.8 inventory loads without the new fields");
+    }
+}

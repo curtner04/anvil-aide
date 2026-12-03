@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Changed: the Best mount and Best pets cards are easy to skim.** The line at the top now just says when the list was read, how many
+  there are and how many are locked ("Scanned 13h ago · 218 mounts · 40 locked"). The locked ones are behind **Show locked mounts**
+  (or pets). A swap that stopped part way is a short warning for a day, and only while the best one is still not worn. The Dashboard's
+  result for a scan gives the number locked instead of listing every one.
 - **Fixed: Forge Upgrade left its last forged gear on the anvil.** When Anvil Aide stopped the game's Auto Forge itself (the crowns for
   the next tier were reached), it looked at the anvil before the game had put the kept items there, saw it empty and moved on. The
   last stack then stayed on the anvil while the upgrade ran. Now it watches the anvil for a few seconds after each run, and Forge
