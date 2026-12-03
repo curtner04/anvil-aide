@@ -6,7 +6,7 @@ using System.Linq;
 namespace AnvilAide.Core
 {
     /// <summary>
-    /// The short status at the top of the Best pets and Best mount cards (0.6.9, the owner 2026-12-03 about the Mounts card: "This is a huge wall of text that
+    /// The short status at the top of the Best pets and Best mount cards (0.6.11, the owner 2026-12-03 about the Mounts card: "This is a huge wall of text that
     /// 0% of people are going to read"). One line says when the list was read, how many there are and how many are locked; the locked list itself sits behind a
     /// "Show locked" toggle; and a problem is a one-line warning only while it still matters (a swap that stopped is shown for a day, until the best is worn).
     /// </summary>
@@ -41,7 +41,7 @@ namespace AnvilAide.Core
             return string.Join("  ·  ", parts);
         }
 
-        /// <summary>Why the last Equip stopped part way, or null. Files written before 0.6.9 only have the note ("... stopped after 1 of 2 steps: cancelled.").</summary>
+        /// <summary>Why the last Equip stopped part way, or null. Files written before 0.6.11 only have the note ("... stopped after 1 of 2 steps: cancelled.").</summary>
         public static string EquipProblem(PetInventory inv)
         {
             if (inv == null) return null;

@@ -163,7 +163,7 @@ namespace AnvilAide.App
             Get<Button>("EquipMount").IsEnabled = (task == null || !task.Running) && scanOn && plan != null && plan.Best != null && !plan.AlreadyBest;
         }
 
-        /// <summary>The short status, the warnings that still matter and the locked list (0.6.9: was one run-on line with every lock and old swap problem).</summary>
+        /// <summary>The short status, the warnings that still matter and the locked list (0.6.11: was one run-on line with every lock and old swap problem).</summary>
         void ShowHeader()
         {
             header.Show(headInv, shown != null && shown.AlreadyBest, "No mount scan yet. Press Scan mounts now, or let the Mounts task run in its next round.",

@@ -131,7 +131,7 @@ static partial class Tests
             Check(inv != null && inv.Pets.Where(m => AutoLock.Why(m, Share) != null).All(m => m.Locked == true), "...every mount with a top roll is locked afterwards");
             Check(inv != null && inv.Pets.Where(m => AutoLock.Why(m, Share) == null).All(m => m.Locked != true || W25Popups().Any(p => Readers.PopupLocked(GameFrame(p)) == true)), "...and mounts without one are left as they were");
             Check(inv != null && inv.LockTopPercent == Share && inv.LockNote != null && inv.LockNote.StartsWith("Locked " + expected + " mount", StringComparison.Ordinal) && o.Summary.Contains("Locked "), "...noted on the scan and in the summary (" + (inv == null ? "" : inv.LockNote) + ")");
-            Check(o.Summary.Contains("Locked " + expected + " mount") && !o.Summary.Contains("(top "), "...and the summary gives the count, not the list (0.6.9): " + o.Summary);
+            Check(o.Summary.Contains("Locked " + expected + " mount") && !o.Summary.Contains("(top "), "...and the summary gives the count, not the list (0.6.11): " + o.Summary);
             Check(!w.Env.Taps.Any(t => t.StartsWith("MountInfo.Equip", StringComparison.Ordinal) || t.StartsWith("MountInfo.Remove", StringComparison.Ordinal)), "...and nothing is equipped");
             TasksSafe("Mounts with Auto lock", w.Env);
 

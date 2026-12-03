@@ -8,7 +8,7 @@ using AnvilAide.Core;
 namespace AnvilAide.App
 {
     /// <summary>
-    /// The top of the Best pets and Best mount cards (0.6.9): one short status line (<see cref="ScanCard.StatusLine"/>), short warnings only while they
+    /// The top of the Best pets and Best mount cards (0.6.11): one short status line (<see cref="ScanCard.StatusLine"/>), short warnings only while they
     /// matter, and the locked cards behind a "Show locked" toggle instead of one run-on paragraph.
     /// </summary>
     public sealed class ScanHeader

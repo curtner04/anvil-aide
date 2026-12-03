@@ -1146,7 +1146,7 @@ Same for Pets." and "Locking just requires pressing the lock icon at the top rig
   Their verifier refuses a locked or unclear padlock, so a press can only lock. Guards `pet-lock` / `mount-lock` are derived only while the scan and
   Auto lock are both on. `Tasks.AutoLock.Apply` runs on each popup the scan opens, after reading it: it presses once and polls the padlock
   (8 x 300 ms); an unconfirmed lock is saved to diagnostics ("lock-unconfirmed") and the scan goes on. A refusal is noted, never retried.
-- **Results**: `PetInventory.LockNote`, `LockFailed` (0.6.9: the cards it could not lock) and `LockTopPercent` (the share of the scan that locked).
+- **Results**: `PetInventory.LockNote`, `LockFailed` (0.6.11: the cards it could not lock) and `LockTopPercent` (the share of the scan that locked).
   The task's summary gets the counts only ("Locked 40 mounts."); the names are behind Show locked on the Pets and Mounts tabs (section 36). A fresh scan is repeated when Auto lock is on
   and no scan locked with it yet, or the share was widened (`AutoLock.ScanDue`).
 - **Tests**: `tests\Tests.AutoLock.cs`: `AutoLockReading` (padlock on the live popups, the share maths, settings and guards), `AutoLockTargets`
@@ -1316,7 +1316,7 @@ wall of text that 0% of people are going to read".
   they apply. Nothing else goes in it.
 - **Warnings** (`ScanCard.Warnings`, one short sentence each, in the Warn colour under the line): a scan that stopped early (its note clipped);
   a swap that stopped part way, only within 24 hours of it and only while the plan's best is still not worn (`PetInventory.EquipProblem`,
-  0.6.9; older files fall back to the "stopped ...: reason" note); the count of cards Auto lock could not lock; a missing stat card. A finished
+  0.6.11; older files fall back to the "stopped ...: reason" note); the count of cards Auto lock could not lock; a missing stat card. A finished
   swap, "Already riding the best", and "not changed" refusals are not shown here (the Equip button already reports them in the status bar).
 - **Locked list**: a "Show locked mounts" / "Show locked pets" button (hidden when nothing is locked) opens one line per locked card, best rarity
   first (`ScanCard.LockedLines`), then the cards Auto lock could not lock. The Your mounts / Your pets tables still mark each locked card.

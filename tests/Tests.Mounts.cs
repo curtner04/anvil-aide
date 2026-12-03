@@ -455,7 +455,7 @@ static partial class Tests
     }
 }
 
-// The Best mount / Best pets card header (0.6.9, the owner 2026-12-03 about a 40-mount lock list in the status line: "This is a huge wall of text that 0% of
+// The Best mount / Best pets card header (0.6.11, the owner 2026-12-03 about a 40-mount lock list in the status line: "This is a huge wall of text that 0% of
 // people are going to read"): one short status line, warnings only while they matter, the locked list behind a toggle.
 static partial class Tests
 {

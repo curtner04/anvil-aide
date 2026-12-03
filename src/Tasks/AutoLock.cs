@@ -92,7 +92,7 @@ namespace AnvilAide.Tasks
             if (locked.Count > 0) parts.Add("Locked " + locked.Count + " " + noun + (locked.Count == 1 ? "" : "s") + ": " + string.Join("; ", locked) + ".");
             if (failed.Count > 0) parts.Add("Not locked: " + string.Join("; ", failed.Take(5)) + (failed.Count > 5 ? " (and " + (failed.Count - 5) + " more)" : "") + ".");
             inv.LockNote = string.Join(" ", parts);
-            // 0.6.9: the run's summary (the Dashboard card and the log) gets the counts only; the names are on the Pets or Mounts tab behind "Show locked"
+            // 0.6.11: the run's summary (the Dashboard card and the log) gets the counts only; the names are on the Pets or Mounts tab behind "Show locked"
             var brief = new List<string>();
             if (locked.Count > 0) brief.Add("Locked " + locked.Count + " " + noun + (locked.Count == 1 ? "" : "s") + ".");
             if (failed.Count > 0) brief.Add(failed.Count + " could not be locked.");
