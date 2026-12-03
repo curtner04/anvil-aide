@@ -222,7 +222,7 @@ namespace AnvilAide.Tasks
             else if (card == null || ctx.Knowledge.OwnCardStaleSinceUtc.HasValue) why = "your stat card is missing or out of date (My stats reads it again)";
             else if (!asked && plan.Current != null && plan.Best.Score - plan.Current.Score < ctx.Settings.Mounts.MinImprovementPoints)
                 why = "the gain is below the Auto equip threshold";
-            if (plan != null && plan.AlreadyBest) { inv.EquipNote = "Already riding the best mount."; ctx.Knowledge.Mounts = inv; return asked ? inv.EquipNote : null; }
+            if (plan != null && plan.AlreadyBest) { inv.EquipProblem = null; inv.EquipNote = "Already riding the best mount."; ctx.Knowledge.Mounts = inv; return asked ? inv.EquipNote : null; }
             if (why != null)
             {
                 inv.EquipNote = "Mount not changed: " + why + ".";
@@ -250,6 +250,7 @@ namespace AnvilAide.Tasks
                     m.Equipped = true; added++;
                 }
             inv.EquippedUtc = now;
+            inv.EquipProblem = problem;
             inv.EquipNote = problem == null
                 ? "Equipped " + string.Join(", ", target.Select(m => m.Label())) + " as your mount."
                 : "The mount change stopped after " + (removed + added) + " of " + (remove.Count + add.Count) + " steps: " + problem + ".";

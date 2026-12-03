@@ -28,7 +28,10 @@ namespace AnvilAide.App
      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
      <StackPanel>
       <TextBlock Text="BEST PETS" Style="{DynamicResource Cap}"/>
-      <TextBlock x:Name="ScanInfo" Style="{DynamicResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+      <TextBlock x:Name="ScanInfo" Style="{DynamicResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+      <StackPanel x:Name="ScanWarnings" Visibility="Collapsed" Margin="0,0,0,2"/>
+      <Button x:Name="ShowLocked" Style="{DynamicResource Small}" HorizontalAlignment="Left" Margin="0,2,0,6" Visibility="Collapsed" ToolTip="The pets locked in the game, and any that Auto lock could not lock"/>
+      <StackPanel x:Name="LockedHost" Visibility="Collapsed" Margin="0,0,0,8"/>
      </StackPanel>
      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
       <Button x:Name="ScanPets" Content="Scan pets now" Style="{DynamicResource Ghost}" MinWidth="110" Margin="0,0,8,0" ToolTip="Open every pet's info popup (free) and read it; nothing is changed"/>
@@ -73,6 +76,9 @@ namespace AnvilAide.App
         string planSig, tableSig, goalSig;
         int planSerial;
         PetPlan shown;
+        readonly ScanHeader header;
+        PetInventory headInv;
+        bool headNoCard;
 
         public PetsPage(UiContext ctx) : base(ctx)
         {
@@ -81,11 +87,12 @@ namespace AnvilAide.App
             Get<StackPanel>("PetsHost").Children.Add(pets.Panel);
             Get<Button>("ScanPets").Click += (s, e) => Ctx.Run(RemoteCommands.RunNow, UiContext.Args("task", TaskIds.Pets));
             Get<Button>("EquipPets").Click += (s, e) => Equip();
+            header = new ScanHeader(Txt("ScanInfo"), Get<StackPanel>("ScanWarnings"), Get<Button>("ShowLocked"), Get<StackPanel>("LockedHost"), "pet");
             Get<Button>("EditGoals").Click += (s, e) => { if (!Ctx.OpenSettingsSection(SettingsPage.GoalsCaption)) Ctx.SetStatus("Settings could not be opened.", true); };
         }
 
         public override string Title { get { return "Pets"; } }
-        public override string[] RequiredNames { get { return new[] { "ScanInfo", "ScanPets", "EquipPets", "ScanOffNote", "Summary", "BestHost", "Reasons", "Warnings", "GoalRows", "EditGoals", "GoalWeights", "PetsHost" }; } }
+        public override string[] RequiredNames { get { return new[] { "ScanInfo", "ScanWarnings", "ShowLocked", "LockedHost", "ScanPets", "EquipPets", "ScanOffNote", "Summary", "BestHost", "Reasons", "Warnings", "GoalRows", "EditGoals", "GoalWeights", "PetsHost" }; } }
 
         // ------------------------------------------------------------------ the saved goals (edited in Settings > Stat goals since 0.4.1)
 
@@ -123,17 +130,9 @@ namespace AnvilAide.App
             PetInventory inv = k.Pets;
             StatCard card = k.OwnCard;
 
-            var info = new List<string>();
-            if (inv == null) info.Add("No pet scan yet. Press Scan pets now, or let the Pets task run in its next round.");
-            else
-            {
-                info.Add("Scanned " + Fmt.Ago(inv.ScannedUtc, Ctx.NowUtc) + ": " + inv.Pets.Count + " pets" + (inv.Unread > 0 ? ", " + inv.Unread + " unreadable" : "") + (inv.Complete ? "" : ", end of the list not confirmed"));
-                if (!string.IsNullOrEmpty(inv.Note)) info.Add(inv.Note);
-                if (!string.IsNullOrEmpty(inv.EquipNote)) info.Add((inv.EquippedUtc.HasValue ? Fmt.Ago(inv.EquippedUtc.Value, Ctx.NowUtc) + ": " : "") + inv.EquipNote);
-                if (!string.IsNullOrEmpty(inv.LockNote)) info.Add(inv.LockNote);
-            }
-            if (card == null) info.Add("Your stat card has not been read yet (My stats), so only the goals can be compared.");
-            Txt("ScanInfo").Text = string.Join("  ·  ", info);
+            headInv = inv;
+            headNoCard = card == null;
+            ShowHeader();
 
             RemoteTask task = Ctx.Status == null ? null : Ctx.Status.Tasks.FirstOrDefault(t => t.Id == TaskIds.Pets);
             bool running = task != null && task.Running;
@@ -168,6 +167,7 @@ namespace AnvilAide.App
         void Show(PetPlan plan)
         {
             shown = plan;
+            ShowHeader();
             var best = Get<StackPanel>("BestHost");
             best.Children.Clear();
             Txt("Summary").Text = plan == null ? "No recommendation yet." : plan.Summary ?? "";
@@ -184,6 +184,13 @@ namespace AnvilAide.App
             RemoteTask task = Ctx.Status == null ? null : Ctx.Status.Tasks.FirstOrDefault(t => t.Id == TaskIds.Pets);
             bool scanOn = Ctx.HasHost && Ctx.Host.GetSettings().Automation.Pets.Enabled;
             Get<Button>("EquipPets").IsEnabled = (task == null || !task.Running) && scanOn && plan != null && plan.Best != null && !plan.AlreadyBest;
+        }
+
+        /// <summary>The short status, the warnings that still matter and the locked list (0.6.9: was one run-on line with every lock and old swap problem).</summary>
+        void ShowHeader()
+        {
+            header.Show(headInv, shown != null && shown.AlreadyBest, "No pet scan yet. Press Scan pets now, or let the Pets task run in its next round.",
+                headNoCard ? new[] { "Your stat card has not been read yet (My stats), so only the goals can be compared." } : null, Ctx.NowUtc);
         }
 
         static string Short(string describe)

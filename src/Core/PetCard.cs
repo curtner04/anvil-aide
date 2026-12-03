@@ -161,6 +161,8 @@ namespace AnvilAide.Core
         /// <summary>When the last Equip of a recommended set finished and what it did (null when Anvil Aide never equipped pets).</summary>
         public DateTime? EquippedUtc { get; set; }
         public string EquipNote { get; set; }
+        /// <summary>Why the last Equip stopped part way ("cancelled"), null when it finished or never ran (0.6.9; older files only have <see cref="EquipNote"/>).</summary>
+        public string EquipProblem { get; set; }
         /// <summary>
         /// The Auto lock share this scan locked with (0.5.5; null when Auto lock was off). A scan that is otherwise fresh runs again when Auto lock is turned
         /// on or widened past it, so the pets or mounts already owned are locked without waiting a day.
@@ -168,6 +170,8 @@ namespace AnvilAide.Core
         public double? LockTopPercent { get; set; }
         /// <summary>What Auto lock did in this scan ("Locked 2: ..."), null when it did nothing.</summary>
         public string LockNote { get; set; }
+        /// <summary>The cards Auto lock tried to lock in this scan but could not, each with its reason (0.6.9; null when none).</summary>
+        public List<string> LockFailed { get; set; }
 
         public List<PetCard> EquippedPets() { return (Pets ?? new List<PetCard>()).Where(p => p != null && p.Equipped).ToList(); }
     }

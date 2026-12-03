@@ -28,7 +28,10 @@ namespace AnvilAide.App
      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
      <StackPanel>
       <TextBlock Text="BEST MOUNT" Style="{DynamicResource Cap}"/>
-      <TextBlock x:Name="ScanInfo" Style="{DynamicResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+      <TextBlock x:Name="ScanInfo" Style="{DynamicResource MutedText}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+      <StackPanel x:Name="ScanWarnings" Visibility="Collapsed" Margin="0,0,0,2"/>
+      <Button x:Name="ShowLocked" Style="{DynamicResource Small}" HorizontalAlignment="Left" Margin="0,2,0,6" Visibility="Collapsed" ToolTip="The mounts locked in the game, and any that Auto lock could not lock"/>
+      <StackPanel x:Name="LockedHost" Visibility="Collapsed" Margin="0,0,0,8"/>
      </StackPanel>
      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
       <Button x:Name="ScanMounts" Content="Scan mounts now" Style="{DynamicResource Ghost}" MinWidth="120" Margin="0,0,8,0" ToolTip="Open every mount's info popup (free) and read it; nothing is changed"/>
@@ -64,6 +67,9 @@ namespace AnvilAide.App
         string planSig, tableSig;
         int planSerial;
         PetPlan shown;
+        readonly ScanHeader header;
+        PetInventory headInv;
+        bool headNoCard;
 
         public MountsPage(UiContext ctx) : base(ctx)
         {
@@ -72,11 +78,12 @@ namespace AnvilAide.App
             Get<StackPanel>("MountsHost").Children.Add(mounts.Panel);
             Get<Button>("ScanMounts").Click += (s, e) => Ctx.Run(RemoteCommands.RunNow, UiContext.Args("task", TaskIds.Mounts));
             Get<Button>("EquipMount").Click += (s, e) => Equip();
+            header = new ScanHeader(Txt("ScanInfo"), Get<StackPanel>("ScanWarnings"), Get<Button>("ShowLocked"), Get<StackPanel>("LockedHost"), "mount");
             Get<Button>("EditGoals").Click += (s, e) => { if (!Ctx.OpenSettingsSection(SettingsPage.GoalsCaption)) Ctx.SetStatus("Settings could not be opened.", true); };
         }
 
         public override string Title { get { return "Mounts"; } }
-        public override string[] RequiredNames { get { return new[] { "ScanInfo", "ScanMounts", "EquipMount", "ScanOffNote", "Summary", "BestHost", "Reasons", "Warnings", "GoalsLine", "EditGoals", "MountsHost" }; } }
+        public override string[] RequiredNames { get { return new[] { "ScanInfo", "ScanWarnings", "ShowLocked", "LockedHost", "ScanMounts", "EquipMount", "ScanOffNote", "Summary", "BestHost", "Reasons", "Warnings", "GoalsLine", "EditGoals", "MountsHost" }; } }
 
         static string GoalSig(GoalOptions g)
         {
@@ -99,18 +106,9 @@ namespace AnvilAide.App
             PetInventory inv = k.Mounts;
             StatCard card = k.OwnCard;
 
-            var info = new List<string>();
-            if (inv == null) info.Add("No mount scan yet. Press Scan mounts now, or let the Mounts task run in its next round.");
-            else
-            {
-                info.Add("Scanned " + Fmt.Ago(inv.ScannedUtc, Ctx.NowUtc) + ": " + inv.Pets.Count + " mount" + (inv.Pets.Count == 1 ? "" : "s") + (inv.Unread > 0 ? ", " + inv.Unread + " unreadable" : "")
-                    + (inv.Complete ? "" : ", end of the list not confirmed"));
-                if (!string.IsNullOrEmpty(inv.Note)) info.Add(inv.Note);
-                if (!string.IsNullOrEmpty(inv.EquipNote)) info.Add((inv.EquippedUtc.HasValue ? Fmt.Ago(inv.EquippedUtc.Value, Ctx.NowUtc) + ": " : "") + inv.EquipNote);
-                if (!string.IsNullOrEmpty(inv.LockNote)) info.Add(inv.LockNote);
-            }
-            if (card == null) info.Add("Your stat card has not been read yet (My stats), so only the goals can be compared.");
-            Txt("ScanInfo").Text = string.Join("  ·  ", info);
+            headInv = inv;
+            headNoCard = card == null;
+            ShowHeader();
 
             RemoteTask task = Ctx.Status == null ? null : Ctx.Status.Tasks.FirstOrDefault(t => t.Id == TaskIds.Mounts);
             bool running = task != null && task.Running;
@@ -144,6 +142,7 @@ namespace AnvilAide.App
         void Show(PetPlan plan)
         {
             shown = plan;
+            ShowHeader();
             var best = Get<StackPanel>("BestHost");
             best.Children.Clear();
             Txt("Summary").Text = plan == null ? "No recommendation yet." : plan.Summary ?? "";
@@ -162,6 +161,13 @@ namespace AnvilAide.App
             AutomationSettings a = Ctx.HasHost ? Ctx.Host.GetSettings().Automation : null;
             bool scanOn = a != null && a.Mounts != null && a.Mounts.Enabled;
             Get<Button>("EquipMount").IsEnabled = (task == null || !task.Running) && scanOn && plan != null && plan.Best != null && !plan.AlreadyBest;
+        }
+
+        /// <summary>The short status, the warnings that still matter and the locked list (0.6.9: was one run-on line with every lock and old swap problem).</summary>
+        void ShowHeader()
+        {
+            header.Show(headInv, shown != null && shown.AlreadyBest, "No mount scan yet. Press Scan mounts now, or let the Mounts task run in its next round.",
+                headNoCard ? new[] { "Your stat card has not been read yet (My stats), so only the goals can be compared." } : null, Ctx.NowUtc);
         }
 
         static string Short(string describe)
