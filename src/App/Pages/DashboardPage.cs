@@ -206,12 +206,7 @@ namespace AnvilAide.App
             form.Edited = f => { var c = f.Group as TaskCard; if (c != null) ShowUnsaved(c); };
             form.Ready = true;
             Get<Button>("OpenInstance").Click += (s, e) => Ctx.Run(RemoteCommands.OpenInstance);
-            Get<Button>("CloseInstance").Click += (s, e) =>
-            {
-                string name = Ctx.Status == null ? "" : Ctx.Status.InstanceName;
-                if (MessageBox.Show(Ctx.Window, "Close the BlueStacks instance" + (string.IsNullOrEmpty(name) ? "" : " \"" + name + "\"") + "?\n\nOnly the instance chosen in Settings is closed. A running task finishes first.", "Close instance", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
-                    Ctx.Run(RemoteCommands.CloseInstance);
-            };
+            Get<Button>("CloseInstance").Click += (s, e) => Ctx.ConfirmCloseInstance();
         }
 
         public override string Title { get { return "Dashboard"; } }

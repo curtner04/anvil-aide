@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **New: Close game and Exit buttons in the header.** Next to Changelog, Export / import and Restart, **Close game** closes the game's
+  BlueStacks instance (only the one chosen in Settings, after the same question as the Dashboard's Close) and **Exit** closes Anvil Aide.
+  Both let a running task finish first; Exit leaves the game running.
 - **Changed: the Best mount and Best pets cards are easy to skim.** The line at the top now just says when the list was read, how many
   there are and how many are locked ("Scanned 13h ago · 218 mounts · 40 locked"). The locked ones are behind **Show locked mounts**
   (or pets). A swap that stopped part way is a short warning for a day, and only while the best one is still not worn. The Dashboard's
