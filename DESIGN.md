@@ -435,7 +435,8 @@ Everything the owner-specific is a setting. Public downloads (GitHub `anvil-aide
 source (`anvil-aide`). README states plainly that the game's ToS bans bots; use at own risk.
 
 ## 14. Standards compliance
-Restart (header, idle-guarded), version in `src\App\Release.cs` + `CHANGELOG.md` (ISO dates),
+Restart (header, idle-guarded), Close game and Exit beside it in the header (Close game = the Dashboard's confirmed `closeInstance` for the instance
+chosen in Settings, off while it is known closed; Exit = the same `RequestExit` as the tray's Exit, letting a running task finish), version in `src\App\Release.cs` + `CHANGELOG.md` (ISO dates),
 `--version`, `--changelog`, single instance, Export/Import via the shared Configuration Transfer
 helper (AA profile: `%LOCALAPPDATA%\Anvil Aide\data`, required `settings.json`, process guard
 `Anvil Aide.exe`), queue enrollment (`projects.json`, `Build-Installers.ps1` recipe, Inno id,
