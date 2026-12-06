@@ -52,6 +52,12 @@ namespace AnvilAide.Tasks
         public override string Id { get { return TaskIds.ClanWar; } }
         public override string Name { get { return "Clan war"; } }
 
+        /// <summary>
+        /// Read only the header and today's actions (0.6.8, for <see cref="WarClutchTask"/> in the last minutes of a war day): Days &amp; Results and the Rewards
+        /// popup are not opened, and what the earlier reading of the same war had of them is kept.
+        /// </summary>
+        public bool Quick;
+
         public override bool IsEnabled(AutomationSettings settings)
         {
             return settings != null && settings.ClanWar != null && settings.ClanWar.Enabled;
@@ -225,6 +231,16 @@ namespace AnvilAide.Tasks
             if (today.Count > 0) { s.TodayActions = today.Select(ToAction).ToList(); s.TodayComplete = complete; }
             else if (prev != null && prev.Day == s.Day && prev.TodayActions != null) { s.TodayActions = prev.TodayActions; s.TodayComplete = prev.TodayComplete; run.Notes.Add("today's actions could not be read; the earlier list is kept"); }
             if (!ctx.Continue) { stop = BattleSupport.Cancelled(); return null; }
+
+            if (Quick)
+            {
+                if (SameWar(prev, s))
+                {
+                    s.Days = prev.Days; s.OurDaysWon = prev.OurDaysWon; s.TheirDaysWon = prev.TheirDaysWon; s.RewardsTotalPoints = prev.RewardsTotalPoints; s.Outlook = prev.Outlook;
+                    s.Rewards = prev.Rewards; s.CollectUtc = prev.CollectUtc; s.CollectReady = prev.CollectReady; s.CollectPresses = prev.CollectPresses;
+                }
+                return s;
+            }
 
             // ---- Days & Results, and the objectives of each day that is new
             ReadDays(ctx, run, s, header, sameWar ? prev : null, false);

@@ -73,6 +73,8 @@ namespace AnvilAide.Game
         {
             Classification c = PetReveal(f);
             if (c != null) return c;
+            if (PetMergeShown(f)) return Yes(ScreenId.PetMerge, 0.93, "white panel on black with the grey header card and the four rarity paws of the pet merge picker");
+            if (MountMergeShown(f)) return Yes(ScreenId.MountMerge, 0.93, "white panel on black with the grey header card and the two horseshoes of the mount merge picker");
             switch (f.Dimming)
             {
                 case Dimming.Bright: return Bright(f);
@@ -350,7 +352,7 @@ namespace AnvilAide.Game
         /// <summary>
         /// The range searched for the front waiting card's left outline. 0.5.6: from x 330 (it was 380, and a stack of about 18 kept items, front card at x 370,
         /// was not seen, so the hammer count stayed hidden and forging for crowns was skipped for a day). Each further card moves the front card about 8 px left.
-        /// Live 2026-12-02 10:49 (Josh's screenshot): a larger stack put the front card at about x 324, so it was missed again and the forge upgrade skipped forging
+        /// Live 2026-12-02 10:49 (the owner's screenshot): a larger stack put the front card at about x 324, so it was missed again and the forge upgrade skipped forging
         /// ("the hammer count could not be read"). Now from x 170, about 18 more cards. Every front card in this range is under one of the four tap points
         /// (<see cref="Catalog.Home.WaitingItem"/> at x 500, <see cref="Catalog.Home.WaitingStack"/> at x 440, <see cref="Catalog.Home.WaitingStackLarge"/> at x 360,
         /// <see cref="Catalog.Home.WaitingStackHuge"/> at x 280).
@@ -509,6 +511,69 @@ namespace AnvilAide.Game
             if (!PetInfoShown(f, out remove)) return false;
             return f.Dimming == Dimming.Dim2;
         }
+
+        /// <summary>
+        /// Null when Home's mount slot (x 635..938, y 1281..1416) is drawn at its place; else why not (0.6.8). The slot's left and top edges must be lines
+        /// clearly darker than the pixels on both sides of them along at least 35% of each edge: the solid outline of a mount's tile (all of it), or the grey
+        /// dashes of the empty slot (no mount equipped, live 2026-12-02 01-home; about 45%). The comparison is relative because the stage's purple glow tints the
+        /// lower part of the tile's outline to about (31,23,76) (live 2026-12-02 08:56..14:17), which the old fixed "black" test refused every hour.
+        /// </summary>
+        public static string MountSlotProblem(FrameFacts f)
+        {
+            if (f == null || f.Frame == null) return "no frame";
+            Frame fr = f.Frame;
+            int left = 0, leftN = 0, top = 0, topN = 0;
+            for (int y = 1288; y <= 1414; y += 2, leftN++)
+                if (EdgeLine(Lum(fr, 636, y), Lum(fr, 629, y), Lum(fr, 643, y))) left++;
+            for (int x = 646; x <= 930; x += 2, topN++)
+                if (EdgeLine(Lum(fr, x, 1282), Lum(fr, x, 1275), Lum(fr, x, 1289))) top++;
+            double l = (double)left / leftN, t = (double)top / topN;
+            if (l >= 0.35 && t >= 0.35) return null;   // a mount's tile (about 100%) or the dashed empty slot (about 45%)
+            return "the mount slot's outline is not seen (left edge " + Math.Round(l * 100) + "%, top edge " + Math.Round(t * 100) + "% of a line at x 636 and y 1282)";
+        }
+
+        static int Lum(Frame f, int x, int y) { var p = f.Px(x, y); return (p.r + p.g + p.b) / 3; }
+
+        /// <summary>A line pixel: much darker than the inside of the slot and clearly darker than the page outside it.</summary>
+        static bool EdgeLine(int line, int outside, int inside) { return line + 60 <= inside && line + 35 <= outside; }
+
+        /// <summary>
+        /// The pet merge picker (0.6.8; live 2026-12-02, research\live-w49\clutch2 06..17): a white panel (x 140..940) on a black screen, the grey (183) header
+        /// card (its xp bar fills as xp is added, so it is not used), and the four rarity paws in their own colours: grey (186) x 410, blue (28,175,255) x 496, green (48,204,46) x 582 and yellow
+        /// (248,255,28) x 668. The mount merge picker has two horseshoe buttons at other places and is not this screen.
+        /// </summary>
+        public static bool PetMergeShown(FrameFacts f)
+        {
+            if (f == null || f.Frame == null) return false;
+            bool backdrop = f.Has(new Rect(20, 300, 100, 1300), Px.NearBlack, 0.97) && f.Has(new Rect(960, 300, 100, 1300), Px.NearBlack, 0.97);
+            bool margin = f.Has(Layout.PetMergeMargin, Px.BrightWhite, 0.97);
+            bool header = f.Has(Layout.PetMergeHeader, (r, g, b) => Near(r, 183, 8) && Near(g, 183, 8) && Near(b, 183, 8), 0.85);
+            bool paws = f.Has(PawAt(410), (r, g, b) => Near(r, 186, 6) && Near(g, 186, 6) && Near(b, 186, 6), 0.25)
+                && f.Has(PawAt(496), (r, g, b) => b > 220 && r < 60 && g > 140 && g < 200, 0.25)
+                && f.Has(PawAt(582), (r, g, b) => g > 170 && r < 90 && b < 90, 0.25)
+                && f.Has(PawAt(668), (r, g, b) => r > 220 && g > 220 && b < 80, 0.25);
+            return backdrop && margin && header && paws;
+        }
+
+        /// <summary>
+        /// The mount merge picker (0.6.9; live research\live-w49\clutch 16..24, clutch3): the pet picker's black backdrop, white margin and grey header, with
+        /// a grey (186, or 220 while on) horseshoe at x 496 and a blue (28,175,255) one at x 582, and nothing at x 410 and 668 where the pet picker has its grey and yellow paws.
+        /// </summary>
+        public static bool MountMergeShown(FrameFacts f)
+        {
+            if (f == null || f.Frame == null) return false;
+            bool backdrop = f.Has(new Rect(20, 300, 100, 1300), Px.NearBlack, 0.97) && f.Has(new Rect(960, 300, 100, 1300), Px.NearBlack, 0.97);
+            bool margin = f.Has(Layout.PetMergeMargin, Px.BrightWhite, 0.97);
+            bool header = f.Has(Layout.PetMergeHeader, (r, g, b) => Near(r, 183, 8) && Near(g, 183, 8) && Near(b, 183, 8), 0.85);
+            // the grey horseshoe is 186, or 220 while its quick-select is on (23)
+            bool shoes = f.Has(PawAt(496), (r, g, b) => r >= 178 && r <= 228 && Math.Abs(r - g) <= 6 && Math.Abs(g - b) <= 6, 0.25)
+                && f.Has(PawAt(582), (r, g, b) => b > 220 && r < 60 && g > 140 && g < 200, 0.25)
+                && f.Has(PawAt(410), Px.BrightWhite, 0.9) && f.Has(PawAt(668), Px.BrightWhite, 0.9);
+            return backdrop && margin && header && shoes;
+        }
+
+        static Rect PawAt(int x) { return new Rect(x - 30, 690, 60, 40); }
+        static bool Near(byte v, int to, int tol) { return Math.Abs(v - to) <= tol; }
 
         static Classification MountInfo(FrameFacts f)
         {

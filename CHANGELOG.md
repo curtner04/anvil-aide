@@ -1,32 +1,103 @@
 # Anvil Aide changelog
 
-## Unreleased
+## 0.6.12 - 2026-12-03
 
-- **New: Close game and Exit buttons in the header.** Next to Changelog, Export / import and Restart, **Close game** closes the game's
-  BlueStacks instance (only the one chosen in Settings, after the same question as the Dashboard's Close) and **Exit** closes Anvil Aide.
-  Both let a running task finish first; Exit leaves the game running.
+- **Changed: the War clutch card has every war clutch setting.** Under the timing it now has a **MOUNTS** part (summon mounts, mount
+  keys to keep, merge mounts, and "Lock mounts with a top roll", which merging needs) and a **PETS** part (merge pets and "Lock pets
+  with a top roll"), above SKILLS. They are the same settings as on the Mounts and Eggs cards: changing one in either place changes
+  both, and a card you are still editing picks up the new value of every setting you have not touched, so neither card saves an old
+  value over the other.
+
+## 0.6.11 - 2026-12-03
+
 - **Changed: the Best mount and Best pets cards are easy to skim.** The line at the top now just says when the list was read, how many
   there are and how many are locked ("Scanned 13h ago · 218 mounts · 40 locked"). The locked ones are behind **Show locked mounts**
   (or pets). A swap that stopped part way is a short warning for a day, and only while the best one is still not worn. The Dashboard's
   result for a scan gives the number locked instead of listing every one.
+
+## 0.6.10 - 2026-12-02
+
+- **Fixed: a mount or pet swap could still leave a slot empty.** 0.6.8 finished the Equip after a stop request for at most 90 seconds
+  (mounts) or 2 minutes (pets). With 218 mounts, finding the new mount took longer, so on 2026-12-02 at 20:12 your mount came off and
+  the new one was never put on. Once something comes off, the Equip now always finishes, however long the walk takes. If the Equip
+  still cannot happen, Anvil Aide asks for it again at once: the next round finishes it, and the task summary says so.
+
+## 0.6.9 - 2026-12-02
+
+- **New: the War clutch upgrades skills.** When today scores Upgrade Skill, the War clutch can press **Upgrade All** on the Skills tab.
+  Tried live: one press levelled every skill whose copies bar was full and green (two skills), at once and with no confirmation. It
+  spends those copies, not skill tickets (13.8k before and after), and never gems. The stock is the number of full green bars; the
+  levels made are the bars that are no longer full. It is never pressed when no bar is full or a pink gem mark is near the button.
+- **New: the War clutch merges mounts.** As with pets: one free Common mount at a time (never a locked mount, never the equipped one,
+  never the horseshoe buttons that pick a whole rarity) merged into your equipped mount. If no mount is equipped, nothing is merged.
+- **New rule for mount and pet merges:** they only run after a complete scan of that category made with "Lock ... with a top roll" on,
+  at least at today's share, with every lock done, in the last 24 hours. Otherwise the War clutch says "needs a mount scan with Lock
+  mounts on" (or pets) and does not count or press them, so your best rolls are always locked before anything unlocked is merged.
+
+## 0.6.8 - 2026-12-02
+
+- **New: War clutch.** A new **War clutch** card (off by default). In the last minutes of a war day (10 by default) it reads the War
+  tab. When we are behind, it adds up what today's quick actions are worth with what you have: mount summons (mount keys), mount and pet
+  merges (only with that category's "Lock ... with a top roll" ticked, because any unlocked, unequipped one may be used), and skill
+  summons and upgrades. Only when that beats the gap with **Points to spare** (10%) does it do them; otherwise nothing is spent. Eggs,
+  research and forging are never part of it. Each category says what it may use: the Mounts card (summon, merge, mount keys to keep),
+  the Eggs card's PETS part (merge, next to "Lock pets with a top roll"), and the War clutch card itself (skills). **Only tell me, don't
+  do it** sends a notification instead. It needs Clan war on for the war's calendar; turning the War clutch on turns Clan war on too.
+  Done in this version: **mount summons** (Summon x1 on the Mounts popup, only at x1 with a blue button), **skill summons** (Summon x5
+  on the Skills tab, only at x5 with a blue button), each one press at a time, never below the keys or tickets to keep, the summon result
+  closed with one tap; and **pet merges**: one free Common pet at a time merged into your first equipped pet (never an egg, a locked or
+  an equipped pet; the rarity buttons that pick a whole rarity are never pressed). Mount merges and skill upgrades are listed in the
+  decision as "not known" and never counted or pressed yet: a mount merge was not tried live, and what one Upgrade All makes is unknown.
+- **Fixed: Mounts could not open the Mounts popup.** The purple glow behind Home's mount tile made its outline look not black, so every
+  Mounts run was refused ("the mount tile's left outline not seen"). The tile is now told by its outline being darker than both sides,
+  and the empty slot (no mount equipped) is recognised too.
+- **Fixed: a stop between Remove and Equip left you without a mount.** Pressing "I'm playing" (or Stop) while Anvil Aide swapped your
+  mount or pets could stop it right after the Remove. Once something came off, the Equip is now always finished (within a minute or
+  two), and only then does it stop.
+
+## 0.6.7 - 2026-12-02
+
 - **Fixed: Forge Upgrade left its last forged gear on the anvil.** When Anvil Aide stopped the game's Auto Forge itself (the crowns for
   the next tier were reached), it looked at the anvil before the game had put the kept items there, saw it empty and moved on. The
   last stack then stayed on the anvil while the upgrade ran. Now it watches the anvil for a few seconds after each run, and Forge
   Upgrade sorts any gear still waiting there before it finishes.
+
+## 0.6.6 - 2026-12-02
+
+- **Fixed: Forge Upgrade skipped forging behind a very large stack of gear.** A stack of kept items bigger than about 20 moved its front
+  card past where Anvil Aide looked, so the stack was not recognised, the hammer count stayed hidden and forging for crowns was
+  skipped ("the hammer count could not be read"). Stacks up to about twice that size are recognised now, sold or equipped item by
+  item, and the forging goes on.
+
+## 0.6.5 - 2026-12-02
+
 - **New: keep a stock of eggs for the war's egg days.** On the Eggs card, **Keep a stock of eggs for the war's egg days** holds back
   **Hours of hatching to keep for each egg day** (24 by default) for every egg day still to come this week. A war egg day scores an egg
   when it is collected that day, so an empty slot only gets an egg from the stock above that, and slots stay empty until the stock is
   built up. The egg day running now is not kept for: its share is hatched. Anvil Aide counts the eggs in your Pets list by colour (it
   only scrolls the list) every 6 hours. The Dashboard's Eggs line shows the hours of hatching in stock, what is kept back for which war
   days, and why; the task's result says so too. It needs the clan war reading for the war's calendar; without it every egg day counts.
-- **Fixed: Forge Upgrade skipped forging behind a very large stack of gear.** A stack of kept items bigger than about 20 moved its front
-  card past where Anvil Aide looked, so the stack was not recognised, the hammer count stayed hidden and forging for crowns was
-  skipped ("the hammer count could not be read"). Stacks up to about twice that size are recognised now, sold or equipped item by
-  item, and the forging goes on.
+
+## 0.6.4 - 2026-12-02
+
 - **Fixed: Forge Upgrade stopped at a stack of forged gear.** When the game's Auto Forge filled its stack of kept items and your stat
   card was more than 7 hours old, the forge upgrade stopped ("it cannot be decided yet") and moved on, leaving the gear unsold. Each
   round now starts with My stats, then the forge upgrade, so the card is fresh when the stack is sorted. With **Randomize task order**
   on, My stats still always runs before the forge upgrade.
+
+## 0.6.3 - 2026-12-01
+
+- **New: reserve a heavy research for the war's research days.** With the line-up on, **Reserve the highest-tier research for those
+  days** (on by default) looks up to 3 days ahead and reserves the highest-tier node of your goals' trees (a tier V node scores
+  +90,700 on day 2, a tier I node +920) that can be ready as the day begins. Research before it only starts when it ends in time;
+  the reserved one is started by its latest start and kept unclaimed until the day begins. During the day the highest tier that
+  ends before the day does goes next. A node's research time is read once from its panel (open and close only). The Dashboard and
+  the Research page say what is reserved, for which day, what it scores and when it starts.
+- Research times are now taken from the tree card's timer right after the start when the panel's time reads shorter (the panel's
+  "18h 40m" was once read as "40m").
+
+## 0.6.2 - 2026-11-30
+
 - **Fixed: Eggs stalled once the last eggs were used.** With no egg left, the game opens nothing when an empty slot is tapped, and
   Anvil Aide reported "Egg flow stalled" every run. Worse, the stall stopped the run before the other slot's finished egg was
   hatched. Now Anvil Aide checks the Pets list: no egg there means "No eggs left to start" (looked at again in 6 hours), and the
@@ -37,14 +108,6 @@
   The days come from the clan war reading once it has read the days' objectives; until then, from **War days with research as an
   objective** (2, 5 by default). It needs the clan war reading for the war's calendar.
 - The Research line on the Dashboard says which war day a finished research is kept for.
-- **New: reserve a heavy research for the war's research days.** With the line-up on, **Reserve the highest-tier research for those
-  days** (on by default) looks up to 3 days ahead and reserves the highest-tier node of your goals' trees (a tier V node scores
-  +90,700 on day 2, a tier I node +920) that can be ready as the day begins. Research before it only starts when it ends in time;
-  the reserved one is started by its latest start and kept unclaimed until the day begins. During the day the highest tier that
-  ends before the day does goes next. A node's research time is read once from its panel (open and close only). The Dashboard and
-  the Research page say what is reserved, for which day, what it scores and when it starts.
-- Research times are now taken from the tree card's timer right after the start when the panel's time reads shorter (the panel's
-  "18h 40m" was once read as "40m").
 - **Fixed: Record caught no touches.** Every click in BlueStacks was ignored while recording, so each recording ended with "caught
   no touches". Anvil Aide reads the touch screen alone, and in that mode the touch reader leaves the device name off each line;
   those lines were skipped. They are read now, and so are touch screens that report each finger in every update (multi-touch

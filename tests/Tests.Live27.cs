@@ -119,7 +119,7 @@ public static partial class Tests
             AutoAssertSafe("big stack before the run", env, TaskIds.ForgeUpgrade);
         }
 
-        // ---- live 2026-12-02 10:49 (Josh's screenshot): a still larger stack put the front card at about x 324, left of x 330, so it was not recognised and the forge
+        // ---- live 2026-12-02 10:49 (the owner's screenshot): a still larger stack put the front card at about x 324, left of x 330, so it was not recognised and the forge
         // upgrade skipped forging ("the hammer count could not be read"). The live 18-card stack, moved left, stands in for it: found from x 170, tapped at x 360 / 280.
         foreach (var t in new[] { (dx: 56, target: Catalog.Home.WaitingStackLarge), (dx: 160, target: Catalog.Home.WaitingStackHuge) })
         {

@@ -58,8 +58,10 @@ public static partial class Tests
         int pvp = Array.IndexOf(TaskIds.Priority, TaskIds.Pvp), own = Array.IndexOf(TaskIds.Priority, TaskIds.OwnCard);
         Check(own >= 0 && own < pvp, "The own card is read before PvP in the round order (ownCard " + own + ", pvp " + pvp + ")");
         // the owner, 2026-12-02: "the daily order of operations should start as My Stats > Forge Upgrade"
-        Check(TaskIds.Priority.Take(2).SequenceEqual(new[] { TaskIds.OwnCard, TaskIds.ForgeUpgrade }) && TaskOrder.Precedes(TaskIds.OwnCard, TaskIds.ForgeUpgrade),
-            "A round starts with My stats, then the forge upgrade, and a shuffled order keeps My stats before it (" + string.Join(",", TaskIds.Priority) + ")");
+        // 0.6.8: only the war clutch goes ahead of them; it is due only in a war day's last minutes, which it would miss behind a full round
+        Check(TaskIds.Priority.Where(id => id != TaskIds.WarClutch).Take(2).SequenceEqual(new[] { TaskIds.OwnCard, TaskIds.ForgeUpgrade }) && TaskOrder.Precedes(TaskIds.OwnCard, TaskIds.ForgeUpgrade)
+            && TaskIds.Priority[0] == TaskIds.WarClutch,
+            "A round starts with My stats, then the forge upgrade (only the war clutch, when due, goes first), and a shuffled order keeps My stats before it (" + string.Join(",", TaskIds.Priority) + ")");
 
         // the first round on a fresh install: the card must exist when PvP runs
         using (var rig = new EnRig())
@@ -274,7 +276,8 @@ public static partial class Tests
     static void FindEngineTasksGuardNamesTests()
     {
         // Every guard a catalog target asks for, and the guards the tasks test for, against the guards the engine can derive from the options.
-        var managed = new HashSet<string>(new[] { "pvp-fight", "auto-forge", "forge-decision", "dungeon-fight", "forge", "forge-upgrade", "pets", "mounts", "pet-lock", "mount-lock" }, StringComparer.OrdinalIgnoreCase);
+        var managed = new HashSet<string>(new[] { "pvp-fight", "auto-forge", "forge-decision", "dungeon-fight", "forge", "forge-upgrade", "pets", "mounts", "pet-lock", "mount-lock",
+            "mount-summon", "skill-summon", "pet-merge", "mount-merge", "skill-upgrade" }, StringComparer.OrdinalIgnoreCase);   // 0.6.8/0.6.9: the war clutch's five
         var neverOn = new HashSet<string>(new[] { "skills", "fairy-change" }, StringComparer.OrdinalIgnoreCase);
         var catalogGuards = new HashSet<string>(Catalog.All.Where(t => t.Guard != null).Select(t => t.Guard), StringComparer.OrdinalIgnoreCase);
         Check(catalogGuards.All(g => managed.Contains(g) || neverOn.Contains(g)), "Every guard the catalog names is either managed by the engine or deliberately never enabled (" + string.Join(",", catalogGuards) + ")");
@@ -283,6 +286,7 @@ public static partial class Tests
         Check(managed.All(g => catalogGuards.Contains(g) || g == "forge-upgrade"), "Every managed guard is asked for by at least one catalog target");
         var a = new AutomationSettings();
         a.Pvp.AutoFight = true; a.Forge.AutoForge = true; a.Forge.AutoForgeGear = true; a.ForgeUpgrade.Enabled = true; a.Dungeons.Enabled = true; a.Dungeons.Modes[DungeonIds.GhostTown] = DungeonModes.Progress; a.Pets.AutoEquip = true; a.Mounts.AutoEquip = true; a.Pets.AutoLock = true; a.Mounts.AutoLock = true;
+        a.WarClutch.Enabled = true; a.Mounts.WarClutchSummon = true; a.WarClutch.SkillSummon = true; a.Pets.WarClutchMerge = true; a.Mounts.WarClutchMerge = true; a.WarClutch.SkillUpgrade = true;   // the war clutch's five
         // auto-forge (Start in the game's Auto Forge window) is derived by Auto forge gear and by the forge upgrade's "forge gear for crowns" (the owner, 2026-11-11)
         Check(managed.SetEquals(EngineHost.DeriveGuards(a)), "Turning on every spending option derives exactly the managed guards");
         Check(!Catalog.All.Any(t => t.Guard == null && (t.Name.IndexOf("Anvil", StringComparison.OrdinalIgnoreCase) >= 0 || t.Name.IndexOf("Sell", StringComparison.OrdinalIgnoreCase) >= 0 || t.Name.IndexOf("UpgradeAll", StringComparison.OrdinalIgnoreCase) >= 0)), "Targets that spend hammers, sell items or spend skill tickets all carry a guard");

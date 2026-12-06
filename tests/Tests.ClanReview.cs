@@ -27,6 +27,8 @@ public static partial class Tests
             if (name.StartsWith("w11-war-", StringComparison.Ordinal)) continue;   // the 2026-11-11 clan war captures are clan pages too
             if (name.StartsWith("w15-clan-m", StringComparison.Ordinal) || name.StartsWith("w15-war-", StringComparison.Ordinal)) continue;   // the 2026-11-14/15 member list and war captures
             if (name.StartsWith("w17-members-", StringComparison.Ordinal) || name.StartsWith("w17-war-", StringComparison.Ordinal)) continue;   // the 2026-11-17 member list (13 members, an R5 section) and the War tab it opened on
+            if (file.IndexOf(Path.Combine("live-w49", "clutch") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) >= 0
+                && (name == "39-clan-page.png" || name == "40-clan-war-tab.png")) continue;   // 0.6.8: the war clutch's walk to the War tab (2026-12-02)
             Frame f;
             try { f = Frame.FromPng(file); } catch (Exception) { continue; }
             scanned++;

@@ -435,8 +435,7 @@ Everything the owner-specific is a setting. Public downloads (GitHub `anvil-aide
 source (`anvil-aide`). README states plainly that the game's ToS bans bots; use at own risk.
 
 ## 14. Standards compliance
-Restart (header, idle-guarded), Close game and Exit beside it in the header (Close game = the Dashboard's confirmed `closeInstance` for the instance
-chosen in Settings, off while it is known closed; Exit = the same `RequestExit` as the tray's Exit, letting a running task finish), version in `src\App\Release.cs` + `CHANGELOG.md` (ISO dates),
+Restart (header, idle-guarded), version in `src\App\Release.cs` + `CHANGELOG.md` (ISO dates),
 `--version`, `--changelog`, single instance, Export/Import via the shared Configuration Transfer
 helper (AA profile: `%LOCALAPPDATA%\Anvil Aide\data`, required `settings.json`, process guard
 `Anvil Aide.exe`), queue enrollment (`projects.json`, `Build-Installers.ps1` recipe, Inno id,
@@ -705,10 +704,11 @@ that keeps me strong." The dashboard's forge switch therefore became two chores,
     x 370, left of `WaitingCardMinX` (then 380), so the forge upgrade skipped forging for crowns for 16 hours ("the hammer count could not be read").
     `WaitingCardMinX` is 330 (room for about 25 cards), and `ForgeTask.OpenWaitingItem` taps `Catalog.Home.WaitingCardFor(frame)`: `Home.WaitingItem`
     (x 500), or `Home.WaitingStack` (x 440, same verification) when only that one lands on the front card.
-    Live 2026-12-02 10:49: a still larger stack put the front card at about x 324 and the forge upgrade skipped forging again ("the hammer count could not
-    be read"). `WaitingCardMinX` is 170 now, and two more card taps with the same verification reach such front cards: `Home.WaitingStackLarge` (x 360,
-    front cards x 248..340) and `Home.WaitingStackHuge` (x 280, x 168..260). `WaitingCardFor` takes the first of the four whose tap lands on the front card.
-    Live 2026-12-02 13:11:54: Anvil Aide stopped the last run on the crown goal, the first look after the stop showed the bare Home, the stack came a moment
+    Live 2026-12-02 10:46 (0.6.6, `diagnostics\20261202-104627-113-VerifierFailed-Home.png`): a still larger stack (about 15 cards behind the front one) put
+    the front card's left outline at x 322 and the forge upgrade skipped forging again ("the hammer count could not be read"). `WaitingCardMinX` is 170 now, and
+    two more card taps with the same verification reach such front cards: `Home.WaitingStackLarge` (x 360, front cards x 248..340) and `Home.WaitingStackHuge`
+    (x 280, x 168..260). `WaitingCardFor` takes the first of the four whose tap lands on the front card.
+    Live 2026-12-02 13:11:54 (0.6.7): Anvil Aide stopped the last run on the crown goal, the first look after the stop showed the bare Home, the stack came a moment
     later, and it stayed on the anvil through the 4-day upgrade. After a run `SortWaitingItems` now watches the anvil for up to `AfterRunStackLooks` (5)
     looks, 0.7 s apart, before it counts as clear (it ends at once on a card or a popup). And `ForgeUpgradeTask.Close`, when the task forged for crowns
     and ends on Home with an outcome that is not an Attention, sorts any kept items still waiting there (`SortLeftovers`); its outcome says how many.
@@ -1281,7 +1281,7 @@ now)". Those days score "Finish Tech Tree I..V Upgrade" (SCREENS, the Day 2 list
   live finished-research frames: kept before day 2 and due as it begins, claimed once it has begun, claimed at once when the next research fits,
   with the option off, when the reading says day 2 has no research, when day 2 is not chosen, and without a reading).
 
-## 35. An egg stock kept for the war's egg days (unreleased)
+## 35. An egg stock kept for the war's egg days (0.6.5)
 The owner, 2026-12-01: "In Eggs, I want to make sure there are always 24hrs worth of eggs for each day of the war, so if that means holding off on
 cracking eggs until that is accumulated then I'm okay with that. The eggs task should then show how many hours worth of hatching we have available ...
 status messages should indicate what's being reserved and why." A war egg day scores an egg when it is collected (hatched from Ready!) that day.
@@ -1308,7 +1308,66 @@ status messages should indicate what's being reserved and why." A war egg day sc
   colour) and `TasksCoreEggStock` (CoreSim over the whole W28 list: the count, held below the reserve, started above it, an offer that does not
   fit, day 3's share, the option off).
 
-## 36. The Best pets and Best mount card headers (unreleased)
+## 36. The war clutch (0.6.8)
+The owner, 2026-12-02: "check the war tab, see how many points we're losing by (if we're losing, that is) and determine if me summoning/merging
+mounts/pets/skill would get us over the hump, and if so, do it all in the last few minutes of the war".
+- **Options** (`WarClutchOptions`, the War clutch card; off by default): `MinutesBefore` (10), `MarginPercent` (10), `ReportOnly`, the skills'
+  `SkillSummon` / `SkillUpgrade` / `KeepSkillTickets`. Each category says what it may use on its own card: Mounts `WarClutchSummon`, `KeepKeys`,
+  `WarClutchMerge`; Pets (the Eggs card's PETS part) `WarClutchMerge`. Since 0.6.12 the War clutch card shows those too (MOUNTS: summon, keys,
+  merge, `Mounts.AutoLock`; PETS: merge, `Pets.AutoLock`), bound to the same values; the Dashboard reloads every untouched field after a save,
+  so the two copies never write a stale value. A merge kind is used only with that category's `AutoLock` on, because any
+  unlocked, unequipped item may be merged. Turning the clutch on turns Clan war on (its calendar).
+- **When** (`WarClutchPlan.NextCheck`): `MinutesBefore` minutes before the end of a war day that scores an allowed kind (or whose objectives were not
+  read); nothing starts in the day's last minute (`LastStart`). `TaskIds.WarClutch` is first in the round's order.
+- **What** (`WarClutchTask`): `ClanWarTask { Quick = true }` reads the header and today's actions only. When we are behind, each offered kind's actor
+  (`IClutchActor`) says its stock; `WarClutchPlan.Decide` acts only when the stock beats gap + 1 + margin, best points per action first (ties:
+  `ClutchKinds.Preference`, free things first), stopping as soon as the need is met. Then the steps run, the game goes Home and the War tab is read again.
+- **Actors** (`ClutchActors.All`): mount and skill summons, pet and mount merges (0.6.9: mounts) and skill upgrades (0.6.9) all act.
+  `NotYetActor` (stock -1, "not known", no tap) is kept for a kind that may be seen later but is no longer used.
+  - **Summons** (`SummonActor<T>`: `MountSummonActor` on the Mounts popup, `SkillSummonActor` on the Skills tab). The row is read by
+    `Readers.MountSummon` / `Readers.SkillSummon` (`SummonRowInfo`: balance, price, toggle, blue, red price, gem); stock = floor((balance - keep) /
+    price), -1 when the row cannot be read or the toggle is not the required x1 / x5 (Anvil Aide never presses a toggle). Each press:
+    `Catalog.Mounts.Summon` (guard `mount-summon`) or `Catalog.Skills.Summon` (guard `skill-summon`), wait for the reveal (`ScreenId.PetReveal`: both
+    summon results are the egg reveal's screen), `PetReveal.DismissTop`, back on the screen, the balance must have dropped (keys exactly by the price;
+    the rounded tickets "12.8k" -> "12.6k" by about the price). One press counts as one war action (a mount press gave 1 or 2 mounts, a skill press five
+    skills), so the count never overstates. An unknown screen after a press ends it (the press counts, nothing else is tapped, the frame goes to diagnostics).
+  - **Pet merges** (`PetMergeActor`, guard `pet-merge`, derived from the clutch switch, the Pets card's merge choice and its Auto lock): Pets tab to its
+    top, the first tile (the equipped pets come first), `PetInfo.Upgrade` (only on a popup showing Remove, i.e. an equipped pet) opens the merge picker
+    (`ScreenId.PetMerge`). Its grid is dragged in its left margin (`PetMerge.Grid`) until a drag changes under 3% of it (`Readers.MergeGridChange`): the
+    end, where the Common pets are. `Readers.MergeFodderTiles` finds whole tiles of the Common grey (224): picked tiles are darker, Locked / Equipped ones
+    faded, eggs have no tile. One is picked (`PetMerge.Fodder`, only while the header Upgrade is grey), then `PetMerge.Upgrade` (blue, "1 Selected", no gem
+    anywhere) merges at once: no confirmation (live clutch2 09). One pet per press, so one press = one "Merge Pet" whichever way the war counts it.
+    Stock = the free Common pets on the list's last page (a lower bound).
+  - **Mount merges** (0.6.9, `MountMergeActor`, guard `mount-merge`, derived from the clutch switch, the Mounts card's merge choice and its Auto lock):
+    the same walk, shared in `MergeActor`, on the Mounts popup (`MountTask.ToTop` / `Uncovered`, the first tile), `MountInfo.Upgrade` (only on the
+    popup with the red Remove: the equipped mount) and the mount merge picker (`ScreenId.MountMerge`: the pet picker's panel with two quick-select
+    horseshoes, grey 186 / 220 while on at x 496 and blue at x 582, never pressed). Its grid is cut lower (`Layout.MountMergeGrid`, to y 1625) and its
+    columns are narrower (`Layout.MountMergeColumnX`, 144 px pitch); `Readers.MountMergeFodderTiles`, `MountMerge.Fodder` and `MountMerge.Upgrade` mirror
+    the pet ones. With no mount equipped the first popup shows Equip, its Upgrade is refused and nothing is merged.
+  - **The scan rule for merges** (0.6.9, the owner 2026-12-02, `MergeActor.ScanProblem`, pets and mounts): a merge is counted and done only when that
+    category's last scan is complete, ran with Auto lock on (`PetInventory.LockTopPercent` set) at least at today's share, had no failed lock ("Not
+    locked" in its note), and is less than 24 hours old. Otherwise the stock is -1 with "needs a mount (pet) scan with Lock mounts (pets) on": the items
+    with a top roll are locked before anything unlocked is merged.
+  - **Skill upgrades** (0.6.9, `SkillUpgradeActor`, guard `skill-upgrade`, derived from the clutch switch and `SkillUpgrade`): live 2026-12-02
+    (research\live-w49\clutch3) Upgrade All levelled at once, with no confirmation, every skill whose copies bar was full and green (4/4 and 3/3: two
+    levels; a "+12.3k" power toast), spending those copies and no tickets (13.8k before and after). `Readers.SkillsReady` finds the full green bars
+    (five columns, four rows of cards); stock = their count. `Do` presses `Skills.UpgradeAll` once (blue, "Upgrade All" read, no pink gem on its row,
+    at least one full bar) and counts the bars that are no longer full. `KeepSkillTickets` is not touched by it; a ticket drop after a press is logged
+    as a warning and it is not pressed again.
+- **Safety**: only the middles of Summon x1, Summon x5, the pet and mount popups' Upgrade and the pickers' header Upgrade are carved out of forbidden
+  zones, each for its one verified target under its own guard; toggles, odds "i", button edges, balances, the pickers' paws, horseshoes and header card
+  stay forbidden. The dismiss tap needs the dark background at the tap point. Upgrade All lies in no zone; its verifier and the `skill-upgrade` guard
+  (only with the clutch) keep it.
+- **Also in 0.6.8**: Home's mount slot is verified by relative edge contrast (`ScreenClassifier.MountSlotProblem`): the stage's purple glow made every
+  Mounts run refuse on 2026-12-02, and the empty dashed slot is accepted. The pet and mount swaps finish their Equips after a Remove even when a stop
+  request arrives (`TaskHelpers.Finishing`, a context that ignores the stop for at most 90 s / 120 s); 0.6.10: 30 min, so the walk itself is the bound, and a Remove left without its Equip sets the equip request again with the task due at once, so the next round finishes it).
+- **Tests**: `tests\Tests.WarClutch.cs` (the plan and the timing), `tests\Tests.WarClutchLive.cs` (`WarClutchScreens` and `WarClutchActors`: the W49
+  mount captures, the mount slot, the Summon row, the three live summons in a CoreSim; `WarClutchSkillsPets` and `WarClutchSkillsPetsActors`: the
+  clutch2 skill summon and pet merge, zones, guards, the Common tiles, a skill summon and two pet merges in a CoreSim), the stop-after-Remove runs in
+  `MountsTask` and `PetsTask`, and (0.6.9) `tests\Tests.WarClutchMounts.cs` (`WarClutchMountsSkills` and `WarClutchMountsSkillsActors`: the mount
+  picker, its Common tiles and zones, the skill bars, the scan rule, Upgrade All on the clutch3 captures, and the actors in a CoreSim).
+
+## 37. The Best pets and Best mount card headers (0.6.11)
 
 The owner, 2026-12-03, about a status line that listed all 40 mounts Auto lock had locked plus a stopped swap from 13 hours before: "This is a huge
 wall of text that 0% of people are going to read".

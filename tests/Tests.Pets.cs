@@ -137,11 +137,13 @@ public static partial class Tests
     [TestGroup("PetsCatalog")]
     static void PetsCatalogTests()
     {
-        // Upgrade spends upgrade material: forbidden; the X and Equip / Remove are the only places pressed
+        // The panel and Upgrade's edges are forbidden; the X and Equip / Remove are pressed, and (0.6.8) the middle of Upgrade only by the war clutch's
+        // verified PetInfo.Upgrade (an equipped pet's popup, guard "pet-merge"), which opens the merge picker
         var zones = Catalog.Forbidden(ScreenId.PetInfo).ToList();
-        Check(zones.Count > 0 && zones.Any(z => z.Rect.Contains(360, 1200)) && zones.Any(z => z.Rect.Contains(540, 900)), "PetInfo: the Upgrade button and the panel are forbidden");
+        Check(zones.Count > 0 && zones.Any(z => z.Rect.Contains(240, 1140)) && zones.Any(z => z.Rect.Contains(500, 1260)) && zones.Any(z => z.Rect.Contains(540, 900)), "PetInfo: Upgrade's edges and the panel are forbidden");
         Check(!zones.Any(z => z.Rect.Contains(Catalog.PetInfo.Equip.TapX, Catalog.PetInfo.Equip.TapY)) && !zones.Any(z => z.Rect.Contains(Catalog.PetInfo.Close.TapX, Catalog.PetInfo.Close.TapY)), "...but not Equip / Remove or the X");
-        Check(!Catalog.All.Any(t => t.Screens.Contains(ScreenId.PetInfo) && t.Name.IndexOf("Upgrade", StringComparison.OrdinalIgnoreCase) >= 0), "there is no Upgrade target on the pet popup");
+        Check(Catalog.All.Where(t => t.Screens.Contains(ScreenId.PetInfo) && t.Name.IndexOf("Upgrade", StringComparison.OrdinalIgnoreCase) >= 0).Select(t => t.Name + "/" + t.Guard).SequenceEqual(new[] { "PetInfo.Upgrade/pet-merge" }),
+            "the one Upgrade target on the pet popup is the war clutch's, under the 'pet-merge' guard");
         Check(Catalog.PetInfo.Equip.Guard == "pets" && Catalog.PetInfo.Remove.Guard == "pets", "Equip and Remove need the 'pets' guard");
 
         var device = new FakeDevice(GameFrame("W19:p04.png"));
@@ -366,6 +368,8 @@ public static partial class Tests
 
     sealed class PetWorld
     {
+        /// <summary>Called after each Remove / Equip press (0.6.8: a test stops the run there).</summary>
+        public Action OnPress;
         public CoreEnv Env;
         public string Page;
         public readonly Dictionary<string, string> Opened = new Dictionary<string, string>();
@@ -410,7 +414,7 @@ public static partial class Tests
         {
             string popup = p;
             sim.Link(popup, Catalog.PetInfo.Close, () => w.Page);
-            sim.Link(popup, Catalog.PetInfo.Remove, () => { w.Pressed.Add(popup); return w.Page; });   // Equip and Remove share the button
+            sim.Link(popup, Catalog.PetInfo.Remove, () => { w.Pressed.Add(popup); if (w.OnPress != null) w.OnPress(); return w.Page; });   // Equip and Remove share the button
         }
         sim.Link(HomeFrame, Catalog.Nav.Panel, W19Pages[0]);
         w.Env = NewCore(sim, false, tweak);
@@ -547,6 +551,23 @@ public static partial class Tests
                 "equip: removes first, then as many equips, at most three (" + removes + " removes, " + equips + " equips; " + o.Status + ": " + o.Summary + "; " + (inv == null ? "" : inv.EquipNote) + ")");
             Check(w.Env.Ctx.Knowledge.PetEquipRequestedUtc == null && inv.EquippedUtc.HasValue, "...the request is cleared and the time noted");
             TasksSafe("Pets equip", w.Env);
+        }
+
+        // 0.6.8: a stop request right after the first Remove: no more pets come off, but the Equips are finished so no slot is left empty
+        {
+            PetWorld w = NewPetWorld();
+            w.Env.Input.EnableGuard("pets");
+            w.Env.Ctx.Knowledge.PetEquipRequestedUtc = w.Env.Sim.Clock.Now;
+            var cts = new System.Threading.CancellationTokenSource();
+            w.Env.Ctx.Cancel = cts.Token;
+            w.Env.Ctx.SleepIgnoringCancel = w.Env.Ctx.Sleep;
+            w.OnPress = () => { if (w.Pressed.Count == 1) cts.Cancel(); };
+            new PetTask().Run(w.Env.Ctx);
+            PetInventory inv = w.Env.Ctx.Knowledge.Pets;
+            int removes = w.Env.Taps.Count(t => t == "PetInfo.Remove"), equips = w.Env.Taps.Count(t => t == "PetInfo.Equip");
+            Check(cts.IsCancellationRequested && removes == 1 && equips >= 1 && inv != null && (inv.EquipNote ?? "").Contains("stop request"),
+                "pets: stop after the first Remove: no more come off, and the Equips are still made (" + removes + " removes, " + equips + " equips; " + (inv == null ? "" : inv.EquipNote) + ")");
+            TasksSafe("Pets equip finished after a stop", w.Env);
         }
 
         // 0.5.3: the owner's whole live pet list, paged with the new drag and with the old fling: the same pets, each read once, the end confirmed

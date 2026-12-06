@@ -165,11 +165,13 @@ static partial class Tests
 
         // Summon, the x1 toggle, the "i", the key balance and its plus: forbidden; so is everything on a mount popup but the X and Equip / Remove
         var zones = Catalog.Forbidden(ScreenId.Mounts).ToList();
-        foreach (var p in new[] { Tuple.Create(540, 1330, "Summon x1"), Tuple.Create(250, 1330, "the x1 toggle"), Tuple.Create(830, 1330, "the summon level's i"), Tuple.Create(600, 500, "the key balance's plus") })
+        // 0.6.8: the middle of Summon x1 is open for the war clutch's verified Mounts.Summon only (guard "mount-summon"); its edges stay forbidden
+        foreach (var p in new[] { Tuple.Create(420, 1300, "Summon x1's edge"), Tuple.Create(250, 1330, "the x1 toggle"), Tuple.Create(830, 1330, "the summon level's i"), Tuple.Create(600, 500, "the key balance's plus") })
             Check(zones.Any(z => z.Rect.Contains(p.Item1, p.Item2)), "Mounts: " + p.Item3 + " (" + p.Item1 + "," + p.Item2 + ") is forbidden");
-        Check(!Catalog.All.Any(t => t.Screens.Contains(ScreenId.Mounts) && t.Name.IndexOf("Summon", StringComparison.OrdinalIgnoreCase) >= 0), "there is no Summon target");
+        Check(Catalog.All.Where(t => t.Screens.Contains(ScreenId.Mounts) && t.Name.IndexOf("Summon", StringComparison.OrdinalIgnoreCase) >= 0).Select(t => t.Name + "/" + t.Guard).SequenceEqual(new[] { "Mounts.Summon/mount-summon" }),
+            "the one Summon target is the war clutch's Mounts.Summon, under its own guard");
         var info = Catalog.Forbidden(ScreenId.MountInfo).ToList();
-        Check(info.Any(z => z.Rect.Contains(360, 1200)) && info.Any(z => z.Rect.Contains(540, 900)), "MountInfo: Upgrade and the panel are forbidden");
+        Check(info.Any(z => z.Rect.Contains(240, 1140)) && info.Any(z => z.Rect.Contains(540, 900)), "MountInfo: Upgrade's edge and the panel are forbidden (0.6.9: its middle is open for MountInfo.Upgrade only)");
         Check(!info.Any(z => z.Rect.Contains(Catalog.MountInfo.Equip.TapX, Catalog.MountInfo.Equip.TapY)) && !info.Any(z => z.Rect.Contains(Catalog.MountInfo.Close.TapX, Catalog.MountInfo.Close.TapY)), "...but not Equip / Remove or the X");
         Check(Catalog.MountInfo.Equip.Guard == "mounts" && Catalog.MountInfo.Remove.Guard == "mounts", "Equip and Remove need the 'mounts' guard");
 
@@ -309,6 +311,8 @@ static partial class Tests
 
     sealed class MountWorld
     {
+        /// <summary>Called after each Remove / Equip press (0.6.8: a test stops the run there).</summary>
+        public Action OnPress;
         public CoreEnv Env;
         public string Page;
         public readonly Dictionary<string, string> Opened = new Dictionary<string, string>();
@@ -361,7 +365,7 @@ static partial class Tests
         {
             string popup = p;
             sim.Link(popup, Catalog.MountInfo.Close, () => w.Page);
-            sim.Link(popup, Catalog.MountInfo.Remove, () => { w.Pressed.Add(popup); return w.Page; });   // Equip and Remove share the button
+            sim.Link(popup, Catalog.MountInfo.Remove, () => { w.Pressed.Add(popup); if (w.OnPress != null) w.OnPress(); return w.Page; });   // Equip and Remove share the button
         }
         sim.Link(W25Home, Catalog.Home.Mount, W25Scrolls[0]);
         w.Env = NewCore(sim, false, tweak);
@@ -443,6 +447,51 @@ static partial class Tests
                 "...the request is cleared, the time noted, and a Double Chance mount is now the equipped one (" + (inv == null ? "" : string.Join(", ", inv.EquippedPets().Select(p => p.Describe()))) + ")");
             Check(w.Env.Sim.State == W25Home, "...and the game is left on Home (" + w.Env.Sim.State + ")");
             TasksSafe("Mounts equip", w.Env);
+        }
+
+        // 0.6.8: a stop request ("I'm playing") right after the Remove: the Equip is still finished, so the owner is not left without a mount
+        // (live 2026-12-02 15:33: "The mount change stopped after 1 of 2 steps: cancelled")
+        {
+            MountWorld w = NewMountWorld();
+            w.Env.Ctx.Settings.Goals = TestGoals("Double Chance", 100);
+            w.Env.Input.EnableGuard("mounts");
+            w.Env.Ctx.Knowledge.MountEquipRequestedUtc = w.Env.Sim.Clock.Now;
+            var cts = new System.Threading.CancellationTokenSource();
+            w.Env.Ctx.Cancel = cts.Token;
+            w.Env.Ctx.SleepIgnoringCancel = w.Env.Ctx.Sleep;
+            w.OnPress = () => { if (w.Pressed.Count == 1) cts.Cancel(); };
+            new MountTask().Run(w.Env.Ctx);
+            PetInventory inv = w.Env.Ctx.Knowledge.Mounts;
+            int removes = w.Env.Taps.Count(t => t == "MountInfo.Remove"), equips = w.Env.Taps.Count(t => t == "MountInfo.Equip");
+            Check(cts.IsCancellationRequested && removes == 1 && equips == 1 && w.Pressed.Count == 2 && inv != null && inv.EquippedPets().Count == 1 && (inv.EquipNote ?? "").Contains("stop request"),
+                "stop after the Remove: the Equip is finished anyway (" + removes + " removes, " + equips + " equips; " + (inv == null ? "" : inv.EquipNote) + ")");
+            TasksSafe("Mounts equip finished after a stop", w.Env);
+        }
+
+        // 0.6.10: the walk to the Equip may take long (2026-12-02 20:12: 218 mounts, the 90 s limit ran out and left the slot empty): no fixed cap
+        {
+            MountWorld w = NewMountWorld();
+            w.Env.Ctx.Settings.Goals = TestGoals("Double Chance", 100);
+            w.Env.Input.EnableGuard("mounts");
+            w.Env.Ctx.Knowledge.MountEquipRequestedUtc = w.Env.Sim.Clock.Now;
+            var cts = new System.Threading.CancellationTokenSource();
+            w.Env.Ctx.Cancel = cts.Token;
+            w.Env.Ctx.SleepIgnoringCancel = w.Env.Ctx.Sleep;
+            w.OnPress = () => { if (w.Pressed.Count == 1) { cts.Cancel(); w.Env.Sim.Clock.Now = w.Env.Sim.Clock.Now.AddMinutes(10); } };
+            new MountTask().Run(w.Env.Ctx);
+            PetInventory inv = w.Env.Ctx.Knowledge.Mounts;
+            Check(w.Env.Taps.Count(t => t == "MountInfo.Equip") == 1 && inv != null && inv.EquippedPets().Count == 1, "a stop and a walk of ten minutes after the Remove: the Equip is still finished (" + (inv == null ? "" : inv.EquipNote) + ")");
+        }
+        // 0.6.10: an Equip that cannot be done after a Remove is asked for again at once, so the next round finishes it
+        {
+            MountWorld w = NewMountWorld();
+            w.Env.Ctx.Settings.Goals = TestGoals("Double Chance", 100);
+            w.Env.Input.EnableGuard("mounts");
+            w.Env.Ctx.Knowledge.MountEquipRequestedUtc = w.Env.Sim.Clock.Now;
+            w.OnPress = () => { if (w.Pressed.Count == 1) w.Env.Input.DisableGuard("mounts"); };
+            TaskOutcome o = new MountTask().Run(w.Env.Ctx);
+            Check(w.Env.Taps.Count(t => t == "MountInfo.Equip") == 0 && w.Env.Ctx.Knowledge.MountEquipRequestedUtc.HasValue && o.NextDueUtc <= w.Env.Sim.Clock.Now && o.Summary.Contains("next round"),
+                "a Remove without its Equip: the Equip is requested again and the task is due at once (" + o.Summary + ")");
         }
 
         // a dry run sends nothing

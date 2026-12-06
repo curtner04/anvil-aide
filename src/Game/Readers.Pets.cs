@@ -78,7 +78,7 @@ namespace AnvilAide.Game
         }
 
         /// <summary>
-        /// The rarity of the egg in a cell of <see cref="EggCells"/>, from the colour of its shell (0.6.3, measured on every egg of research\live-w28\eggs):
+        /// The rarity of the egg in a cell of <see cref="EggCells"/>, from the colour of its shell (0.6.5, measured on every egg of research\live-w28\eggs):
         /// of the strongly coloured pixels in the cell's top 95 px, Epic eggs are all green (hue 100..160), Rare eggs 95% blue (170..220) with brown spots,
         /// Legendary eggs orange and red with about 22% yellow (hue 45..80), and the Common egg brown (hue 0..40) with no yellow. Null for any other egg
         /// (the rarities above Legendary were not seen yet): the stock count then takes the rarity of the next known egg in the list.

@@ -41,7 +41,7 @@ namespace AnvilAide.App
                         s => s.Automation.Eggs.LineUpForWar, (s, v) => s.Automation.Eggs.LineUpForWar = v);
                     f.Text("War days with eggs as an objective", "Day numbers 1 to 6, for example 3 or 3, 5. Today the egg days are 3 and 5; change them if the game does.", 120,
                         s => s.Automation.Eggs.WarDaysText(), (s, v) => s.Automation.Eggs.WarDays = EggOptions.ParseWarDays(v));
-                    // 0.6.3 (the owner, 2026-12-01): "make sure there are always 24hrs worth of eggs for each day of the war".
+                    // 0.6.5 (the owner, 2026-12-01): "make sure there are always 24hrs worth of eggs for each day of the war".
                     f.Check("Keep a stock of eggs for the war's egg days", "A war egg day scores an egg when it is collected that day. Anvil Aide counts the eggs in your Pets list (it only scrolls it) and starts a new egg only from the stock above the hours below for every egg day still to come this week, so slots can stay empty until the stock is built up. The egg day running now is not kept for: its share is hatched. The Dashboard shows the hours of hatching in stock and what is kept back.",
                         s => s.Automation.Eggs.ReserveForWar, (s, v) => s.Automation.Eggs.ReserveForWar = v);
                     f.Number("Hours of hatching to keep for each egg day", "The eggs' hatch times added up. Two slots hatch at once, so 24 hours of eggs keeps both slots busy for about 12 hours; 48 covers a whole day.", "hours", 1, 96, false,
@@ -57,6 +57,9 @@ namespace AnvilAide.App
                         s => s.Automation.Pets.AutoLock, (s, v) => s.Automation.Pets.AutoLock = v);
                     f.Number("A roll counts when it is in the top", "Of the stat's roll range: 10 locks a Critical Damage of 72.1% or more (range 1 to 80%), or an Attack Speed of 36.1% or more (1 to 40%).", "%", 0.1, 50, false,
                         s => s.Automation.Pets.LockTopPercent, (s, v) => s.Automation.Pets.LockTopPercent = v);
+                    // 0.6.8 (the owner, 2026-12-02): "Merging mounts/pets could do anything that's unlocked as long as their 'lock ... with a top roll' are checked".
+                    f.Check("War clutch: merge pets when that wins the war day", "Used only when the War clutch card is on and today scores Merge Pet. Merges one free Common pet at a time into your first equipped pet (never an egg, a locked or an equipped pet), so it only ever runs with 'Lock pets with a top roll' ticked, and only after a complete pet scan with it on in the last 24 hours.",
+                        s => s.Automation.Pets.WarClutchMerge, (s, v) => s.Automation.Pets.WarClutchMerge = v);
                     return true;
 
                 case TaskIds.Research:
@@ -81,6 +84,14 @@ namespace AnvilAide.App
                         s => s.Automation.Mounts.AutoLock, (s, v) => s.Automation.Mounts.AutoLock = v);
                     f.Number("A roll counts when it is in the top", "Of the stat's roll range: 10 locks a Critical Damage of 72.1% or more (range 1 to 80%), or a Double Chance of 18.1% or more (1 to 20%).", "%", 0.1, 50, false,
                         s => s.Automation.Mounts.LockTopPercent, (s, v) => s.Automation.Mounts.LockTopPercent = v);
+                    // 0.6.8 (the owner, 2026-12-02): the war clutch.
+                    f.Heading("WAR CLUTCH");
+                    f.Check("Summon mounts when that wins the war day", "Used only when the War clutch card is on and today scores Summon Mount. Spends mount keys, never gems.",
+                        s => s.Automation.Mounts.WarClutchSummon, (s, v) => s.Automation.Mounts.WarClutchSummon = v);
+                    f.Number("Mount keys to keep", "The war clutch never summons below this many keys.", "keys", 0, 1000000, true,
+                        s => s.Automation.Mounts.KeepKeys, (s, v) => s.Automation.Mounts.KeepKeys = (int)v);
+                    f.Check("Merge mounts when that wins the war day", "Used only when the War clutch card is on and today scores Merge Mount. One free Common mount (never locked, never the equipped one) is merged into the equipped mount a time. It only runs with 'Lock mounts with a top roll' ticked, and only after a complete mount scan with it on in the last 24 hours (so the top rolls are locked first).",
+                        s => s.Automation.Mounts.WarClutchMerge, (s, v) => s.Automation.Mounts.WarClutchMerge = v);
                     return true;
 
                 case TaskIds.ForgeUpgrade:
@@ -144,6 +155,43 @@ namespace AnvilAide.App
                     f.Secret("Clan report webhook", "The channel's webhook link (in Discord: channel settings > Integrations > Webhooks > Copy Webhook URL). Only this channel gets the report; the notification webhook in Settings is separate. A secret: it is stored in settings.json and in exports (which are password protected).",
                         s => s.Automation.Clan.ReportWebhook, (s, v) => s.Automation.Clan.ReportWebhook = v);
                     f.Number("Post the report at", "Your local time, 0 to 23 (9 is 09:00).", "o'clock", 0, 23, true, s => s.Automation.Clan.ReportHour, (s, v) => s.Automation.Clan.ReportHour = (int)v);
+                    return true;
+
+                case TaskIds.WarClutch:
+                    // 0.6.8 (the owner, 2026-12-02): "check the war tab, see how many points we're losing by ... and determine if me summoning/merging
+                    // mounts/pets/skill would get us over the hump, and if so, do it all in the last few minutes of the war".
+                    f.Note("In the last minutes of a war day it reads the War tab. When we are behind, it adds up what today's quick actions are worth with what you have, and only when that wins the day (with the margin below) does it do them. Eggs, research and forging are never part of it. Needs Clan war on for the war's calendar.");
+                    f.Warning("Spends mount keys and skill tickets, and merges pets and mounts that are not locked, but only when that wins the day. Never gems. What each category may use is all below: mounts, pets and skills. The mount and pet settings are the same ones as on the Mounts and Eggs (Pets) cards, so changing them in either place changes both.", 0);
+                    f.Number("Check the war this long before the day ends", "The actions take a minute or two, so leave room.", "minutes", 3, 60, true,
+                        s => s.Automation.WarClutch.MinutesBefore, (s, v) => s.Automation.WarClutch.MinutesBefore = (int)v);
+                    f.Number("Points to spare", "On top of the gap, because the other clan scores in the last minutes too: 10 means a gap of 5,000 needs 5,500.", "%", 0, 200, false,
+                        s => s.Automation.WarClutch.MarginPercent, (s, v) => s.Automation.WarClutch.MarginPercent = v);
+                    f.Check("Only tell me, don't do it", "Sends a notification with what would win the day instead of doing it.",
+                        s => s.Automation.WarClutch.ReportOnly, (s, v) => s.Automation.WarClutch.ReportOnly = v);
+                    // 0.6.12 (the owner, 2026-12-03: "can mounts/pets be added here, too?"): the Mounts card's and the Eggs card's war clutch settings, shown here
+                    // as well and bound to the same values. A card saves only the fields edited on it, onto a fresh copy of the settings, and the other
+                    // cards then reload every field not being edited, so the two copies never overwrite each other with a stale value.
+                    f.Heading("MOUNTS");
+                    f.Check("Summon mounts when that wins the war day", "When today scores Summon Mount: presses Summon x1 on the Mounts popup. Spends mount keys, never gems. Also on the Mounts card.",
+                        s => s.Automation.Mounts.WarClutchSummon, (s, v) => s.Automation.Mounts.WarClutchSummon = v);
+                    f.Number("Mount keys to keep", "The war clutch never summons below this many keys.", "keys", 0, 1000000, true,
+                        s => s.Automation.Mounts.KeepKeys, (s, v) => s.Automation.Mounts.KeepKeys = (int)v);
+                    f.Check("Merge mounts when that wins the war day", "When today scores Merge Mount: one free Common mount (never locked, never the equipped one) is merged into the equipped mount a time. It only runs with 'Lock mounts with a top roll' (next) ticked, and only after a complete mount scan with it on in the last 24 hours, so the top rolls are locked first.",
+                        s => s.Automation.Mounts.WarClutchMerge, (s, v) => s.Automation.Mounts.WarClutchMerge = v);
+                    f.Check("Lock mounts with a top roll", "Needed for merging mounts. During each mount scan, locks a mount whose substat rolled in the top share of its range; how high a roll must be is set on the Mounts card.",
+                        s => s.Automation.Mounts.AutoLock, (s, v) => s.Automation.Mounts.AutoLock = v);
+                    f.Heading("PETS");
+                    f.Check("Merge pets when that wins the war day", "When today scores Merge Pet: merges one free Common pet at a time into your first equipped pet (never an egg, a locked or an equipped pet). It only runs with 'Lock pets with a top roll' (next) ticked, and only after a complete pet scan with it on in the last 24 hours.",
+                        s => s.Automation.Pets.WarClutchMerge, (s, v) => s.Automation.Pets.WarClutchMerge = v);
+                    f.Check("Lock pets with a top roll", "Needed for merging pets. During each pet scan, locks a pet whose substat rolled in the top share of its range; how high a roll must be is set on the Eggs card.",
+                        s => s.Automation.Pets.AutoLock, (s, v) => s.Automation.Pets.AutoLock = v);
+                    f.Heading("SKILLS");
+                    f.Check("Summon skills when that wins the war day", "When today scores Summon Skill: presses Summon x5 on the Skills tab (the toggle must already show x5). Spends skill tickets, never gems.",
+                        s => s.Automation.WarClutch.SkillSummon, (s, v) => s.Automation.WarClutch.SkillSummon = v);
+                    f.Number("Skill tickets to keep", "The war clutch never summons below this many tickets.", "tickets", 0, 100000000, true,
+                        s => s.Automation.WarClutch.KeepSkillTickets, (s, v) => s.Automation.WarClutch.KeepSkillTickets = (int)v);
+                    f.Check("Upgrade skills when that wins the war day", "When today scores Upgrade Skill: presses Upgrade All on the Skills tab, which levels every skill that has its copies. It spends those copies, not tickets, and never gems.",
+                        s => s.Automation.WarClutch.SkillUpgrade, (s, v) => s.Automation.WarClutch.SkillUpgrade = v);
                     return true;
 
                 case TaskIds.ClanWar:

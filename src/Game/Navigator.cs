@@ -455,7 +455,7 @@ namespace AnvilAide.Game
                     ScreenId.Dungeons, ScreenId.DungeonModal, ScreenId.ForgePanel, ScreenId.ForgeUpgrade, ScreenId.ForgedItem, ScreenId.AutoForge, ScreenId.AutoRunning, ScreenId.ClanJoin,
                     ScreenId.ClanMembers, ScreenId.ClanOtherTab, ScreenId.ClanWar, ScreenId.WarResults, ScreenId.WarDay, ScreenId.WarRewards, ScreenId.Shop,
                     ScreenId.Maintenance, ScreenId.ConnectionLost, ScreenId.LoggedInElsewhere, ScreenId.Landscape, ScreenId.FairyPopup, ScreenId.FairyChooser, ScreenId.ProgressPass, ScreenId.Announcement,
-                    ScreenId.UpdateRequired, ScreenId.DungeonResult, ScreenId.Mounts, ScreenId.MountInfo },
+                    ScreenId.UpdateRequired, ScreenId.DungeonResult, ScreenId.Mounts, ScreenId.MountInfo, ScreenId.PetMerge, ScreenId.MountMerge },
                     TimeSpan.FromSeconds(2.5));
                 if (w.Last != null) { c = w.Last; if (w.Frame != null) frame = w.Frame; }
             }

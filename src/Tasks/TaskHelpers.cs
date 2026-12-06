@@ -30,6 +30,25 @@ namespace AnvilAide.Tasks
             return new TaskOutcome { Status = TaskStatus.Blocked, Summary = "Stopped on request before it finished." };
         }
 
+        /// <summary>
+        /// A copy of the context that ignores a stop request for at most <paramref name="limit"/> (0.6.8). It is for the one step that must not be left half done:
+        /// the Equip that follows a Remove in the pet and mount swaps (live 2026-12-02 15:33: "I'm playing" arrived between the two and left the owner with no
+        /// mount). <see cref="TaskContext.Continue"/> turns false when the time is up; everything else (input, navigator, settings, knowledge) is shared.
+        /// </summary>
+        public static TaskContext Finishing(TaskContext ctx, TimeSpan limit)
+        {
+            DateTime until = Now(ctx) + limit;
+            IClock clock = ctx.Clock;
+            Action<int> sleep = ctx.SleepIgnoringCancel ?? (ms => Thread.Sleep(ms));
+            return new TaskContext
+            {
+                Input = ctx.Input, Nav = ctx.Nav, Ocr = ctx.Ocr, Clock = clock, Settings = ctx.Settings, Knowledge = ctx.Knowledge, History = ctx.History,
+                Cancel = CancellationToken.None, Forced = ctx.Forced, Log = ctx.Log, DataFolder = ctx.DataFolder,
+                Sleep = sleep, SleepIgnoringCancel = ctx.SleepIgnoringCancel,
+                ShouldContinue = () => (clock == null ? DateTime.UtcNow : clock.UtcNow) < until
+            };
+        }
+
         /// <summary>The outcome for an input that SafeInput accepted but did not send (dry run): the screen cannot change, so the flow ends here.</summary>
         public static TaskOutcome DryRun(string what)
         {

@@ -21,10 +21,12 @@ namespace AnvilAide.Tasks
         public const string Rewards = "rewards", Research = "research", Eggs = "eggs", Dungeons = "dungeons",
             Pvp = "pvp", OwnCard = "ownCard", Forge = "forge", Clan = "clan", ForgeUpgrade = "forgeUpgrade", ClanWar = "clanWar", Pets = "pets", Mounts = "mounts",
             // Taught routines (0.6.0): last, and due only while the owner has queued routines on the Teach tab (never on a schedule).
-            Taught = "taught";
+            Taught = "taught",
+            // The war clutch (0.6.8): first in the round, because it only has the last minutes of a war day.
+            WarClutch = "warClutch";
         // The own stat card comes before everything that needs it (PvP odds, the forge upgrade's and Auto forge gear's Equip/Sell, the pet and mount picks), so
         // the first round has it. The owner (2026-12-02): "the daily order of operations should start as My Stats > Forge Upgrade", so both lead the round.
-        public static readonly string[] Priority = { OwnCard, ForgeUpgrade, Rewards, Research, Eggs, Pets, Mounts, Dungeons, Pvp, Forge, Clan, ClanWar, Taught };
+        public static readonly string[] Priority = { WarClutch, OwnCard, ForgeUpgrade, Rewards, Research, Eggs, Pets, Mounts, Dungeons, Pvp, Forge, Clan, ClanWar, Taught };
 
         public static string DisplayName(string id)
         {
@@ -43,6 +45,7 @@ namespace AnvilAide.Tasks
                 case Pets: return "Pets";
                 case Mounts: return "Mounts";
                 case Taught: return "Taught routines";
+                case WarClutch: return "War clutch";
                 default: return id ?? "";
             }
         }
@@ -194,6 +197,11 @@ namespace AnvilAide.Tasks
         public string DataFolder;
         /// <summary>Waits <c>ms</c> milliseconds (tests pass a no-op or a fake clock advance).</summary>
         public Action<int> Sleep = ms => Thread.Sleep(ms);
+        /// <summary>
+        /// Waits even after a stop request (<see cref="Sleep"/> returns at once then). Only <see cref="TaskHelpers.Finishing"/> uses it, for the one step that
+        /// must not be left half done (0.6.8: the Equip after a Remove). Null: <see cref="Thread.Sleep(int)"/>; tests pass their no-op.
+        /// </summary>
+        public Action<int> SleepIgnoringCancel;
 
         public void Info(string message) { if (Log != null) Log("info", message); }
         public void Warn(string message) { if (Log != null) Log("warn", message); }
@@ -241,7 +249,7 @@ namespace AnvilAide.Tasks
         /// <summary>One line on the plan for the Dashboard ("Holding the Legendary egg for war day 3, which starts in 5h."); "" when there is none.</summary>
         public string Plan = "";
 
-        // ---- 0.6.3: the egg stock kept for the war's egg days (EggOptions.ReserveForWar).
+        // ---- 0.6.5: the egg stock kept for the war's egg days (EggOptions.ReserveForWar).
         /// <summary>When the Pets list's eggs were last counted; null when never.</summary>
         public DateTime? StockCountedUtc;
         /// <summary>The unstarted eggs in the Pets list by rarity ("Epic" -> 20), as counted and less the eggs started since.</summary>

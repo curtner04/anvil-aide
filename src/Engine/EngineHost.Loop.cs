@@ -325,7 +325,7 @@ namespace AnvilAide.Engine
             try { return task.IsEnabled(a); } catch (Exception) { return false; }
         }
 
-        static readonly string[] ManagedGuards = { "pvp-fight", "auto-forge", "forge-decision", "dungeon-fight", "forge", "forge-upgrade", "pets", "mounts", "pet-lock", "mount-lock" };
+        static readonly string[] ManagedGuards = { "pvp-fight", "auto-forge", "forge-decision", "dungeon-fight", "forge", "forge-upgrade", "pets", "mounts", "pet-lock", "mount-lock", MountSummonActor.Guard, SkillSummonActor.Guard, PetMergeActor.Guard, MountMergeActor.Guard, SkillUpgradeActor.Guard };
 
         /// <summary>
         /// The SafeInput guards the options call for. Spending guards are enabled only by an option the user turned on; "fairy-change" and
@@ -350,6 +350,16 @@ namespace AnvilAide.Engine
             // The padlock of a pet's or a mount's popup (0.5.5): only with Auto lock on. Its target can only lock (it needs the open padlock on blue).
             if (a.Pets != null && a.Pets.Enabled && a.Pets.AutoLock) guards.Add("pet-lock");
             if (a.Mounts != null && a.Mounts.Enabled && a.Mounts.AutoLock) guards.Add("mount-lock");
+            // Summon x1 on the Mounts popup (0.6.8): only for the war clutch, with its switch and the Mounts card's "Summon mounts when that wins the war day".
+            if (a.WarClutch != null && a.WarClutch.Enabled && a.Mounts != null && a.Mounts.WarClutchSummon) guards.Add(MountSummonActor.Guard);
+            // Summon x5 on the Skills tab (0.6.8): only for the war clutch, with its "Summon skills" choice.
+            if (a.WarClutch != null && a.WarClutch.Enabled && a.WarClutch.SkillSummon) guards.Add(SkillSummonActor.Guard);
+            // Pet merges (0.6.8): only for the war clutch, with the Pets card's merge choice and its Auto lock (the clutch's own rule for merges).
+            if (a.WarClutch != null && a.WarClutch.Enabled && a.Pets != null && a.Pets.WarClutchMerge && a.Pets.AutoLock) guards.Add(PetMergeActor.Guard);
+            // Mount merges (0.6.9): the same rule with the Mounts card's merge choice and its Auto lock.
+            if (a.WarClutch != null && a.WarClutch.Enabled && a.Mounts != null && a.Mounts.WarClutchMerge && a.Mounts.AutoLock) guards.Add(MountMergeActor.Guard);
+            // Upgrade All on the Skills tab (0.6.9): only for the war clutch, with its "Upgrade skills" choice.
+            if (a.WarClutch != null && a.WarClutch.Enabled && a.WarClutch.SkillUpgrade) guards.Add(SkillUpgradeActor.Guard);
             return guards;
         }
 
@@ -1077,6 +1087,7 @@ namespace AnvilAide.Engine
                 Input = link.Input, Nav = link.Nav, Ocr = link.Ocr, Clock = clock, OfflineRewardCollectedOnStart = homeCollectedReward && task != null && task.Id == TaskIds.Rewards, Settings = a.Clone(), Knowledge = knowledge, History = history, Cancel = token,
                 DataFolder = System.IO.Path.Combine(Paths.Data, "tasks"),
                 Sleep = ms => Wait(ms, token),
+                SleepIgnoringCancel = ms => { if (testSleep != null) testSleep(ms); else Thread.Sleep(ms); },
                 Log = (level, message) =>
                 {
                     string line = prefix + ": " + message;

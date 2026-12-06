@@ -24,6 +24,7 @@ namespace AnvilAide.Tasks
             { TaskIds.Forge, "Runs the game's Auto Forge above your hammer reserve, opens a kept item left on the anvil, equips clear upgrades and sells the old item, and leaves unclear ones." },
             { TaskIds.Clan, "Opens your clan's member list to track who was last active and how their power changes, then closes it, and never presses anything else." },
             { TaskIds.Taught, "Runs the routines you taught on the Teach tab, only when you press Run, only once you rehearsed and approved them, and never spends gems." },
+            { TaskIds.WarClutch, "In a war day's last minutes, reads the War tab and, only if quick summons and merges would win the day, does them." },
             { TaskIds.ClanWar, "Opens your clan's War tab to read today's actions, each day's results and the rewards, then closes it, and never presses anything else." },
         };
 

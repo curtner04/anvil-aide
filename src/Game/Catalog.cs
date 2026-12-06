@@ -168,10 +168,13 @@ namespace AnvilAide.Game
                     if (ScreenClassifier.WaitingCardTapProblem(f, t.Rect.CenterX) == null) return t;
                 return WaitingItem;
             }
-            /// <summary>The equipped mount's wide tile on Home (live 2026-11-25): opens the Mounts popup. Verified by the tile's black outline on its left and top edges.</summary>
-            public static readonly Target Mount = new Target("Home.Mount", S(ScreenId.Home), Around(787, 1350, 60, 40),
-                V.All(V.Colour(new Rect(635, 1300, 3, 95), A.CardOutline, 0.8, "the mount tile's left outline"), V.Colour(new Rect(700, 1281, 170, 3), A.CardOutline, 0.8, "the mount tile's top outline")),
-                null, "Opens the Mounts popup (the equipped mount's tile).");
+            /// <summary>
+            /// The equipped mount's wide tile on Home (live 2026-11-25): opens the Mounts popup. Verified by the tile's outline on its left and top edges
+            /// (<see cref="ScreenClassifier.MountSlotProblem"/>): the solid black outline of a mount's tile, also when the purple glow of the stage behind it
+            /// tints its lower part (live 2026-12-02 08:56..14:17, every Mounts run refused), or the grey dashes of the empty slot (no mount equipped).
+            /// </summary>
+            public static readonly Target Mount = new Target("Home.Mount", S(ScreenId.Home), Around(787, 1350, 60, 40), ScreenClassifier.MountSlotProblem,
+                null, "Opens the Mounts popup (the equipped mount's tile, or the empty mount slot).");
         }
 
         // ================================================================ popups of Home
@@ -209,7 +212,34 @@ namespace AnvilAide.Game
         // ================================================================ Skills
         public static class Skills
         {
-            public static readonly Target UpgradeAll = new Target("Skills.UpgradeAll", S(ScreenId.Skills), Around(408, 1282, 80, 28), V.Colour(new Rect(330, 1255, 160, 55), Px.BrightBlue, 0.3, "the Upgrade All button"), "skills", "Spends skill tickets (never gems).");
+            /// <summary>
+            /// Upgrade All (0.6.9, the war clutch only; live 2026-12-02, research\live-w49\clutch3 02..03): levels every skill whose copies bar is full, at once,
+            /// with no confirmation; it spends the skills' copies, not tickets (13.8k before and after) and never gems. Guard "skill-upgrade", enabled only with
+            /// the War clutch and its "Upgrade skills" choice. Refused unless the fresh frame shows the button blue reading "Upgrade All", no pink gem mark on
+            /// the Upgrade All / Quick Equip row, and at least one full green copies bar (so a press has something to level).
+            /// </summary>
+            public static readonly Target UpgradeAll = new Target("Skills.UpgradeAll", S(ScreenId.Skills), Around(408, 1282, 80, 28), f =>
+            {
+                if (!f.Has(new Rect(330, 1255, 160, 55), Px.BrightBlue, 0.3)) return "the Upgrade All button is not blue";
+                if (Px.Count(f.Frame, Layout.SkillsUpgradeRow, Px.PinkGem) > SafeInput.GemPixelLimit) return "a pink gem mark is on the Upgrade All row";
+                if (Readers.SkillsReady(f.Frame).Count == 0) return "no skill has the copies for its next level (no full green bar)";
+                if (f.Ocr == null) return "no text recognition available to read 'Upgrade All'";
+                Rect word = new Rect(300, 1245, 220, 75);
+                return f.TextHas(word, "upgrade", 2, OcrPreprocess.WhiteTextOnDark) || f.TextHas(word, "upgrade", 3, OcrPreprocess.WhiteTextOnDark) || f.TextHas(word, "upgrade")
+                    ? null : "'Upgrade All' not read on the button";
+            }, "skill-upgrade", "Upgrade All: levels the skills that have their copies (never tickets or gems).");
+
+            /// <summary>
+            /// Summon x5 (0.6.8, the war clutch only; live 2026-12-02, research\live-w49\clutch2): spends one price of skill tickets (182), never gems. Guard
+            /// "skill-summon", enabled only with the War clutch and its "Summon skills" choice. Refused unless the fresh frame shows the toggle on x5 (Anvil
+            /// Aide never presses the toggle), the button blue, the ticket balance and the price read, and no pink gem mark on the Summon row. The rest of the
+            /// Summon row (the toggle, the "i") stays forbidden.
+            /// </summary>
+            public static readonly Target Summon = new Target("Skills.Summon", S(ScreenId.Skills), Around(540, 1482, 90, 28), f =>
+            {
+                SkillSummonInfo s = Readers.SkillSummon(f.Frame, f.Ocr);
+                return s.Problem(0);
+            }, "skill-summon", "Summon x5: spends skill tickets (never gems), only at x5 with a blue button.");
         }
 
         // ================================================================ Pets
@@ -289,6 +319,21 @@ namespace AnvilAide.Game
             public static readonly Target Remove = new Target("PetInfo.Remove", S(ScreenId.PetInfo), Around(711, 1200, 130, 55), Action(Px.StrongRed, "red", "remove"), "pets", "Unequips this pet (the red button right of Upgrade).");
             public static readonly Target Close = CloseOf("PetInfo.Close", ScreenId.PetInfo, Layout.PetInfoCloseY);
 
+            /// <summary>
+            /// Upgrade on an EQUIPPED pet's popup (0.6.8, the war clutch's pet merges only; live 2026-12-02, research\live-w49\clutch2 05): it only opens the
+            /// merge picker (<see cref="ScreenId.PetMerge"/>), which spends nothing until its own Upgrade. Guard "pet-merge". Refused unless the popup shows
+            /// the red Remove (the pet is equipped, so it is the one that gains), the blue left button reads "Upgrade", and no pink gem mark is on the popup.
+            /// </summary>
+            public static readonly Target Upgrade = new Target("PetInfo.Upgrade", S(ScreenId.PetInfo), Around(368, 1200, 90, 40), f =>
+            {
+                bool remove;
+                if (!ScreenClassifier.PetInfoShown(f, out remove)) return "the pet info popup is not shown";
+                if (!remove) return "the pet is not equipped (only an equipped pet is upgraded)";
+                if (Px.Count(f.Frame, new Rect(140, 760, 800, 560), Px.PinkGem) > SafeInput.GemPixelLimit) return "a pink gem mark is on the popup";
+                if (f.Ocr == null) return "no text recognition available to read 'Upgrade'";
+                return f.TextHas(new Rect(240, 1150, 260, 100), "upgrade") ? null : "'Upgrade' not read on the left button";
+            }, "pet-merge", "Opens the merge picker of the equipped pet (spends nothing by itself).");
+
             /// <summary>Where the padlock is tapped: inside its blue square (x 882..926, y 800..832). Declared before <see cref="Lock"/>, which uses it.</summary>
             internal static readonly Rect LockTap = Around(906, 816, 14, 11);
 
@@ -311,6 +356,49 @@ namespace AnvilAide.Game
                 if (locked == null) return "the padlock is not clear";
                 return null;
             }
+        }
+
+        // ================================================================ the pet merge picker (0.6.8, the war clutch; live 2026-12-02, research\live-w49\clutch2)
+        /// <summary>
+        /// The merge picker of the equipped pet (<see cref="ScreenId.PetMerge"/>). The war clutch picks ONE free Common pet (never an egg, a Locked or an
+        /// Equipped one, never with the rarity paws) and presses the header Upgrade, which merges at once (no confirmation, live 09). Everything else on the
+        /// screen is forbidden: the paws, the header card and the panel's edges.
+        /// </summary>
+        public static class PetMerge
+        {
+            public static readonly Target Close = CloseOf("PetMerge.Close", ScreenId.PetMerge, Layout.PetMergeCloseY);
+
+            /// <summary>The slow drag that scrolls the grid: the white margin left of the tiles (live 16, 17: x 164 scrolls it). DRAG only, never a tap.</summary>
+            public static readonly Corridor Grid = new Corridor("PetMerge.Grid", S(ScreenId.PetMerge), Layout.PetMergeMargin, "Drag the white margin left of the merge grid to scroll it.", 600);
+
+            /// <summary>
+            /// A free Common pet found by <see cref="Readers.MergeFodderTiles"/>: picking it spends nothing. Guard "pet-merge". Refused unless the fresh frame
+            /// is the picker with nothing picked yet (the header Upgrade grey) and a Common tile is drawn at this very place.
+            /// </summary>
+            public static Target Fodder(Rect tile)
+            {
+                return new Target("PetMerge.Fodder@" + tile.CenterX + "," + tile.CenterY, S(ScreenId.PetMerge), Around(tile.CenterX, tile.CenterY, 25, 25), f =>
+                {
+                    if (!ScreenClassifier.PetMergeShown(f)) return "the pet merge picker is not shown";
+                    if (!Readers.MergeUpgradeGrey(f.Frame)) return "a pet is picked already (the header Upgrade is not grey)";
+                    foreach (Rect t in Readers.MergeFodderTiles(f.Frame))
+                        if (Math.Abs(t.X - tile.X) <= 4 && Math.Abs(t.Y - tile.Y) <= 10) return null;
+                    return "no free Common pet at " + tile;
+                }, "pet-merge", "Picks one free Common pet as merge material.");
+            }
+
+            /// <summary>
+            /// The header's Upgrade: merges the picked pets into the equipped pet at once. Guard "pet-merge". Refused unless the fresh frame is the picker, the
+            /// button is blue, the header reads exactly "1 Selected", and no pink gem mark is anywhere on the screen.
+            /// </summary>
+            public static readonly Target Upgrade = new Target("PetMerge.Upgrade", S(ScreenId.PetMerge), Around(Layout.PetMergeUpgrade.CenterX, Layout.PetMergeUpgrade.CenterY, 55, 22), f =>
+            {
+                if (!ScreenClassifier.PetMergeShown(f)) return "the pet merge picker is not shown";
+                if (Px.Count(f.Frame, new Rect(0, 0, 1080, 1920), Px.PinkGem) > SafeInput.GemPixelLimit) return "a pink gem mark is on the screen";
+                if (!Readers.MergeUpgradeBlue(f.Frame)) return "the header Upgrade is not blue (nothing is picked)";
+                if (f.Ocr == null) return "no text recognition available to read '1 Selected'";
+                return Readers.MergeOneSelected(f.Frame, f.Ocr) ? null : "the header does not read '1 Selected'";
+            }, "pet-merge", "Merges the one picked pet into the equipped pet.");
         }
 
         // ================================================================ Mounts (live 2026-11-25, research\live-w25)
@@ -339,6 +427,19 @@ namespace AnvilAide.Game
             }
 
             public static readonly Target Close = CloseOf("Mounts.Close", ScreenId.Mounts, Layout.MountsCloseY);
+
+            /// <summary>
+            /// Summon x1 (0.6.8, the war clutch only; live 2026-12-02, research\live-w49\clutch): spends one price of mount keys (47), never gems. Guard
+            /// "mount-summon", enabled only with the War clutch and Settings &gt; Mounts &gt; "Summon mounts when that wins the war day". Refused unless the fresh
+            /// frame shows the Mounts popup with the toggle on x1 (Anvil Aide never presses the toggle), the button blue, the key balance and the price read, and
+            /// no pink gem mark anywhere on the Summon row. The rest of the Summon row (the toggle, the "i") stays forbidden.
+            /// </summary>
+            public static readonly Target Summon = new Target("Mounts.Summon", S(ScreenId.Mounts), Around(540, 1330, 90, 28), f =>
+            {
+                if (!ScreenClassifier.MountsShown(f)) return "the Mounts popup is not shown";
+                MountSummonInfo s = Readers.MountSummon(f.Frame, f.Ocr);
+                return s.Problem(0);
+            }, "mount-summon", "Summon x1: spends mount keys (never gems), only at x1 with a blue button.");
         }
 
         /// <summary>
@@ -370,6 +471,64 @@ namespace AnvilAide.Game
                 if (!ScreenClassifier.MountInfoShown(f, out remove)) return "the mount info popup is not shown";
                 return PetInfo.LockVerifier(f);
             }, "mount-lock", "Locks this mount (the open padlock on blue at the top right). Never unlocks.");
+
+            /// <summary>
+            /// Upgrade on the EQUIPPED mount's popup (0.6.9, the war clutch's mount merges only): it only opens the merge picker (<see cref="ScreenId.MountMerge"/>,
+            /// live research\live-w49\clutch 15..16), which spends nothing until its own Upgrade. Guard "mount-merge". Refused unless the popup shows the red
+            /// Remove (the mount is equipped, so it is the one that gains), the blue left button reads "Upgrade", and no pink gem mark is on the popup.
+            /// </summary>
+            public static readonly Target Upgrade = new Target("MountInfo.Upgrade", S(ScreenId.MountInfo), Around(368, 1200, 90, 40), f =>
+            {
+                bool remove;
+                if (!ScreenClassifier.MountInfoShown(f, out remove)) return "the mount info popup is not shown";
+                if (!remove) return "the mount is not equipped (only the equipped mount is upgraded)";
+                if (Px.Count(f.Frame, new Rect(140, 760, 800, 560), Px.PinkGem) > SafeInput.GemPixelLimit) return "a pink gem mark is on the popup";
+                if (f.Ocr == null) return "no text recognition available to read 'Upgrade'";
+                return f.TextHas(new Rect(240, 1150, 260, 100), "upgrade") ? null : "'Upgrade' not read on the left button";
+            }, "mount-merge", "Opens the merge picker of the equipped mount (spends nothing by itself).");
+        }
+
+        // ================================================================ the mount merge picker (0.6.9, the war clutch)
+        /// <summary>
+        /// The merge picker of the equipped mount (<see cref="ScreenId.MountMerge"/>): the pet picker's rules. ONE free Common mount (never a Locked or the
+        /// Equipped one, never with the horseshoes) is picked and the header Upgrade pressed. Everything else is forbidden: the horseshoes, the header card
+        /// and the panel's edges.
+        /// </summary>
+        public static class MountMerge
+        {
+            public static readonly Target Close = CloseOf("MountMerge.Close", ScreenId.MountMerge, Layout.PetMergeCloseY);
+
+            /// <summary>The slow drag that scrolls the grid: the white margin left of the tiles (live clutch 19..22). DRAG only, never a tap.</summary>
+            public static readonly Corridor Grid = new Corridor("MountMerge.Grid", S(ScreenId.MountMerge), Layout.PetMergeMargin, "Drag the white margin left of the mount merge grid to scroll it.", 600);
+
+            /// <summary>
+            /// A free Common mount found by <see cref="Readers.MountMergeFodderTiles"/>: picking it spends nothing. Guard "mount-merge". Refused unless the fresh
+            /// frame is the picker with nothing picked yet (the header Upgrade grey) and a Common tile is drawn at this very place.
+            /// </summary>
+            public static Target Fodder(Rect tile)
+            {
+                return new Target("MountMerge.Fodder@" + tile.CenterX + "," + tile.CenterY, S(ScreenId.MountMerge), Around(tile.CenterX, tile.CenterY, 25, 25), f =>
+                {
+                    if (!ScreenClassifier.MountMergeShown(f)) return "the mount merge picker is not shown";
+                    if (!Readers.MergeUpgradeGrey(f.Frame)) return "a mount is picked already (the header Upgrade is not grey)";
+                    foreach (Rect t in Readers.MountMergeFodderTiles(f.Frame))
+                        if (Math.Abs(t.X - tile.X) <= 4 && Math.Abs(t.Y - tile.Y) <= 10) return null;
+                    return "no free Common mount at " + tile;
+                }, "mount-merge", "Picks one free Common mount as merge material.");
+            }
+
+            /// <summary>
+            /// The header's Upgrade: merges the picked mount into the equipped mount. Guard "mount-merge". Refused unless the fresh frame is the picker, the button
+            /// is blue, the header reads exactly "1 Selected", and no pink gem mark is anywhere on the screen.
+            /// </summary>
+            public static readonly Target Upgrade = new Target("MountMerge.Upgrade", S(ScreenId.MountMerge), Around(Layout.PetMergeUpgrade.CenterX, Layout.PetMergeUpgrade.CenterY, 55, 22), f =>
+            {
+                if (!ScreenClassifier.MountMergeShown(f)) return "the mount merge picker is not shown";
+                if (Px.Count(f.Frame, new Rect(0, 0, 1080, 1920), Px.PinkGem) > SafeInput.GemPixelLimit) return "a pink gem mark is on the screen";
+                if (!Readers.MergeUpgradeBlue(f.Frame)) return "the header Upgrade is not blue (nothing is picked)";
+                if (f.Ocr == null) return "no text recognition available to read '1 Selected'";
+                return Readers.MergeOneSelected(f.Frame, f.Ocr) ? null : "the header does not read '1 Selected'";
+            }, "mount-merge", "Merges the one picked mount into the equipped mount.");
         }
 
         public static class EggPopup
@@ -383,6 +542,15 @@ namespace AnvilAide.Game
         {
             /// <summary>One tap anywhere dismisses the reveal screen; the pet tile in the middle is as good as any point.</summary>
             public static readonly Target Dismiss = new Target("PetReveal.Dismiss", S(ScreenId.PetReveal), Around(540, 960, 60, 60), null, null, "Dismisses the hatched-pet screen.");
+
+            /// <summary>
+            /// The same screen after a Summon x1 of mounts (0.6.8; live 2026-12-02: the summon result is the egg reveal's dark (16,18,28) screen with one or two
+            /// mount tiles in the middle, and one tap anywhere returns to the Mounts popup). Tapped on the empty top of the screen, where the capture tapped,
+            /// and only while that point shows nothing but the dark background.
+            /// </summary>
+            public static readonly Target DismissTop = new Target("PetReveal.DismissTop", S(ScreenId.PetReveal), Around(540, 300, 60, 60),
+                f => Px.Fraction(f.Frame, new Rect(470, 230, 140, 140), Px.PetRevealBackground) >= 0.98 ? null : "something is drawn at the top of the reveal screen",
+                null, "Dismisses the summon / hatch reveal screen with a tap on its empty top.");
         }
 
         // ================================================================ Tech tree
@@ -853,6 +1021,8 @@ namespace AnvilAide.Game
                 case ScreenId.PetInfo: return PetInfo.Close;
                 case ScreenId.Mounts: return Mounts.Close;
                 case ScreenId.MountInfo: return MountInfo.Close;
+                case ScreenId.PetMerge: return PetMerge.Close;
+                case ScreenId.MountMerge: return MountMerge.Close;
                 case ScreenId.TechPanel: return TechPanel.Close;
                 case ScreenId.DungeonModal: return DungeonModal.Close;
                 case ScreenId.ChooseOpponent: return ChooseOpponent.Close;
@@ -889,7 +1059,10 @@ namespace AnvilAide.Game
         {
             { ScreenId.Home, HomeZones },
             { ScreenId.AutoRunning, HomeZones },
-            { ScreenId.Skills, new[] { PanelBalance } },
+            // 0.6.8: the Summon row (the x5 toggle, the odds "i", the summon level, the button's edges) is forbidden; only the middle of Summon x5 is carved out
+            // for the verified Skills.Summon (war clutch, guard "skill-summon", x5 and blue only).
+            { ScreenId.Skills, new[] { PanelBalance }.Concat(Carve("SkillsSummonRow", "the x5 toggle, the summon odds and the edges of Summon x5 (only the verified Skills.Summon is pressed)",
+                Layout.SkillsSummonRow, Skills.Summon.Rect)).ToArray() },
             { ScreenId.TechRoot, new[] { PanelBalance } },
             { ScreenId.TechTree, new[] { PanelBalance } },
             { ScreenId.Pets, new[] { PanelBalance, new Zone("SlotPlus", new Rect(690, 1380, 170, 140), "Slot +1 costs 200 gems") } },
@@ -914,12 +1087,23 @@ namespace AnvilAide.Game
                 // No Skip here (a Skip button makes the screen ForgePanel), but the balances' plus buttons buy things with real money or gems.
                 new Zone("BalancesInPanel", new Rect(250, 250, 600, 190), "crown and gem balances with their plus buttons (buy things with gems)") } },
             // A pet's info popup: only its X, the Equip / Remove button and (0.5.5, Auto lock) the padlock; Upgrade (it spends) and everything else is never pressed.
-            { ScreenId.PetInfo, Carve("PetInfoContent", "a pet's info popup: Upgrade spends upgrade material; only the X, Equip / Remove and the padlock are pressed", new Rect(0, 0, 1080, 1920), PetInfo.Close.Rect, PetInfo.Equip.Rect, PetInfo.Lock.Rect) },
+            // 0.6.8: and the middle of Upgrade for the verified PetInfo.Upgrade (war clutch, guard "pet-merge", an equipped pet's popup only; it opens the merge picker).
+            { ScreenId.PetInfo, Carve("PetInfoContent", "a pet's info popup: only the X, Equip / Remove, the padlock and (war clutch) an equipped pet's Upgrade are pressed", new Rect(0, 0, 1080, 1920), PetInfo.Close.Rect, PetInfo.Equip.Rect, PetInfo.Lock.Rect, PetInfo.Upgrade.Rect) },
+            // The pet merge picker (0.6.8): only its X, the header Upgrade (one pick, blue, verified), the grid (verified Common tiles only) and the grid's margin (a drag).
+            // The rarity paws (they pick every pet of a rarity), the header card and the panel's edges are never pressed.
+            { ScreenId.PetMerge, Carve("PetMergeContent", "the merge picker: the rarity paws, the header card and the edges are never pressed", new Rect(0, 0, 1080, 1920),
+                PetMerge.Close.Rect, PetMerge.Upgrade.Rect, Layout.PetMergeGrid, Layout.PetMergeMargin) },
             // The Mounts popup (live 2026-11-25): Summon x1 spends mount keys; the x1 toggle, the summon odds "i" and the key balance's plus are never pressed either.
-            { ScreenId.Mounts, new[] { new Zone("MountsSummonRow", Layout.MountsSummonRow, "Summon x1 spends mount keys; the x1 toggle and the summon odds sit beside it"),
-                new Zone("MountKeyBalance", Layout.MountsKeyBalance, "the mount-key balance and its plus (buys keys)") } },
+            // 0.6.8: the middle of the Summon button is carved out for Mounts.Summon (war clutch, guard "mount-summon", x1 and blue only); its edges, the toggle,
+            // the odds "i" and the summon level stay forbidden.
+            { ScreenId.Mounts, Carve("MountsSummonRow", "the x1 toggle, the summon odds and the edges of Summon x1 (only the verified Mounts.Summon is pressed)", Layout.MountsSummonRow, Mounts.Summon.Rect)
+                .Concat(new[] { new Zone("MountKeyBalance", Layout.MountsKeyBalance, "the mount-key balance and its plus (buys keys)") }).ToArray() },
             // A mount's info popup: only its X, the Equip / Remove button and (0.5.5, Auto lock, only while unlocked) the padlock; Upgrade spends.
-            { ScreenId.MountInfo, Carve("MountInfoContent", "a mount's info popup: Upgrade spends upgrade material; only the X, Equip / Remove and the padlock are pressed", new Rect(0, 0, 1080, 1920), MountInfo.Close.Rect, MountInfo.Equip.Rect, MountInfo.Lock.Rect) },
+            // 0.6.9: and the middle of Upgrade for the verified MountInfo.Upgrade (war clutch, guard "mount-merge", the equipped mount only; it opens the picker).
+            { ScreenId.MountInfo, Carve("MountInfoContent", "a mount's info popup: only the X, Equip / Remove, the padlock and (war clutch) the equipped mount's Upgrade are pressed", new Rect(0, 0, 1080, 1920), MountInfo.Close.Rect, MountInfo.Equip.Rect, MountInfo.Lock.Rect, MountInfo.Upgrade.Rect) },
+            // The mount merge picker (0.6.9): as the pet one; the two horseshoes (they pick every mount of a rarity) are never pressed.
+            { ScreenId.MountMerge, Carve("MountMergeContent", "the mount merge picker: the horseshoes, the header card and the edges are never pressed", new Rect(0, 0, 1080, 1920),
+                MountMerge.Close.Rect, MountMerge.Upgrade.Rect, Layout.PetMergeGrid, Layout.PetMergeMargin) },
             { ScreenId.PetReady, new[] { new Zone("PossibleSkip", new Rect(160, 1000, 760, 80), "any progress/skip control while an egg is still hatching") } },
             { ScreenId.ClanJoin, new[] { new Zone("CreateClan", new Rect(360, 1365, 360, 195), "Create a Clan costs gems") } },
             // The clan page (live 2026-11-05). Members tab: the header with the settings gear (about 950..1080 x 110..205), the announcement with its pencil and

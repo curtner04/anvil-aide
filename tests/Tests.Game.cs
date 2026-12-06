@@ -303,7 +303,7 @@ public static partial class Tests
     /// <summary>Taps that spend tickets, hammers or fairy changes: refused until their guard is on, then accepted.</summary>
     static readonly (string target, ScreenId screen, string file, string guard)[] GuardedCases =
     {
-        ("Home.Anvil", ScreenId.Home, "02-home.png", "forge"), ("Skills.UpgradeAll", ScreenId.Skills, "20-spt-menu.png", "skills"),
+        ("Home.Anvil", ScreenId.Home, "02-home.png", "forge"), ("Skills.UpgradeAll", ScreenId.Skills, "20-spt-menu.png", "skill-upgrade"),
         ("Fairy.Choose", ScreenId.FairyChooser, "98a-fairy-left.png", "fairy-change"),
         ("ChooseOpponent.Challenge0", ScreenId.ChooseOpponent, "51-choose-opponent.png", "pvp-fight"), ("ChooseOpponent.Challenge4", ScreenId.ChooseOpponent, "51-choose-opponent.png", "pvp-fight"),
         ("ForgedItem.Sell", ScreenId.ForgedItem, "81-forge-item.png", "forge-decision"), ("ForgedItem.Equip", ScreenId.ForgedItem, "81-forge-item.png", "forge-decision"),
@@ -318,6 +318,9 @@ public static partial class Tests
         if (file.StartsWith("W19:", StringComparison.Ordinal)) return Frame.FromPng(Path.Combine(project, "research", "live-w19", file.Substring(4)));   // the pets grid and pet info popups, 2026-11-19
         if (file.StartsWith("W25:", StringComparison.Ordinal)) return Frame.FromPng(Path.Combine(project, "research", "live-w25", file.Substring(4)));   // the Mounts popup and mount info popups, 2026-11-25
         if (file.StartsWith("W28:", StringComparison.Ordinal)) return Frame.FromPng(Path.Combine(project, "research", "live-w28", file.Substring(4)));   // eggs in the Pets list and a list egg's popup, 2026-11-28
+        if (file.StartsWith("W49:", StringComparison.Ordinal)) return Frame.FromPng(Path.Combine(project, "research", "live-w49", "clutch", file.Substring(4)));   // mount summons, merge screens, Skills tab, 2026-12-02
+        if (file.StartsWith("W49C:", StringComparison.Ordinal)) return Frame.FromPng(Path.Combine(project, "research", "live-w49", "clutch3", file.Substring(5)));   // an Upgrade All and a mount merge, 2026-12-02
+        if (file.StartsWith("W49B:", StringComparison.Ordinal)) return Frame.FromPng(Path.Combine(project, "research", "live-w49", "clutch2", file.Substring(5)));   // a skill Summon x5 and a pet merge, 2026-12-02
         if (file.StartsWith("W16:", StringComparison.Ordinal)) return Frame.FromPng(Path.Combine(project, "research", "live-w16", file.Substring(4)));   // Monday: the ended war and the ended PvP season, 2026-11-15/16
         return file.StartsWith("OLD:", StringComparison.Ordinal) ? Frame.FromPng(Path.Combine(oldFixtures, file.Substring(4))) : Capture(file);
     }

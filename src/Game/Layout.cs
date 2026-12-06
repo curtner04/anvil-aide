@@ -136,6 +136,45 @@ namespace AnvilAide.Game
         /// <summary>Summon x1 (FORBIDDEN: it spends mount keys), the x1 toggle, the summon level and its "i", the key balance and its plus.</summary>
         public static readonly Rect MountsSummonRow = new Rect(132, 1255, 815, 200);
         public static readonly Rect MountsKeyBalance = new Rect(430, 465, 220, 70);
+        /// <summary>The Skills tab's Summon row (0.6.8; live 2026-12-02 clutch2): the x5 toggle (x 278..372), Summon x5 (x 393..688, y 1420..1555) with its red
+        /// dot, and the odds "i" with the summon level (x ~760..860). Above it Upgrade All / Quick Equip end at about y 1310; below it the tab bar starts at 1645.</summary>
+        public static readonly Rect SkillsSummonRow = new Rect(132, 1395, 815, 190);
+
+        // ---- the pet merge picker (0.6.8; live 2026-12-02 clutch2): white panel x 140..940, y 213..1706 on black; red X at y 1710
+        public const int PetMergeCloseY = 1710;
+        /// <summary>The header card's plain grey (183,183,183) right of the pet's icon, above its name.</summary>
+        public static readonly Rect PetMergeHeader = new Rect(460, 240, 160, 14);
+        /// <summary>The header's Upgrade button (x 718..887, y 539..614): grey (163) with nothing picked, blue (0,93,255) with a pick.</summary>
+        public static readonly Rect PetMergeUpgrade = new Rect(722, 543, 160, 66);
+        /// <summary>The Upgrade button's top band above its word (the letters start at y 564).</summary>
+        public static readonly Rect PetMergeUpgradeTop = new Rect(728, 543, 148, 10);
+        /// <summary>"Select pets to merge with" or "1 Selected", left of the Upgrade button.</summary>
+        public static readonly Rect PetMergeSelected = new Rect(170, 545, 300, 66);
+        /// <summary>The four rarity paws (pick every pet of a rarity: NEVER pressed): grey, blue, green and yellow at x 410, 496, 582, 668, y ~712.</summary>
+        public static readonly Rect PetMergePaws = new Rect(360, 665, 360, 95);
+        /// <summary>The grid's visible part, below the five dashes (y ~801) and down to the panel's bottom edge.</summary>
+        public static readonly Rect PetMergeGrid = new Rect(185, 815, 710, 885);
+        /// <summary>The white margin left of the tiles (x 144..186): the slow drag that scrolls the grid starts and ends here.</summary>
+        public static readonly Rect PetMergeMargin = new Rect(148, 830, 32, 860);
+        /// <summary>The five tile columns' centres.</summary>
+        public static readonly int[] PetMergeColumnX = { 243, 392, 540, 689, 837 };
+
+        // ---- the mount merge picker (0.6.9; live 2026-12-02 clutch 16..24, 2026-12-02 clutch3): the pet picker's panel, header, Upgrade, grid and margin, with
+        // two horseshoes instead of the four paws and narrower columns (106 px tiles on a 144 px pitch, rows 180 px apart).
+        /// <summary>The two quick-select horseshoes (all Common, all Rare: NEVER pressed): grey (186) at x 496 and blue (28,175,255) at x 582, y ~712.</summary>
+        public static readonly Rect MountMergeHorseshoes = new Rect(440, 665, 200, 95);
+        /// <summary>The mount grid's visible part: the pet picker's, but it is cut at y ~1628 (a lower row shows only its top there; live clutch 22).</summary>
+        public static readonly Rect MountMergeGrid = new Rect(185, 815, 710, 810);
+        /// <summary>The five tile columns' centres of the mount merge grid.</summary>
+        public static readonly int[] MountMergeColumnX = { 252, 396, 540, 684, 828 };
+
+        // ---- the Skills tab's skill cards (0.6.9; live 2026-12-02 clutch3): five columns, up to four rows; under each card its copies bar, which is
+        // green (about 30,230,30) only when the skill has the copies for its next level, and then Upgrade All levels it.
+        public static readonly int[] SkillCardColumnX = { 206, 370, 534, 698, 862 };
+        /// <summary>The middle of the first row's copies bars (y ~342..368) and the rows' pitch.</summary>
+        public const int SkillBarFirstY = 355, SkillBarPitch = 186, SkillBarRows = 4;
+        /// <summary>Upgrade All and Quick Equip (x ~295..790, y ~1240..1330): no pink gem may be drawn there.</summary>
+        public static readonly Rect SkillsUpgradeRow = new Rect(280, 1220, 540, 120);
 
         // ---- Choose an Opponent rows
         public static readonly int[] OpponentRowY = { 712, 900, 1090, 1278, 1467 };

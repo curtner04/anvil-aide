@@ -6,7 +6,7 @@ using AnvilAide.Game;
 using AnvilAide.Tasks;
 using AnvilAide.Vision;
 
-// The egg stock kept for the war's egg days (0.6.3, the owner 2026-12-01: "make sure there are always 24hrs worth of eggs for each day of the war, so if that
+// The egg stock kept for the war's egg days (0.6.5, the owner 2026-12-01: "make sure there are always 24hrs worth of eggs for each day of the war, so if that
 // means holding off on cracking eggs until that is accumulated then I'm okay with that. The eggs task should then show how many hours worth of hatching we
 // have available"). The stock is counted in the Pets list (research\live-w28\eggs) by colour; captures and the scripted CoreSim only.
 static partial class Tests
@@ -14,7 +14,7 @@ static partial class Tests
     [TestGroup("EggStockPlan")]
     static void EggStockPlanTests()
     {
-        // the options: off by default (0.6.2's behaviour), 24 hours a day, kept in 1..96, saved as JSON
+        // the options: off by default (0.6.4's behaviour), 24 hours a day, kept in 1..96, saved as JSON
         var fresh = new AutomationSettings(); fresh.Normalize();
         Check(!fresh.Eggs.ReserveForWar && fresh.Eggs.ReserveHours == 24, "EggOptions: the stock for the egg days is off by default, 24 hours a day");
         var odd = new EggOptions { ReserveHours = 0 }; odd.Normalize();
@@ -24,7 +24,7 @@ static partial class Tests
         EggOptions back = ser.Deserialize<EggOptions>(ser.Serialize(new EggOptions { ReserveForWar = true, ReserveHours = 30 }));
         Check(back.ReserveForWar && back.ReserveHours == 30, "EggOptions: the stock options are saved and loaded as JSON");
         EggOptions old = ser.Deserialize<EggOptions>("{\"Order\":\"game\",\"LineUpForWar\":true,\"WarDays\":[3,5]}");
-        Check(!old.ReserveForWar && old.ReserveHours == 24, "EggOptions: a 0.6.2 settings file loads with the stock off and 24 hours a day");
+        Check(!old.ReserveForWar && old.ReserveHours == 24, "EggOptions: a 0.6.4 settings file loads with the stock off and 24 hours a day");
 
         // which egg days the stock is kept for: day 1 of a war (days 3 and 5 to come), during day 3 (day 5 only), day 4, day 6 (next week's 3 and 5)
         DateTime day1 = new DateTime(2026, 11, 30, 0, 0, 0, DateTimeKind.Utc);
@@ -175,7 +175,7 @@ static partial class Tests
             Check(Count(taps, "EggPopup.Hatch") == 1 && e.Reserve.Contains("War day 3 is on") && e.Reserve.Contains("Keeping 24h for war day 5"), "Egg stock: on day 3 its share is hatched and 24h is kept for day 5 (" + Compact(taps) + " | " + e.Reserve + ")");
         }
 
-        // the reserve off: nothing is counted and the Dashboard has no stock line (0.6.2's behaviour)
+        // the reserve off: nothing is counted and the Dashboard has no stock line (0.6.4's behaviour)
         {
             EggListWorld w = NewEggListWorld(RightEmpty, list, n => RightEmptyPopup, BothStarted, RightEmptyPopup);
             CoreEnv env = NewCore(w.Sim, false);

@@ -104,7 +104,7 @@ namespace AnvilAide.Tasks
             return now + usual + rarest > dayStart;
         }
 
-        // ---------------------------------------------------------------- 0.6.3: the stock kept for the egg days
+        // ---------------------------------------------------------------- 0.6.5: the stock kept for the egg days
 
         /// <summary>
         /// The egg days the stock is kept for at <paramref name="now"/>: every one of <paramref name="days"/> that has not started yet and starts within a

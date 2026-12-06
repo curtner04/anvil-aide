@@ -9,6 +9,7 @@ namespace AnvilAide.Tasks
         {
             return new List<ITask>
             {
+                new WarClutchTask(),
                 new OwnCardTask(),
                 new ForgeUpgradeTask(),
                 new RewardsTask(),

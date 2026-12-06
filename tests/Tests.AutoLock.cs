@@ -75,7 +75,8 @@ static partial class Tests
             var zones = Catalog.Forbidden(s).ToList();
             Target lk = s == ScreenId.PetInfo ? Catalog.PetInfo.Lock : Catalog.MountInfo.Lock;
             Check(!zones.Any(z => z.Rect.Contains(lk.TapX, lk.TapY)), s + ": the padlock is not in a forbidden zone");
-            Check(zones.Any(z => z.Rect.Contains(360, 1200)) && zones.Any(z => z.Rect.Contains(540, 900)) && zones.Any(z => z.Rect.Contains(lk.TapX - 40, lk.TapY)) && zones.Any(z => z.Rect.Contains(lk.TapX, lk.TapY + 40)),
+            // (0.6.8 pets, 0.6.9 mounts: the middle of Upgrade is open for the war clutch's PetInfo / MountInfo.Upgrade only; its edge stays forbidden)
+            Check(zones.Any(z => z.Rect.Contains(240, 1140)) && zones.Any(z => z.Rect.Contains(540, 900)) && zones.Any(z => z.Rect.Contains(lk.TapX - 40, lk.TapY)) && zones.Any(z => z.Rect.Contains(lk.TapX, lk.TapY + 40)),
                 s + ": Upgrade, the panel and the points around the padlock stay forbidden");
         }
 

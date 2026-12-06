@@ -206,7 +206,12 @@ namespace AnvilAide.App
             form.Edited = f => { var c = f.Group as TaskCard; if (c != null) ShowUnsaved(c); };
             form.Ready = true;
             Get<Button>("OpenInstance").Click += (s, e) => Ctx.Run(RemoteCommands.OpenInstance);
-            Get<Button>("CloseInstance").Click += (s, e) => Ctx.ConfirmCloseInstance();
+            Get<Button>("CloseInstance").Click += (s, e) =>
+            {
+                string name = Ctx.Status == null ? "" : Ctx.Status.InstanceName;
+                if (MessageBox.Show(Ctx.Window, "Close the BlueStacks instance" + (string.IsNullOrEmpty(name) ? "" : " \"" + name + "\"") + "?\n\nOnly the instance chosen in Settings is closed. A running task finishes first.", "Close instance", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
+                    Ctx.Run(RemoteCommands.CloseInstance);
+            };
         }
 
         public override string Title { get { return "Dashboard"; } }
@@ -305,7 +310,7 @@ namespace AnvilAide.App
 
         // ------------------------------------------------------------------ the task settings on the cards (0.5.1)
 
-        /// <summary>Loads the cards' settings from the host when they changed (a card switch, the phone, another page), leaving cards with unsaved edits alone.</summary>
+        /// <summary>Loads the cards' settings from the host when they changed (a card switch, the phone, another page), leaving the fields with unsaved edits alone.</summary>
         void LoadSettings(bool force)
         {
             if (!Ctx.HasHost || form.Fields.Count == 0) return;
@@ -315,8 +320,9 @@ namespace AnvilAide.App
             string signature = Json.Serialize(s.Automation);
             if (!force && signature == loadedSignature) return;
             loadedSignature = signature;
-            var dirtyCards = new HashSet<object>(form.Fields.Where(f => f.Touched).Select(f => f.Group));
-            form.Load(s, f => !dirtyCards.Contains(f.Group));
+            // Every field not being edited is reloaded, on a card with unsaved edits too (0.6.12): the War clutch card shows the Mounts and Eggs cards'
+            // war clutch settings as well, so a value saved on one card shows on the other at once. Edited fields keep what was typed.
+            form.Load(s, f => !f.Touched);
         }
 
         void ShowUnsaved(TaskCard c)

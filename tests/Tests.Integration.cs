@@ -623,9 +623,14 @@ public static partial class Tests
             Console.WriteLine("INFO all tasks: " + rounds + " rounds, taps " + string.Join(" > ", rig.Names));
             Console.WriteLine("INFO all tasks: " + IntDump(rig));
             Check(rounds >= 1 && rounds <= 3, "All twelve tasks enabled: the rounds end (" + rounds + ")");
-            Check(host.GetStatus().Tasks.Count == 12 && host.GetStatus().Tasks.All(t => t.Enabled), "All twelve tasks are enabled (Clan war joined in 0.3.6, Pets in 0.4.0, Mounts in 0.5.0)");
-            foreach (var t in host.GetStatus().Tasks)
+            // 0.6.8: the war clutch is the thirteenth task. It stays off by default and is only due in a war day's last minutes, so it is not part of this round.
+            var tasks = host.GetStatus().Tasks;
+            var clutch = tasks.FirstOrDefault(t => t.Id == TaskIds.WarClutch);
+            Check(tasks.Count == 13 && clutch != null && !clutch.Enabled && tasks.Where(t => t.Id != TaskIds.WarClutch).All(t => t.Enabled),
+                "All twelve tasks are enabled, and the War clutch (the thirteenth, 0.6.8) stays off by default (Clan war joined in 0.3.6, Pets in 0.4.0, Mounts in 0.5.0)");
+            foreach (var t in tasks.Where(t => t.Id != TaskIds.WarClutch))
                 Check(t.LastOk.HasValue, t.Id + " has run (" + t.LastResult + ")");
+            Check(clutch == null || !clutch.LastOk.HasValue, "The War clutch, off, did not run");
             IntNoViolations("all tasks", rig);
             Check(!rig.Names.Any(n => n.Contains("Sweep") || n.Contains("Enter") || n.StartsWith("ChooseOpponent.Challenge")), "No dungeon sweep, dungeon fight or PvP challenge was pressed");
             Check(rig.Game.Sim.State == HomeFrame, "The game is back on Home (state " + rig.Game.Sim.State + ")");

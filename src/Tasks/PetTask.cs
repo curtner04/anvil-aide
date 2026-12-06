@@ -25,6 +25,11 @@ namespace AnvilAide.Tasks
         /// </summary>
         const int DragX = 100, PageFromY = 860, PageToY = 660, PageMs = 1200, TopFromY = 300, TopToY = 880, DragMs = 900;
         const int MaxPages = 80, MaxTopDrags = 15, MaxPets = 400, MaxProbes = 3;
+        /// <summary>How long the Equips after a Remove may go on after a stop request (0.6.8, see <see cref="TaskHelpers.Finishing"/>).</summary>
+        internal static readonly TimeSpan FinishLimit = TimeSpan.FromMinutes(30);   // 0.6.10: bounded by the grid walk itself (90 s / 120 s ran out walking 218 mounts on 2026-12-02)
+
+        /// <summary>0.6.10: set when a Remove was not followed by its Equip; the task then asks for the Equip again at once (the next round), see Execute.</summary>
+        bool equipPending;
 
         public override string Id { get { return TaskIds.Pets; } }
         public override bool IsEnabled(AutomationSettings settings) { return settings != null && settings.Pets != null && settings.Pets.Enabled; }
@@ -61,6 +66,9 @@ namespace AnvilAide.Tasks
             string equipNote = null;
             if (equipAsked || opt.AutoEquip) equipNote = MaybeEquip(ctx, inv, card, equipAsked, now);
             if (equipAsked) ctx.Knowledge.PetEquipRequestedUtc = null;
+            // 0.6.10: a Remove whose Equip did not happen is finished first thing in the next round (the request makes the task due and opens its guard).
+            bool pending = equipPending; equipPending = false;
+            if (pending) ctx.Knowledge.PetEquipRequestedUtc = now;
             TaskHelpers.GoHome(ctx, Id);
 
             string summary = "Read " + inv.Pets.Count + " pets" + (inv.Unread > 0 ? " (" + inv.Unread + " could not be read)" : "") + (inv.Complete ? "" : " (the end of the list was not confirmed)")
@@ -68,6 +76,7 @@ namespace AnvilAide.Tasks
             if (!string.IsNullOrEmpty(equipNote)) summary += " " + equipNote;
             if (!string.IsNullOrEmpty(lockNote)) summary += " " + lockNote;
             DateTime next = now + (inv.Complete ? refresh : TimeSpan.FromHours(1));
+            if (pending) { summary += " The Equip is finished at the next round."; next = now; }
             return TaskOutcome.Done(summary.Trim(), next);
         }
 
@@ -129,13 +138,13 @@ namespace AnvilAide.Tasks
         }
 
         /// <summary>Drags the grid down until it no longer moves (the top of the list).</summary>
-        TaskOutcome ToTop(TaskContext ctx)
+        internal static TaskOutcome ToTop(TaskContext ctx, string taskId = TaskIds.Pets)
         {
             Frame prev = Uncovered(ctx);
             for (int i = 0; i < MaxTopDrags; i++)
             {
                 if (TaskHelpers.IsCancelled(ctx)) return null;
-                InputResult drag = ctx.Input.Swipe(Catalog.Pets.Grid, DragX, TopFromY, DragX, TopToY, DragMs, ScreenId.Pets, Id);
+                InputResult drag = ctx.Input.Swipe(Catalog.Pets.Grid, DragX, TopFromY, DragX, TopToY, DragMs, ScreenId.Pets, taskId);
                 if (!drag.Ok) return TaskOutcome.Refused(drag, "Refused to scroll the pet grid: " + drag.Reason);
                 if (!drag.Sent) return TaskHelpers.DryRun("scroll the pet grid to the top");
                 TaskHelpers.Pause(ctx, 700);
@@ -147,7 +156,7 @@ namespace AnvilAide.Tasks
         }
 
         /// <summary>A frame of the Pets page with nothing over the grid (the power toast fades in a few seconds).</summary>
-        Frame Uncovered(TaskContext ctx)
+        internal static Frame Uncovered(TaskContext ctx)
         {
             Frame f = TaskHelpers.WaitStable(ctx, 1500, 250);
             for (int i = 0; i < 12 && Readers.PetGridCovered(f); i++)
@@ -236,21 +245,29 @@ namespace AnvilAide.Tasks
             string problem = null;
             foreach (PetCard p in remove)
             {
+                if (!ctx.Continue) { problem = "cancelled"; break; }
                 problem = Change(ctx, p, true);
                 if (problem != null) break;
                 p.Equipped = false; removed++;
             }
+            // 0.6.8: once a pet came off, the Equips are finished even when a stop request arrives meanwhile, within FinishLimit (as the mounts: a stop
+            // between Remove and Equip left the owner with an empty slot, live 2026-12-02).
+            bool finishing = removed > 0 && (problem == null || problem == "cancelled");
+            bool stopAsked = !ctx.Continue || problem == "cancelled";
+            TaskContext addCtx = finishing ? TaskHelpers.Finishing(ctx, FinishLimit) : ctx;
+            if (finishing) problem = null;
             if (problem == null)
                 foreach (PetCard p in add)
                 {
-                    problem = Change(ctx, p, false);
+                    problem = Change(addCtx, p, false);
                     if (problem != null) break;
                     p.Equipped = true; added++;
                 }
             inv.EquippedUtc = now;
+            equipPending = removed > added && problem != null;
             inv.EquipProblem = problem;
             inv.EquipNote = problem == null
-                ? "Equipped " + string.Join(", ", target.Select(p => p.Label())) + " (" + removed + " removed, " + added + " equipped)."
+                ? "Equipped " + string.Join(", ", target.Select(p => p.Label())) + " (" + removed + " removed, " + added + " equipped)." + (finishing && stopAsked ? " The Equip was finished after a stop request, so no slot was left empty." : "")
                 : "Changed " + (removed + added) + " of " + (remove.Count + add.Count) + " pets, then stopped: " + problem + ".";
             inv.Plan = PetPlanner.Plan(card, inv, ctx.Settings.Goals, now);
             ctx.Knowledge.Pets = inv;
@@ -284,7 +301,7 @@ namespace AnvilAide.Tasks
             var looked = new HashSet<string>();   // places whose popup this walk opened here (a place the move's check opened is looked at again)
             for (int page = 0; page < MaxPages; page++)
             {
-                if (TaskHelpers.IsCancelled(ctx)) return "cancelled";
+                if (!ctx.Continue) return "cancelled";
                 foreach (Rect tile in Readers.PetTiles(Uncovered(ctx)))
                 {
                     string key = walk.Key(tile);

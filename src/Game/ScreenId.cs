@@ -129,7 +129,20 @@ namespace AnvilAide.Game
         /// A mount's info popup over the Mounts popup (live 2026-11-25): the pet popup's very layout ("[Rare] Crab", flat damage and health, two substats,
         /// Upgrade FORBIDDEN, Equip blue or Remove red, the X at y 1404), drawn over the twice-dimmed screen. <see cref="Readers.MountInfo"/> reads it.
         /// </summary>
-        MountInfo
+        MountInfo,
+        /// <summary>
+        /// The pet merge picker (0.6.8, the war clutch; live 2026-12-02, research\live-w49\clutch2), opened by Upgrade on an equipped pet's popup: a grey header
+        /// card with the pet, its xp bar and the header Upgrade (grey until a pet is picked, then blue; it merges at once, no confirmation), four rarity
+        /// paws (never pressed), and a scrolling grid of the other pets and eggs; its red X at y 1710 over a black backdrop. Only the X, the header Upgrade
+        /// with exactly one picked pet, and a free Common pet tile are ever pressed. Appended at the end of the enum so every stored value keeps its number.
+        /// </summary>
+        PetMerge,
+        /// <summary>
+        /// The mount merge picker (0.6.9, the war clutch; live 2026-12-02 research\live-w49\clutch 16..24 and 2026-12-02 clutch3), opened by Upgrade on the
+        /// equipped mount's popup: the pet picker's layout with two quick-select horseshoes (never pressed) instead of the paws. Only the X, the header
+        /// Upgrade with exactly one picked mount, and a free Common mount tile are ever pressed. Appended so every stored value keeps its number.
+        /// </summary>
+        MountMerge
     }
 
     /// <summary>The answer of <see cref="ScreenClassifier.Classify"/>.</summary>

@@ -69,9 +69,9 @@ public static partial class Tests
         {
             // new members are only ever appended (stored values keep their numbers): 0.3.6 appended AutoRunning and the four war screens after ClanOtherTab
             var ids = Enum.GetValues(typeof(ScreenId)).Cast<ScreenId>().ToList();
-            Check(ids.SkipWhile(s => s != ScreenId.ClanOtherTab).SequenceEqual(new[] { ScreenId.ClanOtherTab, ScreenId.AutoRunning, ScreenId.ClanWar, ScreenId.WarResults, ScreenId.WarDay, ScreenId.WarRewards, ScreenId.Announcement, ScreenId.UpdateRequired, ScreenId.Mounts, ScreenId.MountInfo })
+            Check(ids.SkipWhile(s => s != ScreenId.ClanOtherTab).SequenceEqual(new[] { ScreenId.ClanOtherTab, ScreenId.AutoRunning, ScreenId.ClanWar, ScreenId.WarResults, ScreenId.WarDay, ScreenId.WarRewards, ScreenId.Announcement, ScreenId.UpdateRequired, ScreenId.Mounts, ScreenId.MountInfo, ScreenId.PetMerge, ScreenId.MountMerge })
                 && (int)ScreenId.AutoRunning == (int)ScreenId.ClanOtherTab + 1,
-                "ClanOtherTab keeps its number and is followed only by AutoRunning, the four war screens, Announcement, UpdateRequired, Mounts and MountInfo (stored values keep their numbers)");
+                "ClanOtherTab keeps its number and is followed only by AutoRunning, the four war screens, Announcement, UpdateRequired, Mounts, MountInfo, PetMerge and MountMerge (stored values keep their numbers)");
         }
 
         // ---- no other capture is a clan page, and the clan pages are never any other screen

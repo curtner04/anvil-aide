@@ -87,8 +87,6 @@ namespace AnvilAide.App
             Get<Button>("ChangelogButton").Click += (s, e) => ShowChangelog();
             Get<Button>("Transfer").Click += (s, e) => Guarded(Transfer);
             Get<Button>("Restart").Click += (s, e) => Guarded(Restart);
-            Get<Button>("CloseGame").Click += (s, e) => Context.ConfirmCloseInstance();
-            Get<Button>("ExitApp").Click += (s, e) => RequestExit();
             Get<Button>("StartStop").Click += (s, e) => Context.Run(lastStatus != null && lastStatus.Running ? RemoteCommands.Stop : RemoteCommands.Start);
             Get<Button>("Play30").Click += (s, e) => Pause(30);
             Get<Button>("Play60").Click += (s, e) => Pause(60);
@@ -111,7 +109,7 @@ namespace AnvilAide.App
                 Get<TextBox>("EngineErrorDetail").Text = engineError ?? "";
                 Get<Button>("EngineErrorCopy").Click += (s, e) => Ui.CopyText(engineError ?? "");
                 Get<Button>("EngineErrorRestart").Click += (s, e) => Guarded(Restart);
-                foreach (string n in new[] { "StartStop", "Play30", "Play60", "Play120", "ResumeButton", "CloseGame" }) Get<Button>(n).IsEnabled = false;
+                foreach (string n in new[] { "StartStop", "Play30", "Play60", "Play120", "ResumeButton" }) Get<Button>(n).IsEnabled = false;
                 Get<TextBlock>("StateText").Text = "Engine stopped";
                 SetStatus("The engine could not start. Nothing was sent to the game.", true);
             }
@@ -471,8 +469,6 @@ namespace AnvilAide.App
             var activity = Get<TextBlock>("ActivityText");
             if (paused) activity.Text = "You are playing until " + Fmt.Clock(Context.ToUtc(s.PausedUntilMs.Value)) + " (" + Fmt.Duration(Context.ToUtc(s.PausedUntilMs.Value) - now) + " left)";
             else activity.Text = s.Activity ?? "";
-
-            Get<Button>("CloseGame").IsEnabled = s.InstanceOpen != false;   // like the Dashboard's Close: off only when the instance is known closed
 
             var startStop = Get<Button>("StartStop");
             if (shownRunning != s.Running)

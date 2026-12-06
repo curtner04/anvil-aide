@@ -112,7 +112,7 @@ public static partial class Tests
             {
                 var input = NewSafeInput(new FakeDevice(frame));
                 input.SaveDiagnostics = false;
-                foreach (string g in new[] { "forge", "skills", "fairy-change", "pvp-fight", "forge-decision", "auto-forge", "dungeon-fight" }) input.EnableGuard(g);   // guards on: the verifier, the zones and the gem detector alone must keep it safe
+                foreach (string g in new[] { "forge", "skills", "fairy-change", "pvp-fight", "forge-decision", "auto-forge", "dungeon-fight", "skill-upgrade" }) input.EnableGuard(g);   // guards on: the verifier, the zones and the gem detector alone must keep it safe
                 InputResult r = input.Tap(t, c.Id, "sweep");
                 if (!r.Ok) { refusals++; continue; }
                 accepts++;

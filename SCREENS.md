@@ -198,7 +198,7 @@ the list (no egg cell from top to end) and records "No eggs"; the other slot's R
 - **Egg popup from the list** (tap the cell, `Catalog.Pets.Egg`): the same popup the slots open (`ScreenId.PetReady`, close X at y 1404): "[Legendary]
   Egg", "4h 12m to hatch ..." (e03). With a free slot its blue **Hatch** starts that egg; with both slots busy the words "slots full" stand where the
   button would be (345..905, 1095..1165) and there is nothing to press (`EggInfo.SlotsFull`, read as Kind Unknown). Never tap anything else in it.
-- **Egg colours** (0.6.3, every egg of e01..s20; `Readers.EggRarity`, strongly coloured pixels of the cell's top 95 px): Legendary orange and red
+- **Egg colours** (0.6.5, every egg of e01..s20; `Readers.EggRarity`, strongly coloured pixels of the cell's top 95 px): Legendary orange and red
   with about 22% yellow (hue 45..80); Epic all green (100..160, dark scales); Rare 95% light blue (170..220) with brown spots; Common brown (0..40),
   no yellow. The rarities above Legendary have not been seen yet and read as unknown.
 - Not yet seen live: which free slot a list egg goes into (the Egg task watches which empty slot starts hatching).
@@ -207,7 +207,7 @@ the list (no egg cell from top to end) and records "No eggs"; the other slot's R
 - **Way in**: Home's mount tile (x 635..938, y 1281..1416, `Catalog.Home.Mount`) opens the Mounts popup over the dimmed Home page (Dim1).
 - **Mounts popup**: red X at y 1552. White panel with the dark "Mounts" title (430..650, 405..455), the mount-key balance and its **plus**
   (430..650, 465..535) **FORBIDDEN**, the grid, and the Summon row (132..947, 1255..1455): the **x1 toggle**, the blue **Summon x1** (spends mount keys)
-  and the summon level's **"i"** are all **FORBIDDEN**. Recognised by the white margins left and right of the grid, the title and the Summon button's top band, blue or grey (163,163,163, too few keys: live 2026-11-25, `research\live-w25\g04-mounts-grey-summon.png`).
+  and the summon level's **"i"** are all **FORBIDDEN**, except the middle of Summon x1 for the war clutch (0.6.8, see below). Recognised by the white margins left and right of the grid, the title and the Summon button's top band, blue or grey (163,163,163, too few keys: live 2026-11-25, `research\live-w25\g04-mounts-grey-summon.png`).
 - **Grid**: five columns at x 184, 336, 487, 639, 791, with 105 px tiles on a 152 px pitch both ways; viewport y 533..1251. Every owned mount is a
   tile (grey Common, blue Rare; "Equipped" / "Locked" labels). The panel is pure white (255) and a Common tile is filled with a pale grey (236), so
   `Readers.MountTiles` counts only > 245 as white. Only whole tiles are tapped.
@@ -220,6 +220,60 @@ the list (no egg cell from top to end) and records "No eggs"; the other slot's R
   or Remove red at x 562..859, y 1130..1270), but over the Mounts popup, so the backdrop is dimmed twice (Dim2). Equip and Remove need the `mounts` guard.
   The equipped mount's "Lv. N" is hidden under its "Equipped" label; the level is not read. OCR can read the cyan "[Rare] Crab" as "Grab": a one-letter
   slip in a known mount name (Lily Pad, Brown Horse, Dino, Crab, Turtle) is corrected (`Readers.KnownMountName`).
+
+### Mount summons, merge pickers and the Skills tab (live 2026-12-02, `research\live-w49\clutch`) — verified for the war clutch (0.6.8)
+- **Home's mount slot** (`Catalog.Home.Mount`, `ScreenClassifier.MountSlotProblem`): the tile's left and top edges are lines darker than both sides.
+  The stage's purple glow tints the lower outline to about (31,23,76) (42, 43: refused every hour by the old fixed-black test). With no mount equipped
+  the slot is a dashed grey (87,87,87) outline with a grey horseshoe (01); a tap on it opens the Mounts popup too.
+- **Summon row** (02): key balance pill (~500..628, 476..520, white digits, `Readers.MountKeysBox`); **Summon x1** (x 388..692, y 1270..1420) reads
+  "Summon x1" over the key price (47, white on blue; `MountSummonCostBox` 528..638, 1342..1390); toggle (258..334, 1380..1418) cycles x1 -> x15 (705)
+  -> x50 (2.35k) -> x1 (12..14). Too few keys: the button turns grey and the price red (11). `Readers.MountSummon` reads all of it.
+  `Catalog.Mounts.Summon` (guard `mount-summon`, war clutch only) presses the middle of the button, only at x1, blue, with the price and keys read and
+  no pink gem near; the toggle, the "i", the button's edges and the key balance stay **FORBIDDEN**.
+- **Summon result** (03..10): after a black frame, the egg reveal's very screen (`ScreenId.PetReveal`, dark 16,18,28) with one or two mount tiles in the
+  middle; no text, no button. A x1 summon gave 1, 2 and 2 mounts; the summon progress counts mounts (16/20 -> 17 -> 19 -> 21 = level 24). One tap
+  anywhere returns to the Mounts popup at once (05); `Catalog.PetReveal.DismissTop` taps the empty top (540,300). Keys 146 -> 99 -> 52 -> 5.
+- **Merge picker** (mount popup -> Upgrade, 16..24; pet popup -> Upgrade, 30..34): header card with the item, xp bar ("0/310 xp"), "Select mounts to
+  merge with" and a header **Upgrade** (~802,580) that is grey until something is picked. Quick-select buttons (~712): mounts a grey (Common) and a
+  blue (Rare) horseshoe, pets four paws, one per rarity; one tap picks every item of that rarity ("134 Selected"), a second clears it. A tile tap
+  picks one (green check, "1 Selected", Upgrade blue); again unpicks. Equipped and Locked items are faded; pets' eggs are in the grid too. Red X at
+  y 1710. The **pet** picker is `ScreenId.PetMerge` (below); the **mount** picker is `ScreenId.MountMerge` since 0.6.9 (below).
+- **Skills tab** (37): tickets 12.8k (top left, FORBIDDEN with its plus), **Upgrade All** (~404,1282), Quick Equip (~672,1282), **Summon x5 / 182 tickets**
+  (~540,1485), x5 toggle (~325,1535), "Lv. 15" 75/80.
+
+### Upgrade All and the mount merge picker (live 2026-12-02, `research\live-w49\clutch3`) — verified for the war clutch (0.6.9)
+- **Skills tab cards** (02): "Skills 8/18"; five columns of skill cards (bars centred at x 206, 370, 534, 698, 862), rows 186 px apart from the first
+  bars at y ~342..368. Under each card its **copies bar** ("4/7"): white or dark while filling, **full green** (about 30,230,30) with a green up arrow
+  on the card when the skill has the copies for its next level ("4/4", "3/3"). `Readers.SkillsReady` counts the green bars.
+- **Upgrade All** (x ~296..516, y ~1240..1325, blue, white "Upgrade All"; no red dot that time although two skills were ready): one press (03) levels
+  every ready skill **at once, with no confirmation and no result screen**: a grey "+12.3k" power toast over the cards for about two seconds
+  (03-01..06), the bars back to "0/4" and "0/3", Lv.11 -> 12 and Lv.7 -> 8, base stats +97.2k -> +97.4k damage. Tickets **13.8k before and after**:
+  it spends the copies, not tickets. `Catalog.Skills.UpgradeAll` (guard `skill-upgrade`, war clutch only) needs the button blue and read, no pink
+  gem on its row and at least one full bar.
+- **War tab, day 3** (05, 06): "Day 3 Actions": the forge tiers (+1..+3), **Summon Skill +125**, **Upgrade Skill +125**, the egg hatches (+400 ..
+  +25,600). Score 215,286 vs 386,188.
+- **Mount merge picker** (`ScreenId.MountMerge`, the first capture's 16..24): the pet picker's black backdrop, white panel, margin, grey header
+  (183) and header Upgrade (grey 163 / blue 0,93,255 at the same place), with two **horseshoes** (grey 186 at x 496, 220 while its quick-select is on;
+  blue 28,175,255 at x 582; FORBIDDEN) and nothing at x 410 / 668. Tiles 104 px on a 144 px pitch (columns x 252, 396, 540, 684, 828), rows 180 px
+  apart; the visible grid ends at y ~1628, where a lower row shows only its top (`Layout.MountMergeGrid`). Order (before any Common was locked): Rare, Locked Rare,
+  Common; Common tiles are the pets' Common grey (224). The mount merge itself: see the 0.6.9 changelog entry.
+
+### Skill summon and pet merge (live 2026-12-02, `research\live-w49\clutch2`) — verified for the war clutch (0.6.8)
+- **Summon x5** (01): blue x 393..688, y 1420..1543, "Summon x5" (y 1435..1480) over the ticket icon and **182** (x 530..610, y 1488..1528), red dot at
+  its top right; the **x5** pill x 278..372, y 1510..1552; tickets "12.8k" in the pill at x 85..210, y 50..92. `Readers.SkillSummon` reads it;
+  `Catalog.Skills.Summon` (guard `skill-summon`) presses the middle, only at x5, blue, read, no gem. `Layout.SkillsSummonRow` (the toggle, the "i", the
+  level, the button's edges) is **FORBIDDEN**.
+- **Skill summon result** (02): the same dark reveal screen with five skill circles in a row; one tap at its top (540,300) returns to the Skills tab at
+  once (03): tickets 12.6k, summon level Lv.16 0/100 (75/80 + 5 skills).
+- **Equipped pet's popup** (05): Upgrade (blue, x 220..517) and red **Remove**. `Catalog.PetInfo.Upgrade` (guard `pet-merge`) presses Upgrade's middle
+  only on such a popup (Remove shown); it opens the picker and spends nothing.
+- **Pet merge picker** (`ScreenId.PetMerge`; 06..09, 15..17): white panel x 140..940, y 213..1706 on black; grey (183) header card; xp bar; "Select pets
+  to merge with" / "1 Selected"; header **Upgrade** x 718..887, y 539..614, grey (163) or blue (0,93,255). Paws: grey (186) x 410, blue x 496, green
+  x 582, yellow x 668 at y ~712 (**FORBIDDEN**: each picks a whole rarity). Grid order: Legendary, Epic (green), ..., **Common (grey 224,224,224)**, then
+  the Common **eggs**. Columns x 243, 392, 540, 689, 837; tiles ~106 px. A drag in the left margin (x ~164) scrolls it (16, 17; flings far; the end
+  when a drag changes nothing, 17-7 -> 17-8). Picking one Common: "100/151500 xp", "1 Selected", Upgrade blue (08). The header Upgrade **merges at once:
+  no confirmation, no result screen** (09: the pet leaves the grid, Upgrade grey again). Red X (540,1710) back to the popup.
+- **War tab, day 2** (40): "Summon Mount +600" and "Merge Mount +600" among the Day 2 Actions.
 
 ### Tech Tree root (30-tech-root.png) — verified
 Potion balance "823" (170,70), green vial "45" (175,160), gems (980,70) **FORBIDDEN**.

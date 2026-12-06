@@ -75,7 +75,7 @@ namespace AnvilAide.Tasks
 
             public void ClearLineUp() { LinedUpSide = -1; LinedUpRarity = null; LinedUpForUtc = null; LinedUpDay = 0; }
 
-            // 0.6.3: the stock kept for the egg days (EggOptions.ReserveForWar)
+            // 0.6.5: the stock kept for the egg days (EggOptions.ReserveForWar)
             public Dictionary<string, int> StockCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             public int StockUnknown;
             public bool StockComplete;
@@ -550,7 +550,7 @@ namespace AnvilAide.Tasks
         }
 
         /// <summary>
-        /// Counts the unstarted eggs in the Pets list by rarity (0.6.3): from the top to the end, each egg cell is placed in the whole list by how far the list
+        /// Counts the unstarted eggs in the Pets list by rarity (0.6.5): from the top to the end, each egg cell is placed in the whole list by how far the list
         /// has moved (<see cref="GridWalk"/>), so an egg seen on two pages counts once, and its rarity is read from its colour (<see cref="Readers.EggRarity"/>).
         /// Read only: drags on the list's white margin, no taps. A move that cannot be measured ends the count early: the stock is then at least what was counted.
         /// </summary>
