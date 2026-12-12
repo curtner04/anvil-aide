@@ -51,6 +51,9 @@ namespace AnvilAide.Engine
         bool homeCollectedReward;
         // "My stats" refresh when the home screen's power differs from the card (the owner equipped new gear). Engine thread only.
         bool ownCardRefreshWanted;
+        // The forge upgrade's last run stopped for a forged item left on screen; once it is dealt with (or My stats has read the card it waited for), the
+        // forge upgrade is brought forward. Engine thread only.
+        bool forgeUpgradeWaitsOnItem;
         DateTime lastPowerCheck = DateTime.MinValue;
         // The power value that last asked for a refresh, and when: the same value never asks again within PowerRefreshCooldown, so an
         // OCR misread (or a card whose power the game shows differently) cannot make My stats run over and over.
@@ -1116,7 +1119,10 @@ namespace AnvilAide.Engine
                 {
                     ownCardRefreshWanted = false;
                     knowledge.OwnCardStaleSinceUtc = null;   // the card was read again: decisions on it are allowed
+                    // the forge upgrade stopped for a forged item that waited only for this read: it goes on now, not at its booked look
+                    if (forgeUpgradeWaitsOnItem) { forgeUpgradeWaitsOnItem = false; scheduler.Expedite(TaskIds.ForgeUpgrade, clock.UtcNow); }
                 }
+                if (task.Id == TaskIds.ForgeUpgrade) forgeUpgradeWaitsOnItem = !string.IsNullOrWhiteSpace(outcome.LeftForUser);
             }
             catch (OperationCanceledException) { outcome = TaskOutcome.Fail("Cancelled"); }
             catch (DeviceException ex)
@@ -1265,6 +1271,9 @@ namespace AnvilAide.Engine
                 extraAttention.Remove(ForgedPopupKey);
             }
             if (had) { Log.Info("The forged item was dealt with."); PublishSnapshot(); }
+            // the forge upgrade stopped for that item: it goes on now (live 2026-12-11, it waited 10 to 20 minutes for its booked look). Not while My stats
+            // still has to read the card: the item would only be left again, so My stats' own end brings it forward then.
+            if (forgeUpgradeWaitsOnItem && !ownCardRefreshWanted) { forgeUpgradeWaitsOnItem = false; scheduler.Expedite(TaskIds.ForgeUpgrade, clock.UtcNow); }
         }
 
         void NotifyInactive(AutomationSettings a, DateTime now)

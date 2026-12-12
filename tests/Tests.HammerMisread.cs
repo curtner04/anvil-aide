@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AnvilAide.Core;
+using AnvilAide.Engine;
+using AnvilAide.Remote;
 using AnvilAide.Game;
 using AnvilAide.Tasks;
 using AnvilAide.Vision;
@@ -74,6 +76,35 @@ public static partial class Tests
             AutoForgeResult r = pass((i, g) => null, longPass());
             Check(r.Started && r.Failure == null && r.HammersUnread && !r.ReserveReached && r.StopReason != null && r.StopReason.Contains("could not be read"),
                 "An unreadable count after the sort ends the pass as a read hiccup, not a limit (" + r.Describe() + ")");
+        }
+    }
+}
+
+public static partial class Tests
+{
+    // Live 2026-12-11 20:00 to 20:37: the forge upgrade stopped for a forged item left for the owner and was booked 10 to 20 minutes later; the item was dealt with
+    // long before that. Once a round finds the item gone, the forge upgrade is brought forward.
+    [TestGroup("ForgeUpgradeAfterItem")]
+    static void ForgeUpgradeAfterItemTests()
+    {
+        using (var rig = new EnRig(s => { s.Automation.PassiveWatch = false; s.Automation.Rewards.CollectOffline = false; s.Automation.ForgeUpgrade.Enabled = true; }))
+        {
+            int runs = 0;
+            rig.Add(TaskIds.ForgeUpgrade, c =>
+            {
+                if (++runs == 1) return EfrLeft(c, EfrPopupText, 20);
+                return TaskOutcome.Done("upgrading", c.Clock.UtcNow.AddHours(4));
+            });
+            rig.Add("eggs", c => TaskOutcome.Done("ok", c.Clock.UtcNow.AddMinutes(5)));
+            var host = rig.Create();
+            EnExec(rig, "start");
+            rig.Pump();
+            Check(runs == 1 && host.GetStatus().Attention != null, "The forge upgrade stopped for a forged item and booked its next look 20 minutes later (" + runs + " runs)");
+            for (int i = 0; i < 3; i++) { rig.Advance(TimeSpan.FromMinutes(2)); rig.Pump(); }
+            rig.Advance(TimeSpan.FromSeconds(30)); rig.Pump();
+            string attention = host.GetStatus().Attention;
+            Check(attention == null || !attention.Contains("forged item"), "A later round reaches Home with the item gone: the banner goes [" + attention + "]");
+            Check(runs == 2, "...and the forge upgrade goes on then, well before its booked 20 minutes (" + runs + " runs in 6 minutes)");
         }
     }
 }
