@@ -542,6 +542,11 @@ namespace AnvilAide.Core
         public double MaxLossPercent = 10;
         /// <summary>A forged weapon of the other kind (ranged vs melee): "sell" (keeps the build, default) or "leave" (left for the owner).</summary>
         public string WeaponKindChange = "sell";
+        /// <summary>
+        /// A better item that gives up a skill stat the worn one has (Skill Damage, Skill Cooldown; the combat model does not simulate skills): "ignore" (judged on damage and
+        /// survivability alone, the owner's choice 2026-12-11, default) or "leave" (left on screen for the owner, as before 0.6.20).
+        /// </summary>
+        public string SkillStatLoss = "ignore";
 
         /// <summary>The damage per second loss limit in effect (percent). A method, so the settings file does not store it.</summary>
         public double DpsLossLimit() { return MaxDpsLossPercent >= 0 ? MaxDpsLossPercent : Finite(MaxLossPercent) ? MaxLossPercent : 10; }
@@ -564,6 +569,7 @@ namespace AnvilAide.Core
             MaxDpsLossPercent = Percent(MaxDpsLossPercent < 0 ? MaxLossPercent : MaxDpsLossPercent, 10);
             MaxSurvivabilityLossPercent = Percent(MaxSurvivabilityLossPercent < 0 ? MaxLossPercent : MaxSurvivabilityLossPercent, 10);
             WeaponKindChange = WeaponKindChange == "leave" ? "leave" : "sell";
+            SkillStatLoss = SkillStatLoss == "leave" ? "leave" : "ignore";
         }
 
         static double Percent(double v, double fallback) { return Finite(v) ? Math.Max(0, Math.Min(100, v)) : fallback; }

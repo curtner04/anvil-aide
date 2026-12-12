@@ -518,7 +518,12 @@ namespace AnvilAide.Tasks
             if (r.AlreadyRunning)
                 return Result(run, "The game's own Auto Forge is already running, so nothing was started. Looking again in " + TaskHelpers.Duration(AutoRunningRecheck) + ".", now + AutoRunningRecheck);
             if (r.NotStarted)
-                return Result(run, recap + (r.ReserveReached ? "Forging gear for crowns is not possible: " : "Forging gear for crowns was skipped: ") + r.WhyNot + ". Looking again in " + TaskHelpers.Duration(r.ReserveReached ? BlockedRecheck : ForgeAgainRecheck) + ".", now + (r.ReserveReached ? BlockedRecheck : ForgeAgainRecheck));
+            {
+                // A count that could not be read is a passing hiccup: after progress in this run it is looked at again in the next round, not 20 minutes later
+                // (live 2026-12-11 20:37: a tier block was bought, then "the hammer count could not be read" parked the forge upgrade).
+                TimeSpan wait = r.ReserveReached ? BlockedRecheck : r.HammersUnread && run.Changed ? ForgeOnRecheck : ForgeAgainRecheck;
+                return Result(run, recap + (r.ReserveReached ? "Forging gear for crowns is not possible: " : "Forging gear for crowns was skipped: ") + r.WhyNot + ". Looking again in " + TaskHelpers.Duration(wait) + ".", now + wait);
+            }
             if (r.DryRun && !r.Started) return TaskHelpers.DryRun("forge gear for crowns");
             if (r.Failure != null)
             {
@@ -539,9 +544,12 @@ namespace AnvilAide.Tasks
             // The goal is every empty block; when the forging stopped short of it but the crowns now pay for at least one block, the panel is
             // opened again and the verified Tier Up flow buys what they cover.
             bool someBlocks = blocks > 1 && oneBlock.HasValue && r.Started && r.CrownsAfter.HasValue && r.CrownsAfter.Value >= oneBlock.Value;
-            if (!r.GoalReached && !burstDone && !someBlocks)
+            // The forging stopped only because one hammer count could not be read (live 2026-12-11 20:57, after a stack sort): the hammers are not at the reserve,
+            // so the panel is opened again and the pass goes on (each pass counts towards MaxForgeRuns, so this is bounded).
+            bool readHiccup = r.Started && r.HammersUnread && !r.ReserveReached && !r.LimitReached && run.ForgeTries < MaxForgeRuns;
+            if (!r.GoalReached && !burstDone && !someBlocks && !readHiccup)
             {
-                TimeSpan again = r.ReserveReached && !r.Unreadable ? BlockedRecheck : r.TimeUp && !r.LimitReached ? ForgeOnRecheck : ForgeAgainRecheck;
+                TimeSpan again = r.ReserveReached && !r.Unreadable ? BlockedRecheck : (r.TimeUp || r.HammersUnread) && !r.LimitReached ? ForgeOnRecheck : ForgeAgainRecheck;
                 string need = needCrowns.HasValue
                     ? (blocks > 1 ? "The " + blocks + " empty tier blocks need " + Amount(needCrowns.Value) + " crowns (their price and the crowns kept)" : "Tier Up needs " + Amount(needCrowns.Value) + " crowns (its price and the crowns kept)")
                     : "The upgrade button was grey (its price was not read)";

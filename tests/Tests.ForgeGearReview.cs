@@ -72,17 +72,22 @@ public static partial class Tests
         // ---- 3: an Equip must not lose a skill line the worn item has
         ItemCard worn = FgItem(substats: new[] { "Critical Damage", "Skill Damage" });
         ItemCard noSkill = FgItem(substats: new[] { "Critical Damage" });
-        g = FgDecide(20, 10, null, worn, noSkill);
+        g = FgDecide(20, 10, o => o.SkillStatLoss = "leave", worn, noSkill);
         Check(g.Action == GearAction.Leave && g.Reason.Contains("it would lose Skill Damage +10%") && g.Reason.Contains("does not count"), "+20%/+10% but the worn item's Skill Damage line is gone: left (" + g.Reason + ")");
         ItemCard moreSkill = FgItem(substats: new[] { "Critical Damage", "Skill Damage" }); moreSkill.Stats["Skill Damage"] = 14;
         ItemCard lessSkill = FgItem(substats: new[] { "Critical Damage", "Skill Damage" }); lessSkill.Stats["Skill Damage"] = 4;
-        Check(FgDecide(20, 10, null, worn, moreSkill).Action == GearAction.Equip, "...a candidate with more Skill Damage is equipped");
-        g = FgDecide(20, 10, null, worn, lessSkill);
+        Check(FgDecide(20, 10, o => o.SkillStatLoss = "leave", worn, moreSkill).Action == GearAction.Equip, "...a candidate with more Skill Damage is equipped");
+        g = FgDecide(20, 10, o => o.SkillStatLoss = "leave", worn, lessSkill);
         Check(g.Action == GearAction.Leave && g.Reason.Contains("lose Skill Damage +6%"), "...one with less is left, naming the difference (" + g.Reason + ")");
         ItemCard cooldown = FgItem(substats: new[] { "Critical Damage", "Skill Cooldown" }); cooldown.Stats["Skill Cooldown"] = -5;
         ItemCard lessCooldown = FgItem(substats: new[] { "Critical Damage", "Skill Cooldown" }); lessCooldown.Stats["Skill Cooldown"] = -3;
-        g = FgDecide(20, 10, null, cooldown, lessCooldown);
+        g = FgDecide(20, 10, o => o.SkillStatLoss = "leave", cooldown, lessCooldown);
         Check(g.Action == GearAction.Leave && g.Reason.Contains("Skill Cooldown"), "A smaller Skill Cooldown reduction (-5% to -3%) is a loss too (" + g.Reason + ")");
+        // 0.6.20 default (the owner 2026-12-11: "Ignore skill stats"): the same swaps are judged on damage and survivability alone
+        Check(new ForgeOptions().SkillStatLoss == "ignore" && FgDecide(20, 10, null, worn, noSkill).Action == GearAction.Equip && FgDecide(20, 10, null, worn, lessSkill).Action == GearAction.Equip
+            && FgDecide(20, 10, null, cooldown, lessCooldown).Action == GearAction.Equip, "By default a lost skill line does not stop an Equip any more");
+        var norm = new ForgeOptions { SkillStatLoss = "bogus" }; norm.Normalize();
+        Check(norm.SkillStatLoss == "ignore", "...and an unknown value normalizes to ignore");
         Check(FgDecide(-5, -5, null, worn, noSkill).Action == GearAction.Sell && FgDecide(0, 0, null, cooldown, lessCooldown).Action == GearAction.Sell, "Sell is unchanged: a worse item that lacks the worn item's skill stat is sold (skill lines are common substats)");
         Check(FgDecide(20, 10, null, noSkill, worn).Action == GearAction.Equip, "Gaining a skill stat the worn item lacks does not stop an Equip");
 
