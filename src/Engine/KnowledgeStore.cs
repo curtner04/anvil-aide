@@ -53,7 +53,7 @@ namespace AnvilAide.Engine
                 Section("version", FormatVersion.ToString()),
                 Section("savedUtc", Part(DateTime.UtcNow.ToString("o"))),
                 Section("eggs", Part(k.Eggs)), Section("research", Part(k.Research)), Section("ownCard", Part(k.OwnCard)), Section("pvp", Part(k.Pvp)),
-                Section("gear", Part(k.Gear)), Section("clan", Part(k.Clan)), Section("clanWar", Part(k.ClanWar)), Section("dungeons", Part(k.Dungeons)), Section("forgeUpgrade", Part(k.ForgeUpgrade)), Section("calibration", Part(k.Calibration)), Section("announcements", Part(k.Announcements)), Section("offlineReward", Part(k.OfflineReward)), Section("pets", Part(k.Pets)), Section("mounts", Part(k.Mounts))
+                Section("gear", Part(k.Gear)), Section("clan", Part(k.Clan)), Section("clanWar", Part(k.ClanWar)), Section("dungeons", Part(k.Dungeons)), Section("forgeUpgrade", Part(k.ForgeUpgrade)), Section("calibration", Part(k.Calibration)), Section("announcements", Part(k.Announcements)), Section("offlineReward", Part(k.OfflineReward)), Section("pets", Part(k.Pets)), Section("mounts", Part(k.Mounts)), Section("gearBase", Part(k.GearBase))
             };
             var maps = new List<string>();
             foreach (var kv in k.TreeMaps.OrderBy(m => m.Key, StringComparer.Ordinal))
@@ -132,6 +132,7 @@ namespace AnvilAide.Engine
             Set(parts, "pets", v => k.Pets = v, (PetInventory v) => FixPets(v), warnings);
             Set(parts, "mounts", v => k.Mounts = v, (PetInventory v) => FixPets(v), warnings);
             Set(parts, "calibration", v => k.Calibration = v, (ScrollCalibration v) => { if (v.Ratios == null) v.Ratios = new List<double>(); return v; }, warnings);
+            Set(parts, "gearBase", v => k.GearBase = v, (GearBase v) => { if (v.Pending != null) { FixCard(v.Pending.Before); FixItem(v.Pending.Worn); FixItem(v.Pending.Equipped); if (v.Pending.Before == null || v.Pending.Worn == null || v.Pending.Equipped == null) v.Pending = null; } return v; }, warnings);
 
             string maps;
             if (parts.TryGetValue("treeMaps", out maps) && maps != "null")

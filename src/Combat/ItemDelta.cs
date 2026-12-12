@@ -27,6 +27,13 @@ namespace AnvilAide.Combat
         /// primary (gloves) 0.25 of base damage. The band uses 0.25 to 0.75 (weapon), 0.10 to 0.45 (plain Damage item) and 0.04 to 0.15 (armour).
         /// </summary>
         public double? EquippedShareOfBase { get; set; }
+        /// <summary>
+        /// With <see cref="EquippedShareOfBase"/>: the band is that share x (1 - ShareBand) to x (1 + ShareBand). Null: the old x 0.6 to x 1.5. A share that comes
+        /// from a base measured on Anvil Aide's own Equips (<see cref="ItemDelta.LearnBase"/>) is known to a few percent, so its band is narrow.
+        /// </summary>
+        public double? ShareBand { get; set; }
+        /// <summary>The share was measured (a learned base), not assumed: the texts say so.</summary>
+        public bool ShareMeasured { get; set; }
         /// <summary>Percent of Damage / Health from sources the card does not list (tech tree). They share the additive Damage / Health pool.</summary>
         public double TechDamagePool { get; set; }
         public double TechHealthPool { get; set; }
@@ -59,6 +66,8 @@ namespace AnvilAide.Combat
         public double TotalHealthAfter { get; set; }
         /// <summary>The share of base damage / health assumed for the equipped item.</summary>
         public double AssumedShare { get; set; }
+        /// <summary>The share came from a base measured on Anvil Aide's own Equips, not from the default assumption.</summary>
+        public bool ShareMeasured { get; set; }
         /// <summary>Total Damage divided by the estimated base damage: the "multiplier chain" of the card.</summary>
         public double EstimatedMultiplierChain { get; set; }
         /// <summary>Damage-per-Health fairy bonus (Tira) in percent before and after the swap; 0 when the card has no such fairy.</summary>
@@ -178,8 +187,9 @@ namespace AnvilAide.Combat
             if (options.EquippedShareOfBase.HasValue)
             {
                 share = Math.Max(0.01, Math.Min(1, options.EquippedShareOfBase.Value));
-                lowShare = Math.Max(0.01, share * 0.6);
-                highShare = Math.Min(1, share * 1.5);
+                double band = options.ShareBand.HasValue ? Math.Max(0, Math.Min(0.9, options.ShareBand.Value)) : -1;
+                lowShare = band >= 0 ? Math.Max(0.01, share * (1 - band)) : Math.Max(0.01, share * 0.6);
+                highShare = band >= 0 ? Math.Min(1, share * (1 + band)) : Math.Min(1, share * 1.5);
             }
 
             var assumptions = options.Assumptions ?? new FightAssumptions();
@@ -191,6 +201,7 @@ namespace AnvilAide.Combat
             CardAnalysis after = CardAnalysis.Analyze(central, assumptions, reference);
             result.Hypothetical = central;
             result.AssumedShare = share;
+            result.ShareMeasured = options.EquippedShareOfBase.HasValue && options.ShareMeasured;
             result.Warnings.AddRange(warnings);
 
             double dps = CardAnalysis.PercentChange(before.Dps, after.Dps);
@@ -241,6 +252,52 @@ namespace AnvilAide.Combat
             result.Explanation = Explain(myCard, equipped, candidate, central, result, damagePrimary);
             result.EstimateNote = EstimateSentence(result, damagePrimary);
             return result;
+        }
+
+        // ---------------------------------------------------------------------------------------- learning the base
+
+        /// <summary>How far the measured totals may miss the best fitting share before a measurement is refused (fraction of the total).</summary>
+        public const double LearnFit = 0.015;
+        /// <summary>How far the OTHER total (health after a damage item) may miss the prediction: more means something else changed between the reads.</summary>
+        public const double LearnOtherFit = 0.03;
+
+        /// <summary>
+        /// Measures the base (before every percent bonus) damage or health from one swap Anvil Aide made: the card read before the Equip, the card read after it,
+        /// and the two items. The model (<see cref="Build"/>) is run over every share of base the worn item could supply; the share whose predicted total matches
+        /// the card read after the Equip gives the base (worn primary / share). Returns the base AFTER the swap (the new item in place), or null with
+        /// <paramref name="why"/> when the swap cannot tell it (the primary barely changed, the totals moved more than the swap explains, a weapon kind change).
+        /// </summary>
+        public static double? LearnBase(StatCard before, StatCard after, ItemCard equipped, ItemCard candidate, out string why)
+        {
+            why = null;
+            if (before == null || after == null || equipped == null || candidate == null) { why = "a card or an item is missing"; return null; }
+            if (!(before.TotalDamage > 0) || !(before.TotalHealth > 0) || !(after.TotalDamage > 0) || !(after.TotalHealth > 0)) { why = "a card has no totals"; return null; }
+            bool dmg = string.Equals(equipped.PrimaryStat, "Damage", StringComparison.OrdinalIgnoreCase);
+            bool hp = string.Equals(equipped.PrimaryStat, "Health", StringComparison.OrdinalIgnoreCase);
+            if (!dmg && !hp || !string.Equals(equipped.PrimaryStat, candidate.PrimaryStat, StringComparison.OrdinalIgnoreCase)) { why = "the two items do not share a Damage or Health primary"; return null; }
+            if (equipped.Weapon != WeaponKind.Unknown && candidate.Weapon != WeaponKind.Unknown && equipped.Weapon != candidate.Weapon) { why = "the weapon kind changed"; return null; }
+            string stat = dmg ? "Damage" : "Health";
+            double eqP = Primary(equipped, stat), nwP = Primary(candidate, stat);
+            if (eqP <= 0 || nwP <= 0) { why = "a primary value is missing"; return null; }
+            if (Math.Abs(nwP - eqP) < 0.03 * eqP) { why = "the primary changed too little to measure"; return null; }
+
+            var options = new ItemDeltaOptions();
+            double target = dmg ? after.TotalDamage : after.TotalHealth;
+            double best = -1, bestErr = double.MaxValue;
+            for (double s = 0.005; s <= 1.0000001; s += 0.0025)
+            {
+                StatCard c = Build(before, equipped, candidate, s, options, null, null);
+                double v = dmg ? c.TotalDamage : c.TotalHealth;
+                double err = Math.Abs(v - target) / target;
+                if (err < bestErr) { bestErr = err; best = s; }
+            }
+            if (best < 0 || bestErr > LearnFit) { why = "the " + stat.ToLowerInvariant() + " total moved by more than the swap explains (best fit off by " + (bestErr * 100).ToString("0.#", CultureInfo.InvariantCulture) + "%)"; return null; }
+            if (best <= 0.0051 || best >= 0.9999) { why = "the fit ends at the edge of what a share can be"; return null; }
+            StatCard fit = Build(before, equipped, candidate, best, options, null, null);
+            double otherPred = dmg ? fit.TotalHealth : fit.TotalDamage, otherNow = dmg ? after.TotalHealth : after.TotalDamage;
+            if (Math.Abs(otherPred - otherNow) / otherNow > LearnOtherFit) { why = "the other total changed by more than the swap explains, so something else changed between the reads"; return null; }
+            double baseBefore = eqP / best;
+            return baseBefore - eqP + nwP;
         }
 
         // ---------------------------------------------------------------------------------------- per-line effects
@@ -419,7 +476,9 @@ namespace AnvilAide.Combat
                 tail.Append(" Against the opponents given, your average chance to win goes from ").Append(Num(r.WinProbabilityBefore.Value * 100)).Append("% to ").Append(Num(r.WinProbabilityAfter.Value * 100)).Append("%.");
             lines.Add(tail.ToString());
             if (shown > 1) lines.Add("Each change is measured on its own, so the effects do not add up exactly.");
-            lines.Add("This is an estimate: the card shows totals only, so the item's share of your base " + (damagePrimary ? "damage" : "health") + " is assumed (about " + Num(r.AssumedShare * 100) + "%).");
+            lines.Add(r.ShareMeasured
+                ? "This is an estimate: the item's share of your base " + (damagePrimary ? "damage" : "health") + " (about " + Num(r.AssumedShare * 100) + "%) comes from your base measured on earlier Equips."
+                : "This is an estimate: the card shows totals only, so the item's share of your base " + (damagePrimary ? "damage" : "health") + " is assumed (about " + Num(r.AssumedShare * 100) + "%).");
             return string.Join("\n", lines);
         }
 
@@ -450,6 +509,9 @@ namespace AnvilAide.Combat
             if (Math.Abs(r.SurvivabilityChangeHigh - r.SurvivabilityChangeLow) > 0.05)
                 clauses.Add("survivability could be anywhere from " + ItemDeltaText.Signed(r.SurvivabilityChangeLow) + " to " + ItemDeltaText.Signed(r.SurvivabilityChangeHigh));
             string range = clauses.Count == 0 ? "the result would hardly change" : string.Join(" and ", clauses);
+            if (r.ShareMeasured)
+                return "Estimate: the item you wear now gives about " + Num(r.AssumedShare * 100) + "% of your base " + what + " (measured on earlier Equips); if it gives a little more or less, "
+                    + range + ". Skills are not simulated.";
             return "Estimate: your profile shows totals only, so the item you wear now is assumed to give about " + Num(r.AssumedShare * 100) + "% of your base " + what
                 + "; if it gives more or less, " + range + ". Skills are not simulated.";
         }
