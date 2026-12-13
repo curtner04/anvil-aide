@@ -26,7 +26,7 @@ namespace AnvilAide.App
     {
         static readonly string[] ShellNames =
         {
-            "Logo", "VersionText", "ChangelogButton", "Transfer", "Restart", "StatePill", "StateText", "ActivityText", "StartStop", "Play30", "Play60", "Play120",
+            "Logo", "VersionText", "ChangelogButton", "Transfer", "Restart", "CloseGame", "ExitApp", "StatePill", "StateText", "ActivityText", "StartStop", "Play30", "Play60", "Play120",
             "ResumeButton", "Banner", "BannerText", "BannerTeach", "BannerResume", "Tabs", "TabDashboard", "TabResearch", "TabPvp", "TabGear", "TabPets", "TabMounts", "TabClan", "TabWar", "TabTeach", "TabPhone", "TabSettings", "TabLog",
             "EngineError", "EngineErrorText", "EngineErrorDetail", "EngineErrorCopy", "EngineErrorRestart", "Status"
         };
@@ -483,6 +483,14 @@ namespace AnvilAide.App
                     check(idle.IsCompleted && idle.Result, "the idle guard passes when nothing is busy (" + mode + ")");
                     check(!host.GetStatus().Running, "the idle guard stopped the engine first (" + mode + ")");
                     check(((Button)w.Window.FindName("Restart")).IsEnabled && ((Button)w.Window.FindName("Transfer")).IsEnabled, "Restart and Export / import are enabled again after the guard (" + mode + ")");
+
+                    // The header's Close game follows the instance state like the Dashboard's Close.
+                    host.Execute(RemoteCommands.CloseInstance, new Dictionary<string, object>());
+                    w.Refresh(false); Pump(50);
+                    check(!((Button)w.Window.FindName("CloseGame")).IsEnabled, "Close game is off while the instance is closed (" + mode + ")");
+                    host.Execute(RemoteCommands.OpenInstance, new Dictionary<string, object>());
+                    w.Refresh(false); Pump(50);
+                    check(((Button)w.Window.FindName("CloseGame")).IsEnabled && ((Button)w.Window.FindName("ExitApp")).IsEnabled, "Close game and Exit are usable while the instance is open (" + mode + ")");
 
                     w.ForceClose();
                     host.Dispose();

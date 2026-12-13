@@ -74,7 +74,7 @@ namespace AnvilAide.Tasks
             {
                 // Stopped somewhere on the way: when that is a clan page (a failed tab tap, a refusal), try to leave it through its X.
                 // (The clan page opens on the tab used last, so after the Clan war task it opens on War: its popups are left the same way.)
-                if (nav.Screen == ScreenId.ClanMembers || nav.Screen == ScreenId.ClanOtherTab || nav.Screen == ScreenId.ClanJoin
+                if (nav.Screen == ScreenId.ClanMembers || nav.Screen == ScreenId.ClanOtherTab || nav.Screen == ScreenId.ClanRallies || nav.Screen == ScreenId.ClanJoin
                     || nav.Screen == ScreenId.ClanWar || nav.Screen == ScreenId.WarResults || nav.Screen == ScreenId.WarDay || nav.Screen == ScreenId.WarRewards) BattleSupport.TryHome(ctx, Id);
                 return TaskHelpers.NavFailure(ctx, nav, "the clan member list");
             }

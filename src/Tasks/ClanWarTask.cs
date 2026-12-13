@@ -88,7 +88,7 @@ namespace AnvilAide.Tasks
             }
             if (!nav.Arrived)
             {
-                bool onClanPage = nav.Screen == ScreenId.ClanMembers || nav.Screen == ScreenId.ClanOtherTab || nav.Screen == ScreenId.ClanWar || nav.Screen == ScreenId.ClanJoin
+                bool onClanPage = nav.Screen == ScreenId.ClanMembers || nav.Screen == ScreenId.ClanOtherTab || nav.Screen == ScreenId.ClanRallies || nav.Screen == ScreenId.ClanWar || nav.Screen == ScreenId.ClanJoin
                     || nav.Screen == ScreenId.WarResults || nav.Screen == ScreenId.WarDay || nav.Screen == ScreenId.WarRewards;
                 bool noWar = looksLikeNoWar(nav);
                 if (onClanPage) LeaveToHome(ctx);

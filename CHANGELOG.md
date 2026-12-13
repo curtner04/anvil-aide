@@ -1,5 +1,49 @@
 # Anvil Aide changelog
 
+## 0.6.18 - 2026-12-07
+
+- **Fixed: A forged item could wait for you for hours with "the own stat card is older than 7 hours".** When a forged item could not be
+  decided because your stats needed reading again (after an Equip, or once the card was old), My stats could not run while the item's
+  popup was on screen, so the card never got fresher and the item waited all night. Anvil Aide now closes and restarts the game once (no
+  tap; the game keeps the item waiting on the anvil), reads My stats, and then decides the item on the fresh card. If the item is still
+  left for you after that, it is not restarted again for 3 hours.
+
+## 0.6.17 - 2026-12-06
+
+- **Fixed: The forge upgrade could stop with "the crown balance in the panel was not read".** The crown balance in the forge level panel
+  sits on the white panel, and its 7 was sometimes read as a 1 ("726k" as "126k"). The check that tells a printed 7 from a 1 mistook the
+  white around the balance for its digits and could not run, so the two readings disagreed and nothing was pressed. It now looks only at
+  the digits on the dark balance pill, drops the misread, and the Tier Up is checked against your crowns again.
+
+## 0.6.16 - 2026-12-04
+
+- **New: Close game and Exit buttons in the header.** Next to Changelog, Export / import and Restart, **Close game** closes the game's
+  BlueStacks instance (only the one chosen in Settings, after the same question as the Dashboard's Close) and **Exit** closes Anvil Aide.
+  Both let a running task finish first; Exit leaves the game running.
+
+## 0.6.15 - 2026-12-04
+
+- **Fixed: Rallies could be missed for up to 10 minutes.** When the rally task's half-hourly look was less than 10 minutes away, the watch on
+  Home ignored the rally icon and waited for that look. Now the icon brings the task forward at once, whenever it shows.
+
+## 0.6.14 - 2026-12-03
+
+- **New: the War clutch secures a narrow lead.** The War clutch card has **Secure a lead under** (10% by default, 0 turns it off). When we
+  are ahead by less than that in the last minutes of a war day, the clutch adds points (merges and skill upgrades first, then summons) until
+  we are that far ahead, using what you have even if it can't get all the way there. A bigger lead is left alone.
+- **Changed:** after acting, the clutch reads the score again and, if we are still behind or under the cushion and time and stock remain,
+  goes once more (three passes at most), because the other clan keeps scoring too.
+
+## 0.6.13 - 2026-12-03
+
+- **New: Rallies.** When the rally icon (the people with the lightning bolt and a red dot) shows in Home's left column, Anvil Aide opens the
+  clan's Rallies, presses **Collect All** (or each **Collect**), **Dismisses** finished rallies, then **Joins** the open rally with the least
+  time left. Only one rally can be joined at a time, so nothing is joined while you are in one. It watches for the icon every few seconds
+  while idle and between the tasks of a round (never in the middle of one, so a mount or pet swap is not interrupted), and it comes back the
+  moment your joined rally ends to dismiss it, so you are free for the next one. It has its own card on the Dashboard (on by default; it
+  spends nothing), with a switch to only collect and dismiss.
+  With "close between rounds" on, looking for rallies never reopens BlueStacks by itself; it checks in the rounds that happen anyway.
+
 ## 0.6.12 - 2026-12-03
 
 - **Changed: the War clutch card has every war clutch setting.** Under the timing it now has a **MOUNTS** part (summon mounts, mount

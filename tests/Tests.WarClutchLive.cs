@@ -116,6 +116,25 @@ static partial class Tests
     // ================================================================ the mount summon actor on the live sequence
 
     /// <summary>The three live summons: popup (146 keys), reveal, popup (99), reveal, popup (52), reveal, popup (5, grey). Each Summon and each dismiss moves on.</summary>
+    /// <summary>A clutch actor without a screen: <see cref="Left"/> in stock, at most <see cref="PerCall"/> done a call.</summary>
+    sealed class FakeClutchActor : IClutchActor
+    {
+        public string KindName;
+        public int Left, PerCall = int.MaxValue, Calls, Done;
+        public Action<int> OnDo;
+        public string Kind { get { return KindName; } }
+        public int Stock(TaskContext ctx, out string note) { note = null; return Left; }
+        public int Do(TaskContext ctx, int count, out string note)
+        {
+            Calls++;
+            int n = Math.Min(Math.Min(count, Left), PerCall);
+            Left -= n; Done += n;
+            if (OnDo != null) OnDo(n);
+            note = n < count ? "fake" : null;
+            return n;
+        }
+    }
+
     static CoreEnv NewSummonWorld(Action<AutomationSettings> tweak = null, string afterSummon = null)
     {
         string[] popups = { "W49:02-mounts-popup.png", "W49:05-after-dismiss1-01.png", "W49:08-after-dismiss2.png", "W49:11-after-dismiss3.png" };
@@ -215,7 +234,8 @@ static partial class Tests
         // the whole task: day 2 (Summon Mount +600, Merge Mount +600), behind by 1,000 with 8 minutes left: 1,101 needed, so two summons; merges are off
         // (Auto lock is off) and never counted anyway
         {
-            CoreEnv env = NewSummonWorld();
+            // the cushion off (0.6.14): 200 ahead afterwards is the end of it here; the cushion's passes are tested in WarClutchPlan
+            CoreEnv env = NewSummonWorld(s => s.WarClutch.SecureLeadPercent = 0);
             var actions = new List<ClanWarAction> { new ClanWarAction { Name = "Summon Mount", Points = 600 }, new ClanWarAction { Name = "Merge Mount", Points = 600 },
                 new ClanWarAction { Name = "Spend 1 Gem on Forge", Points = 50, Gem = true } };
             int reads = 0;
@@ -251,6 +271,54 @@ static partial class Tests
             env.Ctx.Knowledge.ClanWar = new ClanWarSnapshot { InWar = true, Day = 2, ReadUtc = env.Sim.Clock.Now, DayEndsUtc = env.Sim.Clock.Now.AddMinutes(8), TodayActions = actions };
             TaskOutcome o = task.Run(env.Ctx);
             Check(!env.Taps.Contains("Mounts.Summon") && o.Summary.Contains("nothing is spent"), "War clutch: a gap the keys cannot close spends nothing (" + o.Status + ": " + o.Summary + ")");
+        }
+
+        // 0.6.14: barely ahead, the clutch secures the lead, and passes again (at most three) while the rival keeps scoring. A fake merge actor that
+        // gets through 5 merges a call, so each pass leaves stock for the next.
+        {
+            CoreEnv env = NewSummonWorld(s => { s.WarClutch.SecureLeadPercent = 5; s.Mounts.AutoLock = true; s.Mounts.WarClutchSummon = false; });
+            var actions = new List<ClanWarAction> { new ClanWarAction { Name = "Merge Mount", Points = 600 } };
+            var merges = new FakeClutchActor { KindName = ClutchKinds.MountMerge, Left = 30, PerCall = 5 };
+            long ours = 1000500, theirs = 1000000;
+            int reads = 0;
+            var task = new WarClutchTask();
+            task.Actors = new Dictionary<string, IClutchActor> { { ClutchKinds.MountMerge, merges } };
+            merges.OnDo = n => ours += 600L * n;
+            task.ReadWar = ctx =>
+            {
+                reads++;
+                theirs += reads > 1 ? 3000 : 0;
+                var w = new ClanWarSnapshot { InWar = true, Day = 2, ReadUtc = TaskHelpers.Now(ctx), DayEndsUtc = TaskHelpers.Now(ctx).AddMinutes(8), TodayActions = actions };
+                w.Ours.Score = ours; w.Theirs.Score = theirs;
+                ctx.Knowledge.ClanWar = w;
+                return TaskOutcome.Done("read");
+            };
+            env.Ctx.Knowledge.ClanWar = new ClanWarSnapshot { InWar = true, Day = 2, ReadUtc = env.Sim.Clock.Now, DayEndsUtc = env.Sim.Clock.Now.AddMinutes(8), TodayActions = actions };
+            TaskOutcome o = task.Run(env.Ctx);
+            Check(o.Status == TaskStatus.Done && merges.Calls == WarClutchTask.MaxPasses && merges.Done == 15 && reads == 1 + WarClutchTask.MaxPasses
+                && o.Summary.Contains("ahead by 500") && o.Summary.Contains("5 mount merges of 30"),
+                "War clutch: 500 ahead, under a 5% cushion: merges, reads again, and passes three times at most (" + o.Summary + "; calls " + merges.Calls + ", reads " + reads + ")");
+            Check(env.Logs.Any(l => l.Contains("pass 3") && l.Contains("cushion")), "...each pass is logged with its reason");
+            TasksSafe("War clutch secure", env);
+        }
+
+        // ...and a lead over the cushion does nothing at all
+        {
+            CoreEnv env = NewSummonWorld(s => { s.WarClutch.SecureLeadPercent = 5; s.Mounts.AutoLock = true; });
+            var actions = new List<ClanWarAction> { new ClanWarAction { Name = "Merge Mount", Points = 600 } };
+            var merges = new FakeClutchActor { KindName = ClutchKinds.MountMerge, Left = 30, PerCall = 5 };
+            var task = new WarClutchTask();
+            task.Actors = new Dictionary<string, IClutchActor> { { ClutchKinds.MountMerge, merges } };
+            task.ReadWar = ctx =>
+            {
+                var w = new ClanWarSnapshot { InWar = true, Day = 2, ReadUtc = TaskHelpers.Now(ctx), DayEndsUtc = TaskHelpers.Now(ctx).AddMinutes(8), TodayActions = actions };
+                w.Ours.Score = 1100000; w.Theirs.Score = 1000000;
+                ctx.Knowledge.ClanWar = w;
+                return TaskOutcome.Done("read");
+            };
+            env.Ctx.Knowledge.ClanWar = new ClanWarSnapshot { InWar = true, Day = 2, ReadUtc = env.Sim.Clock.Now, DayEndsUtc = env.Sim.Clock.Now.AddMinutes(8), TodayActions = actions };
+            TaskOutcome o = task.Run(env.Ctx);
+            Check(merges.Calls == 0 && env.Taps.Length == 0 && o.Summary.Contains("we lead"), "War clutch: 10% ahead with a 5% cushion does nothing (" + o.Summary + ")");
         }
 
         // TaskHelpers.Finishing: ignores the stop request, but only for its time limit

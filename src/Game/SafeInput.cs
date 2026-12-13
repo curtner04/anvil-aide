@@ -492,6 +492,43 @@ namespace AnvilAide.Game
             }
         }
 
+        /// <summary>
+        /// Closes the game and starts it again, ONLY while it is in the foreground under a forged-item popup (0.6.18). No tap: the popup's
+        /// Sell and Equip are never pressed. The game keeps an undecided item waiting on the anvil when it closes (live 2026-11-11, a crash
+        /// mid Auto Forge run), so this lets My stats read the own card while an item waits for it. Anything else on screen is refused.
+        /// </summary>
+        public InputResult RestartGame(string task = null)
+        {
+            InputResult result;
+            lock (gate) result = RestartGameLocked(task);
+            RaiseEvents();
+            return result;
+        }
+
+        InputResult RestartGameLocked(string task)
+        {
+            const string action = "restart game";
+            InputResult r = Begin(action, task);
+            if (r != null) return r;
+            Frame frame; Classification c;
+            try
+            {
+                frame = Grab();
+                c = classifier.Classify(frame);
+                if (c.Id != ScreenId.ForgedItem) return Refuse(frame, c, Refusal.WrongScreen, "the game is restarted only under a forged-item popup (the screen shows " + c.Id + ")", action, task, false);
+                if (c.Confidence < ScreenClassifier.Trusted) return Refuse(frame, c, Refusal.LowConfidence, "the forged-item popup is not recognised with confidence", action, task, false);
+                if (!device.IsGameForeground()) return Refuse(frame, c, Refusal.WrongScreen, "the game is not in the foreground", action, task, false);
+            }
+            catch (DeviceException ex) { return Refuse(null, null, Refusal.DeviceError, ex.Message, action, task, false); }
+            try
+            {
+                if (!DryRun) { device.StopGame(); device.LaunchGame(); }
+            }
+            catch (DeviceException ex) { return Refuse(frame, c, Refusal.DeviceError, ex.Message, action, task, false); }
+            Record("restart", "game", c.Id, 0, 0, 0, 0, 0, task);
+            return new InputResult { Action = action, Sent = !DryRun, Classification = c, Frame = frame };
+        }
+
         // ================================================================ internals
 
         InputResult Begin(string action, string task)

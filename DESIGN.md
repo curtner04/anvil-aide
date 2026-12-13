@@ -435,7 +435,8 @@ Everything the owner-specific is a setting. Public downloads (GitHub `anvil-aide
 source (`anvil-aide`). README states plainly that the game's ToS bans bots; use at own risk.
 
 ## 14. Standards compliance
-Restart (header, idle-guarded), version in `src\App\Release.cs` + `CHANGELOG.md` (ISO dates),
+Restart (header, idle-guarded), Close game and Exit beside it in the header (Close game = the Dashboard's confirmed `closeInstance` for the instance
+chosen in Settings, off while it is known closed; Exit = the same `RequestExit` as the tray's Exit, letting a running task finish), version in `src\App\Release.cs` + `CHANGELOG.md` (ISO dates),
 `--version`, `--changelog`, single instance, Export/Import via the shared Configuration Transfer
 helper (AA profile: `%LOCALAPPDATA%\Anvil Aide\data`, required `settings.json`, process guard
 `Anvil Aide.exe`), queue enrollment (`projects.json`, `Build-Installers.ps1` recipe, Inno id,
@@ -777,6 +778,11 @@ that keeps me strong." The dashboard's forge switch therefore became two chores,
     current item. A forged-item popup at round start goes to the Forge task with `PopupOnly` (no anvil loop, no schedule change,
     skipped while parked). `TaskOutcome.LeftForUser` puts "A forged item waits for you: ..." in the banner, pushes once per item,
     keeps BlueStacks open, and an unchanged left popup is not decided or recorded again; the banner clears when Home is reached.
+    A popup left only because the own card is not a fresh read (estimate, too old, power changed: `TaskOutcome.LeftForStats`)
+    ends the round with `SafeInput.RestartGame` (0.6.18): only under a trusted forged-item popup with the game in front, no tap,
+    `am force-stop` then launch. The game keeps the undecided item waiting on the anvil, so the next round reaches Home, My stats
+    (expedited) reads the card, and the forge task opens and decides the item. Not with My stats off, paused, on hold, in a dry
+    run, or within 3 hours of the last such restart.
     My stats is expedited after an Equip only when that run made the card an estimate. A chore switched on in Settings is made due.
     Settings number boxes accept grouping separators and k/m/b suffixes and refuse ambiguous input.
 
@@ -1322,6 +1328,12 @@ mounts/pets/skill would get us over the hump, and if so, do it all in the last f
 - **What** (`WarClutchTask`): `ClanWarTask { Quick = true }` reads the header and today's actions only. When we are behind, each offered kind's actor
   (`IClutchActor`) says its stock; `WarClutchPlan.Decide` acts only when the stock beats gap + 1 + margin, best points per action first (ties:
   `ClutchKinds.Preference`, free things first), stopping as soon as the need is met. Then the steps run, the game goes Home and the War tab is read again.
+- **Securing a lead** (0.6.14; the owner, 2026-12-04: "some sort of 'we are barely winning, let's secure it' option"): `SecureLeadPercent` (10, 0 = off,
+  0..200; card: "Secure a lead under"). When we are level or ahead by less than that percent of their score (`WarClutchPlan.UnderCushion`), `Decide`
+  aims at `theirs + ceil(theirs * p / 100) + 1` and, unlike a losing day, acts with whatever the stock has even when it falls short (same step
+  order). A lead at or over the cushion: "We lead by X: safe." The losing case is unchanged. After a pass, when the re-read still shows us behind or
+  under the cushion, more than `LastStart` is left and the pass did something, the task takes stock and decides again, at most `MaxPasses` (3) times,
+  because the rival keeps scoring.
 - **Actors** (`ClutchActors.All`): mount and skill summons, pet and mount merges (0.6.9: mounts) and skill upgrades (0.6.9) all act.
   `NotYetActor` (stock -1, "not known", no tap) is kept for a kind that may be seen later but is no longer used.
   - **Summons** (`SummonActor<T>`: `MountSummonActor` on the Mounts popup, `SkillSummonActor` on the Skills tab). The row is read by
@@ -1382,3 +1394,38 @@ wall of text that 0% of people are going to read".
   first (`ScanCard.LockedLines`), then the cards Auto lock could not lock. The Your mounts / Your pets tables still mark each locked card.
 - **UI**: `App.ScanHeader`, shared by `PetsPage` and `MountsPage`.
 - **Tests**: `tests\Tests.Mounts.cs` `ScanCard` (pure), and `AutoLockTask` checks the summary carries the count, not the list.
+
+## 38. Clan rallies (0.6.13)
+
+The owner, 2026-12-03: "Can we have AA auto help with rallies, too? If it detects the icon ... it can click it to bring up [the Rallies list]. ... I have
+to hit Dismiss before I can join the other rally. When the rally is finished it should dismiss it", "it can hit the collect all button if it's present,
+too", "I can only join one rally at a time. So prefer ones with lower timers", and "The time between clicking the rally icon from the home screen and
+pressing join could be faster. And the time between it completing and clicking dismiss could be faster, too". Captured live with his OK on 2026-12-03
+12:51..12:53 (`research\live-w49\rally`, README there): one rally joined, finished (Success!), collected and dismissed.
+
+- **Home icon** (`Readers.HomeRallyIcon`): in Home's left column of event icons (live under the tech-race icon, centre about 82,571), found anywhere in
+  x 0..300, y 250..940 by its red dot (a strong-red blob 15..34 px across) with the people under it (at least 500 white, 300 grey, 30 orange pixels in
+  the 85x85 box below-left of the dot; the offline hammer's dot has about 32 white). The tap follows the icon (`Catalog.Home.RallyIcon`, re-found within 20 px).
+  The icon without its dot is not acted on.
+- **Screen** (`ScreenId.ClanRallies`, appended): the clan page with Missions selected, the Missions | Rallies switch on Rallies, the red back arrow,
+  white margins and the title (`ScreenClassifier.RalliesPage`). The clan page now opens on it after a rally run, so the Members and War tabs and the
+  clan X belong to it as to `ClanOtherTab`, and the navigator, Clan activity and Clan war treat it as a clan page.
+- **Buttons** (`Readers.Rallies`): card and reward buttons are found in the column x 740..960 as blue (or red) faces 50..130 px tall and 130..210 wide,
+  joined across their white word; Collect All by its solid blue top and bottom edges at the top right. Kinds come from OCR: Collect, Dismiss, Join
+  (whole word, one slip in the long ones); red is Leave (this player is in that rally). A Join's or Leave's time left is read from its card's
+  "Rallying... 2m 46s" line (156..120 px above the button). Without OCR every blue button is Unknown and nothing is pressed.
+- **Task** (`Tasks.RallyTask`, id `rallies`, second in the priority order after the war clutch, on by default, "Join open rallies" on by default):
+  from Home taps the icon and waits for the list, then one tap at a time, re-reading after each: Collect All, else each Collect, else each Dismiss, else
+  (no Leave anywhere) the Join with the least time left (unread timers last). The same button still there after its tap is never pressed again. It leaves
+  by the clan X. Joined: it comes back when the joined rally's timer ends plus 2 s (60 s when unread); when the icon has not lit yet then, it looks again
+  every 5 s for 2 minutes. Not joined: 30 minutes. These deadlines carry `TaskOutcome.NoRandomWait` (no random wait, a 5 s floor instead of 60 s). The 30-minute look with nothing joined is also `TaskOutcome.WatchOnly`: it is not the next round's deadline, never reopens BlueStacks and never keeps it open between rounds (`Scheduler.NextDeadline`, `DueTasks(..., instanceOpen)`), because each reopen can sign the owner out on his phone; it runs in the next round that happens.
+- **Watching for the icon** (`EngineHost.CheckHomeRally`): the passive watch (every 3 s while idle) makes the task due at once; a round checks Home
+  at its start (the task goes first) and after every task (`RallyBetweenTasks`: the task goes next, or runs again). Never inside a task, so a mount or
+  pet swap is not interrupted. Not within 60 s of the task's last run, not while parked, and not when the task comes back by itself within 10 minutes
+  (a joined rally ending) (`EngineHost.RallyTriggerAllowed`). The 30-minute watch-only look never holds it back (0.6.15: before, the icon was ignored
+  for the last 10 minutes before that look, and the owner saw a rally sit unjoined). `TaskSlot.WatchOnly` is saved in state.json (`watch.<id>`).
+- **Safety**: on `ClanRallies` everything above the clan tab bar is forbidden except the button column and the Collect All corner; every tap there needs
+  the blue face on the fresh frame and its word. Leave, the info "i", the replay icon, the back arrow and the switch are never pressed. The page has no
+  currency bar, so the global `GemBalance` zone (the top-right corner on every other screen) is not applied to it; the pink gem check still runs.
+- **Tests**: `tests\Tests.Rally.cs` (`RallyScreenTests`: screens, icon, faces, words with a frame-keyed recogniser, taps and zones; `RallyTaskTests`:
+  the task in a coordinate-driven sim over the six captures, the trigger rule and the scheduler's NoRandomWait).

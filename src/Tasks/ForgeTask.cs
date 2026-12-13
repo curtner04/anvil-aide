@@ -104,6 +104,8 @@ namespace AnvilAide.Tasks
             public string EquippedText, LeftText;
             /// <summary>"item: reason" for a popup that stays on screen for the user (becomes TaskOutcome.LeftForUser).</summary>
             public string LeftForUser;
+            /// <summary>The popup was left while the own card was not a fresh, complete read (becomes TaskOutcome.LeftForStats).</summary>
+            public bool LeftForStats;
             /// <summary>The popup was already left earlier and nothing has changed: nothing was decided or recorded this time.</summary>
             public bool Waiting;
             /// <summary>Hammers believed left (null until the count was read).</summary>
@@ -253,7 +255,7 @@ namespace AnvilAide.Tasks
             TaskOutcome outcome = RunItems(ctx, st);
             // A popup that was left on screen: the engine shows it, pushes it once, keeps BlueStacks open and does not run more tasks in this round.
             // (A dry run leaves nothing for the user: its tap was never sent.)
-            if (outcome != null && st.LeftForUser != null && !st.DryRun) { outcome.LeftForUser = st.LeftForUser; outcome.StopRound = true; }
+            if (outcome != null && st.LeftForUser != null && !st.DryRun) { outcome.LeftForUser = st.LeftForUser; outcome.LeftForStats = st.LeftForStats; outcome.StopRound = true; }
             return outcome;
         }
 
@@ -452,6 +454,7 @@ namespace AnvilAide.Tasks
                 st.Waiting = true;
                 st.LeftText = itemName + " (" + Trim(earlier) + ")";
                 st.LeftForUser = itemName + ": " + Trim(earlier);
+                st.LeftForStats = OwnCardNeeded(ctx) != null || (earlier ?? "").Contains(PowerChangedText);
                 return StepEnd.Left;
             }
 
@@ -493,6 +496,9 @@ namespace AnvilAide.Tasks
                 st.Handled++;
                 st.LeftText = itemName + " (" + Trim(whyNot) + ")";
                 st.LeftForUser = itemName + ": " + Trim(whyNot);
+                // a fresh My stats read may decide it (the estimate an Equip left, a stale card, a changed power); not a guard the user switched off, a
+                // popup that was not read, or a swap Anvil Aide did not make
+                st.LeftForStats = lasting && swapWhy == null && readable && info.Confidence >= 1 && (OwnCardNeeded(ctx) != null || whyNot == PowerChangedText);
                 ctx.Info(BattleGear.Describe(gear) + " Left for you: " + Trim(whyNot) + ".");
                 return StepEnd.Left;
             }
@@ -777,7 +783,7 @@ namespace AnvilAide.Tasks
             if (string.Equals(own.Source, "hypothetical", StringComparison.OrdinalIgnoreCase)) return "the own stat card is only an estimate since the last Equip";
             if (!own.Complete) return "the own stat card was not read completely";
             // The engine saw the power on Home change (new gear since My stats read the card): the card's totals say nothing about the gear now worn.
-            if (ctx.Knowledge.OwnCardStaleSinceUtc != null) return "your power changed since My stats was read";
+            if (ctx.Knowledge.OwnCardStaleSinceUtc != null) return PowerChangedText;
             return null;
         }
 
@@ -801,8 +807,10 @@ namespace AnvilAide.Tasks
                 double? second = PowerReader(again, ctx.Ocr);
                 if (second.HasValue && !PowerDiffers(second.Value, own.Power)) return null;
             }
-            return "your power changed since My stats was read";
+            return PowerChangedText;
         }
+
+        const string PowerChangedText = "your power changed since My stats was read";
 
         static bool PowerDiffers(double plate, double ownPower) { return Math.Abs(plate - ownPower) / ownPower > PowerTolerance; }
 

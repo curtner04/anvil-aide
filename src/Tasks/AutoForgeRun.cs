@@ -48,9 +48,6 @@ namespace AnvilAide.Tasks
         /// <summary>Why the last run ended ("the crown goal was reached", "the hammer reserve was reached", ...).</summary>
         public string StopReason;
         public bool GoalReached, ReserveReached, LimitReached, TimeUp, Stopped, Unreadable;
-        /// <summary>The pass ended (or did not start) only because the hammer count on Home could not be read: a passing hiccup (a slow capture, a coin over the
-        /// count), not a limit. The caller may look again soon instead of waiting (live 2026-12-11 20:57: one unread count after a stack sort parked the forge upgrade 20 minutes).</summary>
-        public bool HammersUnread;
         public int Runs;
         public double? HammersBefore, HammersAfter, CrownsBefore, CrownsAfter;
         /// <summary>Hammers used (the count before the first Start minus the count after the last stop; the last reading that could be trusted).</summary>
@@ -225,7 +222,6 @@ namespace AnvilAide.Tasks
             {
                 res.NotStarted = true;
                 res.WhyNot = c.ItemWaiting ? "a forged item is waiting on the anvil, so the hammer count is hidden (and hammers that cannot be counted are not spent)" : "the hammer count could not be read, and hammers that cannot be counted are not spent";
-                res.HammersUnread = !c.ItemWaiting;
                 return;
             }
             double? crowns = ReadCrowns(ctx, home);
@@ -236,8 +232,6 @@ namespace AnvilAide.Tasks
             if (spec.StopAtCrowns.HasValue && crowns.Value >= spec.StopAtCrowns.Value) { res.GoalReached = true; res.StopReason = "the crowns already cover the goal"; return; }
 
             DateTime began = ctx.Clock.UtcNow;
-            // The highest the count can be now: the last whole reading that was believed, and when. A count read on Home later is checked against it.
-            double ceiling = hammers.Value; DateTime ceilingAt = began;
             double usedSoFar = 0;
             int stackRetries = 0;
             for (int run = 0; ; run++)
@@ -264,22 +258,12 @@ namespace AnvilAide.Tasks
                         if (res.Runs > 0) res.StopReason = why; else { res.NotStarted = true; res.WhyNot = why; }
                         return;
                     }
-                    // The count after the sort is checked like the one after a run (live 2026-12-11 20:54/20:55: 11,798 then "12,512" (up) then "2,313" (a lost leading 1)
-                    // were taken as they were). A reading that is not believable is read again; if it stays so, the last believed figure (a lower bound) is kept.
-                    bool unbelievable;
-                    double? h3 = ReadHammersNear(ctx, sh, ceiling, ceilingAt, out unbelievable);
-                    if (!h3.HasValue && !unbelievable)
+                    double? h3 = ReadHammers(ctx, sh);
+                    if (!h3.HasValue)
                     {
                         const string why = "the hammer count could not be read after the stack was sorted, and hammers that cannot be counted are not spent";
-                        res.HammersUnread = true;
                         if (res.Runs > 0) res.StopReason = why; else { res.NotStarted = true; res.WhyNot = why; }
                         return;
-                    }
-                    if (h3.HasValue) { ceiling = h3.Value; ceilingAt = ctx.Clock.UtcNow; }
-                    else
-                    {
-                        ctx.Info("The hammer count read after the stack was sorted is not believable (it rose, or fell faster than the game forges); going on with at least " + hammers.Value.ToString("N0", CultureInfo.InvariantCulture) + ".");
-                        h3 = hammers; res.HammersEstimated = true;
                     }
                     hammers = h3; res.HammersAfter = h3;
                     if (res.HammersBefore.HasValue) res.HammersUsed = (int)Math.Max(0, res.HammersBefore.Value - h3.Value);
@@ -315,8 +299,8 @@ namespace AnvilAide.Tasks
                 }
                 // the count on Home is believed when it is not above the last believed one and does not fall faster than anything the game does
                 if (closed) { last = Math.Max(0, w.Believed); res.HammersEstimated = true; }   // the launcher shows no count: the last whole reading is the best figure there is
-                else if (h2.HasValue && h2.Value <= w.Believed && w.Believed - h2.Value <= MaxRate * secs + 300) { last = h2.Value; res.HammersEstimated = false; ceiling = h2.Value; ceilingAt = ctx.Clock.UtcNow; }
-                else { res.HammersEstimated = true; ceiling = w.Believed + w.Batch; ceilingAt = w.HammersAt; }
+                else if (h2.HasValue && h2.Value <= w.Believed && w.Believed - h2.Value <= MaxRate * secs + 300) { last = h2.Value; res.HammersEstimated = false; }
+                else res.HammersEstimated = true;
                 usedSoFar += Math.Max(0, w.StartHammers - last);
                 hammers = last; res.HammersAfter = last;
                 if (c2.HasValue && (!crowns.HasValue || c2.Value >= crowns.Value * 0.5)) crowns = c2; else if (w.CrownsLow.HasValue) crowns = w.CrownsLow;
@@ -883,40 +867,6 @@ namespace AnvilAide.Tasks
         }
 
         // ================================================================ reads and reports
-
-        /// <summary>Extra hammers a later count may show above the ceiling: offline rewards and the batch the believed count was lowered by (live: about 44 an hour).</summary>
-        internal const double CeilingSlack = 2 * DefaultBatch + 100;
-        /// <summary>Fresh looks taken when a count on Home is not believable.</summary>
-        internal const int RecheckLooks = 3;
-
-        /// <summary>
-        /// A count on Home is believable when it is not above <paramref name="ceiling"/> (the last believed whole reading, plus <see cref="CeilingSlack"/>) and has not
-        /// fallen faster than anything the game does (<see cref="MaxRate"/>) since then.
-        /// </summary>
-        internal static bool Believable(double reading, double ceiling, double secondsSince)
-        {
-            return reading >= 0 && reading <= ceiling + CeilingSlack && ceiling - reading <= MaxRate * Math.Max(0, secondsSince) + 300;
-        }
-
-        /// <summary>
-        /// Reads the count on Home and checks it (<see cref="Believable"/>), with up to <see cref="RecheckLooks"/> fresh looks a moment apart when it cannot be read or is not
-        /// believable. Null with <paramref name="unbelievable"/> false: nothing was read; with it true: only readings that are not believable.
-        /// </summary>
-        double? ReadHammersNear(TaskContext ctx, Frame home, double ceiling, DateTime ceilingAt, out bool unbelievable)
-        {
-            unbelievable = false;
-            Frame f = home;
-            for (int look = 0; look < RecheckLooks; look++)
-            {
-                if (look > 0) { ctx.Sleep(1500); f = ctx.Input.Capture(); }
-                double? h = ReadHammers(ctx, f, look == 0 ? 6 : 3);
-                if (!h.HasValue) continue;
-                if (Believable(h.Value, ceiling, (ctx.Clock.UtcNow - ceilingAt).TotalSeconds)) { unbelievable = false; return h; }
-                unbelievable = true;
-                ctx.Info("The hammer count on Home reads " + h.Value.ToString("N0", CultureInfo.InvariantCulture) + ", which is not believable after " + ceiling.ToString("N0", CultureInfo.InvariantCulture) + "; reading it again.");
-            }
-            return null;
-        }
 
         double? ReadHammers(TaskContext ctx, Frame home, int tries = 6)
         {

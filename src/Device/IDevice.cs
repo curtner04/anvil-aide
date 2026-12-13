@@ -42,6 +42,9 @@ namespace AnvilAide.Device
 
         /// <summary>Starts the game (like tapping its launcher icon).</summary>
         void LaunchGame();
+
+        /// <summary>Closes the game (`am force-stop`, like the game crashing): an undecided forged item stays waiting on the anvil. Only SafeInput.RestartGame calls it.</summary>
+        void StopGame();
     }
 
 }

@@ -217,7 +217,7 @@
  <Grid Margin="20,14,20,10">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 
-  <!-- Identity on the left; version/changelog, configuration transfer and Restart on the right. -->
+  <!-- Identity on the left; version/changelog, configuration transfer, Restart, Close game and Exit on the right. -->
   <Grid Margin="0,0,0,12">
    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
    <StackPanel Orientation="Horizontal">
@@ -230,7 +230,9 @@
    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
     <Button x:Name="ChangelogButton" Content="Changelog" Style="{StaticResource Ghost}" Margin="0,0,8,0" ToolTip="Show the version history"/>
     <Button x:Name="Transfer" Content="Export / import" Style="{StaticResource Ghost}" Margin="0,0,8,0" ToolTip="Export or import configuration: move settings and data to another PC or restore them"/>
-    <Button x:Name="Restart" Content="Restart" Style="{StaticResource Ghost}" ToolTip="Save settings and relaunch the current build. Waits for a running task to finish first."/>
+    <Button x:Name="Restart" Content="Restart" Style="{StaticResource Ghost}" Margin="0,0,8,0" ToolTip="Save settings and relaunch the current build. Waits for a running task to finish first."/>
+    <Button x:Name="CloseGame" Content="Close game" Style="{StaticResource Ghost}" Margin="0,0,8,0" ToolTip="Close the game's BlueStacks instance (only the one chosen in Settings). A running task finishes first."/>
+    <Button x:Name="ExitApp" Content="Exit" Style="{StaticResource Ghost}" ToolTip="Save settings and close Anvil Aide. Waits for a running task to finish first. The game keeps running."/>
    </StackPanel>
   </Grid>
 

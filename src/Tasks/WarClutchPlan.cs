@@ -113,14 +113,31 @@ namespace AnvilAide.Tasks
         /// Decides. <paramref name="stock"/> is how many of each kind can be done (a kind that is missing, or -1, is not known and counts as none).
         /// It acts only when the stock can beat <see cref="ClutchDecision.Needed"/>: the gap, one point, and <paramref name="marginPercent"/>% of the gap.
         /// The steps take the kinds worth most per action first (ties by <see cref="ClutchKinds.Preference"/>) and stop as soon as the need is met.
+        /// 0.6.14: when we are level or ahead by less than <paramref name="securePercent"/>% of their score (0 is off), the need is that cushion and one
+        /// point more, and the steps use whatever is in stock even when it falls short.
         /// </summary>
-        public static ClutchDecision Decide(long ours, long theirs, IDictionary<string, long> offered, IDictionary<string, int> stock, double marginPercent)
+        public static ClutchDecision Decide(long ours, long theirs, IDictionary<string, long> offered, IDictionary<string, int> stock, double marginPercent, double securePercent = 0)
         {
             var d = new ClutchDecision { Ours = ours, Theirs = theirs, Gap = theirs - ours };
-            if (d.Gap < 0) { d.Reason = "We lead by " + Num(-d.Gap) + ": nothing to do."; return d; }
+            double secure = double.IsNaN(securePercent) || double.IsInfinity(securePercent) || securePercent < 0 ? 0 : securePercent;
+            // 0.6.14: a lead under the cushion is topped up (the owner, 2026-12-04: "we are barely winning, let's secure it")
+            bool securing = secure > 0 && ours >= theirs && UnderCushion(ours, theirs, secure);
+            string leadText = ours == theirs ? "We are level" : "We lead by " + Num(-d.Gap);
+            if (d.Gap < 0 && !securing) { d.Reason = leadText + (secure > 0 ? ": safe." : ": nothing to do."); return d; }
             double margin = double.IsNaN(marginPercent) || marginPercent < 0 ? 0 : marginPercent;
-            d.Needed = d.Gap + 1 + (long)Math.Ceiling(d.Gap * margin / 100.0);
-            if (offered == null || offered.Count == 0) { d.Reason = "We are behind by " + Num(d.Gap) + ", but today scores none of the quick actions the war clutch may do."; return d; }
+            long target = 0;
+            if (securing)
+            {
+                target = theirs + (long)Math.Ceiling(theirs * secure / 100.0) + 1;
+                d.Needed = target - ours;
+            }
+            else d.Needed = d.Gap + 1 + (long)Math.Ceiling(d.Gap * margin / 100.0);
+            string cushion = leadText + ", under the " + Pct(secure) + "% cushion";
+            if (offered == null || offered.Count == 0)
+            {
+                d.Reason = (securing ? cushion : "We are behind by " + Num(d.Gap)) + ", but today scores none of the quick actions the war clutch may do.";
+                return d;
+            }
 
             foreach (var kv in offered.OrderByDescending(k => k.Value).ThenBy(k => Rank(k.Key)))
             {
@@ -131,12 +148,37 @@ namespace AnvilAide.Tasks
             d.Possible = d.Steps.Where(s => s.Available > 0).Sum(s => s.PointsEach * (long)s.Available);
             var unknown = d.Steps.Where(s => s.Available < 0).Select(s => ClutchKinds.Describe(s.Kind, 2).Substring(2)).ToList();
             string unknownNote = unknown.Count == 0 ? "" : " (not counted, the stock is not known: " + string.Join(", ", unknown) + ")";
+            if (securing)
+            {
+                // unlike a losing day, every point helps: what is in stock is used even when it cannot reach the whole cushion
+                if (d.Possible <= 0) { d.Reason = cushion + ", but nothing in stock scores today" + unknownNote + "."; return d; }
+                Plan(d);
+                d.Act = true;
+                d.Reason = cushion + "; doing " + d.StepsText() + (d.Planned >= d.Needed ? " to reach " : " toward ") + Num(target) + (d.Planned >= d.Needed ? "" : " (all in stock)") + ".";
+                return d;
+            }
             if (d.Possible < d.Needed)
             {
                 d.Reason = "We are behind by " + Num(d.Gap) + " and need " + Num(d.Needed) + " with the margin; everything in stock is worth " + Num(d.Possible) + unknownNote + ", so nothing is spent.";
                 return d;
             }
 
+            Plan(d);
+            d.Act = true;
+            d.Reason = "We are behind by " + Num(d.Gap) + "; " + d.StepsText() + " score " + Num(d.Planned) + ", " + Num(d.Needed) + " needed with the margin.";
+            return d;
+        }
+
+        /// <summary>Whether a lead of <paramref name="ours"/> to <paramref name="theirs"/> is under <paramref name="securePercent"/>% of their score.</summary>
+        public static bool UnderCushion(long ours, long theirs, double securePercent)
+        {
+            if (double.IsNaN(securePercent) || securePercent <= 0) return false;
+            return ours < theirs + theirs * securePercent / 100.0;
+        }
+
+        /// <summary>Takes the steps in order, each up to what is in stock, until <see cref="ClutchDecision.Needed"/> is met.</summary>
+        static void Plan(ClutchDecision d)
+        {
             long left = d.Needed;
             foreach (ClutchStep s in d.Steps)
             {
@@ -145,10 +187,9 @@ namespace AnvilAide.Tasks
                 s.Use = (int)Math.Min(s.Available, want);
                 left -= s.Points;
             }
-            d.Act = true;
-            d.Reason = "We are behind by " + Num(d.Gap) + "; " + d.StepsText() + " score " + Num(d.Planned) + ", " + Num(d.Needed) + " needed with the margin.";
-            return d;
         }
+
+        static string Pct(double p) { return p.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture); }
 
         static int Rank(string kind) { int i = Array.IndexOf(ClutchKinds.Preference, kind); return i < 0 ? 99 : i; }
 

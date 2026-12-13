@@ -77,8 +77,6 @@ namespace AnvilAide.Tasks
             try
             {
                 var options = new ItemDeltaOptions { OddsSeeds = Math.Max(50, OddsSeeds) };
-                // the worn item's share of your base, from the base measured on earlier Equips (a narrow band), when one is known
-                GearBase.Apply(ctx.Knowledge.GearBase, info.Equipped, ctx.Clock.UtcNow, options);
                 PvpScan scan = ctx.Knowledge.Pvp;
                 if (scan != null && scan.Candidates != null)
                 {
@@ -423,7 +421,6 @@ namespace AnvilAide.Tasks
         public static void AfterEquip(TaskContext ctx, GearCompare gear)
         {
             StatCard own = ctx.Knowledge.OwnCard;
-            if (gear != null && own != null) GearBase.NoteEquip(ctx, own, gear.Equipped, gear.New);
             if (gear == null || gear.Delta == null || gear.Delta.Hypothetical == null || own == null) return;
             StatCard h = gear.Delta.Hypothetical.Clone();
             h.Source = "hypothetical"; h.Complete = false; h.CapturedUtc = own.CapturedUtc;

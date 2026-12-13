@@ -59,9 +59,10 @@ public static partial class Tests
         Check(own >= 0 && own < pvp, "The own card is read before PvP in the round order (ownCard " + own + ", pvp " + pvp + ")");
         // the owner, 2026-12-02: "the daily order of operations should start as My Stats > Forge Upgrade"
         // 0.6.8: only the war clutch goes ahead of them; it is due only in a war day's last minutes, which it would miss behind a full round
-        Check(TaskIds.Priority.Where(id => id != TaskIds.WarClutch).Take(2).SequenceEqual(new[] { TaskIds.OwnCard, TaskIds.ForgeUpgrade }) && TaskOrder.Precedes(TaskIds.OwnCard, TaskIds.ForgeUpgrade)
-            && TaskIds.Priority[0] == TaskIds.WarClutch,
-            "A round starts with My stats, then the forge upgrade (only the war clutch, when due, goes first), and a shuffled order keeps My stats before it (" + string.Join(",", TaskIds.Priority) + ")");
+        // 0.6.13: and the rally task after it; a rally is open for a few minutes only, and the task is due only while the rally icon shows
+        Check(TaskIds.Priority.Where(id => id != TaskIds.WarClutch && id != TaskIds.Rallies).Take(2).SequenceEqual(new[] { TaskIds.OwnCard, TaskIds.ForgeUpgrade }) && TaskOrder.Precedes(TaskIds.OwnCard, TaskIds.ForgeUpgrade)
+            && TaskIds.Priority[0] == TaskIds.WarClutch && TaskIds.Priority[1] == TaskIds.Rallies,
+            "A round starts with My stats, then the forge upgrade (only the war clutch and the rally task, when due, go first), and a shuffled order keeps My stats before it (" + string.Join(",", TaskIds.Priority) + ")");
 
         // the first round on a fresh install: the card must exist when PvP runs
         using (var rig = new EnRig())
@@ -293,7 +294,7 @@ public static partial class Tests
         foreach (ITask task in TaskRegistry.CreateAll())
         {
             var off = new AutomationSettings();
-            off.Eggs.Enabled = off.Research.Enabled = off.Pvp.ScanEnabled = off.OwnCard.Enabled = off.Forge.Compare = off.Forge.AutoForgeGear = off.ForgeUpgrade.Enabled = false; off.Rewards.CollectOffline = false; off.Pets.Enabled = false; off.Mounts.Enabled = false;
+            off.Eggs.Enabled = off.Research.Enabled = off.Pvp.ScanEnabled = off.OwnCard.Enabled = off.Forge.Compare = off.Forge.AutoForgeGear = off.ForgeUpgrade.Enabled = false; off.Rewards.CollectOffline = false; off.Pets.Enabled = false; off.Mounts.Enabled = false; off.Rallies.Enabled = false;
             Check(!task.IsEnabled(off), "Task '" + task.Id + "' is off when none of its options is on (never run unless enabled)");
         }
     }

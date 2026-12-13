@@ -126,7 +126,7 @@ namespace AnvilAide.Tasks
                 TaskOutcome failure;
                 ForgeTask.StepEnd end = Popups.HandlePopups(ctx, st, f, out failure);
                 decided++;
-                if (end == ForgeTask.StepEnd.Failed) { if (st.LeftForUser != null && !st.DryRun) { failure.LeftForUser = st.LeftForUser; failure.StopRound = true; } return failure; }
+                if (end == ForgeTask.StepEnd.Failed) { if (st.LeftForUser != null && !st.DryRun) { failure.LeftForUser = st.LeftForUser; failure.LeftForStats = st.LeftForStats; failure.StopRound = true; } return failure; }
                 if (end != ForgeTask.StepEnd.Sold && end != ForgeTask.StepEnd.Equipped) break;
                 // the game may open the next kept item by itself a moment after the Sell
                 c = BattleSupport.Look(ctx, out f);
@@ -143,7 +143,7 @@ namespace AnvilAide.Tasks
             if (!string.IsNullOrEmpty(st.LeftText)) did.Add("left " + st.LeftText);
             string text = "Decided the forged item" + (decided > 1 ? "s" : "") + " on screen (" + decided + ")" + (did.Count > 0 ? ": " + string.Join("; ", did) : "") + ".";
             TaskOutcome outcome = st.LeftForUser != null || st.DryRun ? TaskOutcome.Nothing(text, later) : TaskOutcome.Done(text, later);
-            if (st.LeftForUser != null && !st.DryRun) { outcome.LeftForUser = st.LeftForUser; outcome.StopRound = true; }
+            if (st.LeftForUser != null && !st.DryRun) { outcome.LeftForUser = st.LeftForUser; outcome.LeftForStats = st.LeftForStats; outcome.StopRound = true; }
             return outcome;
         }
 
@@ -518,12 +518,7 @@ namespace AnvilAide.Tasks
             if (r.AlreadyRunning)
                 return Result(run, "The game's own Auto Forge is already running, so nothing was started. Looking again in " + TaskHelpers.Duration(AutoRunningRecheck) + ".", now + AutoRunningRecheck);
             if (r.NotStarted)
-            {
-                // A count that could not be read is a passing hiccup: after progress in this run it is looked at again in the next round, not 20 minutes later
-                // (live 2026-12-11 20:37: a tier block was bought, then "the hammer count could not be read" parked the forge upgrade).
-                TimeSpan wait = r.ReserveReached ? BlockedRecheck : r.HammersUnread && run.Changed ? ForgeOnRecheck : ForgeAgainRecheck;
-                return Result(run, recap + (r.ReserveReached ? "Forging gear for crowns is not possible: " : "Forging gear for crowns was skipped: ") + r.WhyNot + ". Looking again in " + TaskHelpers.Duration(wait) + ".", now + wait);
-            }
+                return Result(run, recap + (r.ReserveReached ? "Forging gear for crowns is not possible: " : "Forging gear for crowns was skipped: ") + r.WhyNot + ". Looking again in " + TaskHelpers.Duration(r.ReserveReached ? BlockedRecheck : ForgeAgainRecheck) + ".", now + (r.ReserveReached ? BlockedRecheck : ForgeAgainRecheck));
             if (r.DryRun && !r.Started) return TaskHelpers.DryRun("forge gear for crowns");
             if (r.Failure != null)
             {
@@ -534,7 +529,7 @@ namespace AnvilAide.Tasks
             {
                 string left = run.Popup.LeftForUser ?? "a forged item";
                 var o = TaskOutcome.Done("Forged gear for crowns: " + r.Describe() + " A forged item waits for you (" + left + "); the forge upgrade goes on after you decide.", now.AddMinutes(10));
-                o.LeftForUser = left; o.StopRound = true;
+                o.LeftForUser = left; o.LeftForStats = run.Popup.LeftForUser != null && run.Popup.LeftForStats; o.StopRound = true;
                 return o;
             }
             if (r.Stopped) return Result(run, "Stopped: " + r.Describe(), now);
@@ -544,12 +539,9 @@ namespace AnvilAide.Tasks
             // The goal is every empty block; when the forging stopped short of it but the crowns now pay for at least one block, the panel is
             // opened again and the verified Tier Up flow buys what they cover.
             bool someBlocks = blocks > 1 && oneBlock.HasValue && r.Started && r.CrownsAfter.HasValue && r.CrownsAfter.Value >= oneBlock.Value;
-            // The forging stopped only because one hammer count could not be read (live 2026-12-11 20:57, after a stack sort): the hammers are not at the reserve,
-            // so the panel is opened again and the pass goes on (each pass counts towards MaxForgeRuns, so this is bounded).
-            bool readHiccup = r.Started && r.HammersUnread && !r.ReserveReached && !r.LimitReached && run.ForgeTries < MaxForgeRuns;
-            if (!r.GoalReached && !burstDone && !someBlocks && !readHiccup)
+            if (!r.GoalReached && !burstDone && !someBlocks)
             {
-                TimeSpan again = r.ReserveReached && !r.Unreadable ? BlockedRecheck : (r.TimeUp || r.HammersUnread) && !r.LimitReached ? ForgeOnRecheck : ForgeAgainRecheck;
+                TimeSpan again = r.ReserveReached && !r.Unreadable ? BlockedRecheck : r.TimeUp && !r.LimitReached ? ForgeOnRecheck : ForgeAgainRecheck;
                 string need = needCrowns.HasValue
                     ? (blocks > 1 ? "The " + blocks + " empty tier blocks need " + Amount(needCrowns.Value) + " crowns (their price and the crowns kept)" : "Tier Up needs " + Amount(needCrowns.Value) + " crowns (its price and the crowns kept)")
                     : "The upgrade button was grey (its price was not read)";
@@ -651,7 +643,7 @@ namespace AnvilAide.Tasks
             }
             if (!clear && res.StopReason != null) note += " Forged items were left on the anvil: " + res.StopReason + ".";
             outcome.Summary += note;
-            if (res.PopupLeft && run.Popup.LeftForUser != null && !run.Popup.DryRun) outcome.LeftForUser = run.Popup.LeftForUser;
+            if (res.PopupLeft && run.Popup.LeftForUser != null && !run.Popup.DryRun) { outcome.LeftForUser = run.Popup.LeftForUser; outcome.LeftForStats = run.Popup.LeftForStats; }
             if (n > 0) ctx.Info("Sorted the forged items left on the anvil after the forge upgrade" + (note.Length > 0 ? ":" + note : "."));
             return outcome;
         }

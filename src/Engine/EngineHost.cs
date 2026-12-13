@@ -472,6 +472,7 @@ namespace AnvilAide.Engine
                 case TaskIds.Clan: a.Clan.Enabled = on; return true;
                 case TaskIds.ClanWar: a.ClanWar.Enabled = on; return true;
                 case TaskIds.WarClutch: a.WarClutch.Enabled = on; if (on) a.ClanWar.Enabled = true; return true;
+                case TaskIds.Rallies: a.Rallies.Enabled = on; return true;
                 default: return false;
             }
         }

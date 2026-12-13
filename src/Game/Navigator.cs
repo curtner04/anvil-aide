@@ -455,7 +455,7 @@ namespace AnvilAide.Game
                     ScreenId.Dungeons, ScreenId.DungeonModal, ScreenId.ForgePanel, ScreenId.ForgeUpgrade, ScreenId.ForgedItem, ScreenId.AutoForge, ScreenId.AutoRunning, ScreenId.ClanJoin,
                     ScreenId.ClanMembers, ScreenId.ClanOtherTab, ScreenId.ClanWar, ScreenId.WarResults, ScreenId.WarDay, ScreenId.WarRewards, ScreenId.Shop,
                     ScreenId.Maintenance, ScreenId.ConnectionLost, ScreenId.LoggedInElsewhere, ScreenId.Landscape, ScreenId.FairyPopup, ScreenId.FairyChooser, ScreenId.ProgressPass, ScreenId.Announcement,
-                    ScreenId.UpdateRequired, ScreenId.DungeonResult, ScreenId.Mounts, ScreenId.MountInfo, ScreenId.PetMerge, ScreenId.MountMerge },
+                    ScreenId.UpdateRequired, ScreenId.DungeonResult, ScreenId.Mounts, ScreenId.MountInfo, ScreenId.PetMerge, ScreenId.MountMerge, ScreenId.ClanRallies },
                     TimeSpan.FromSeconds(2.5));
                 if (w.Last != null) { c = w.Last; if (w.Frame != null) frame = w.Frame; }
             }
@@ -517,11 +517,12 @@ namespace AnvilAide.Game
 
             // The clan page: another tab selected goes back to Members by its tab; the Join a Clan window does not exist for a clan member (and
             // looping Home -> clan icon -> Home would never end), so there is no way from the clan page to it.
-            if (target == ScreenId.ClanMembers && (cur == ScreenId.ClanOtherTab || cur == ScreenId.ClanWar)) { tap = Catalog.ClanOtherTab.MembersTab; return true; }
+            // The Rallies list (0.6.13) is the Missions tab: the clan page opens on it when the last visit (the rally task) left it there.
+            if (target == ScreenId.ClanMembers && (cur == ScreenId.ClanOtherTab || cur == ScreenId.ClanWar || cur == ScreenId.ClanRallies)) { tap = Catalog.ClanOtherTab.MembersTab; return true; }
             // The War page is reached by the War tab of whichever clan page opened (an idle tab; a War tab that is already selected over a page that is not a
             // war, such as "no war running", refuses the tap, so the walk stops there instead of guessing).
-            if (target == ScreenId.ClanWar && (cur == ScreenId.ClanMembers || cur == ScreenId.ClanOtherTab)) { tap = Catalog.ClanOtherTab.WarTab; return true; }
-            if (target == ScreenId.ClanJoin && (cur == ScreenId.ClanMembers || cur == ScreenId.ClanOtherTab || cur == ScreenId.ClanWar)) return false;
+            if (target == ScreenId.ClanWar && (cur == ScreenId.ClanMembers || cur == ScreenId.ClanOtherTab || cur == ScreenId.ClanRallies)) { tap = Catalog.ClanOtherTab.WarTab; return true; }
+            if (target == ScreenId.ClanJoin && (cur == ScreenId.ClanMembers || cur == ScreenId.ClanOtherTab || cur == ScreenId.ClanWar || cur == ScreenId.ClanRallies)) return false;
 
             ScreenId[] chain = Chain(target);
             int index = Array.IndexOf(chain, cur);

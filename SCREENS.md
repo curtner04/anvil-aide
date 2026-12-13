@@ -546,6 +546,22 @@ Anywhere else on the popup, and on the button whenever any of these fails, a tap
 that stays blue is left for an hour and pressed at most twice per war; any other screen is saved to diagnostics and nothing more is pressed on it. Settings > Clan > "Collect the war
 rewards" switches it off.
 
+## Rallies (live 2026-12-03 12:51..12:53, `research\live-w49\rally`) — verified, `ScreenId.ClanRallies`
+Opened by the **rally icon** on Home: a grey trio of people, a white figure in front, an orange lightning bolt at its bottom left, a red dot at its top right
+(dot x 110..132, y 517..538) and a countdown under it ("37s", x 56..107, y 615..632); centre about (82,571), right under the tech-race icon (x 40..110,
+y 360..440). Tap about (80,560). It is gone from Home once nothing waits (`06-home-after.png`).
+
+The Rallies list is the clan page's **Missions** tab with the **Missions | Rallies** switch (x 293..794, y 1448..1530) on Rallies (right half blue,
+x 536..790), the red back arrow (x 37..102, y 1499..1543), the clan X in the bottom bar, a white page and the title "Rallies" at the top. No currency bar.
+| Element | Position | Notes |
+|---|---|---|
+| Collect All | face x 853..1056, y 45..89, red dot (1050..1071, 31..51) | only while rewards wait; collects with no popup (`03-after-collect-all.png`) |
+| Reward row | grey card x 130..950, y 136..312; Collect face x 766..930, y 211..280 | "PlumtArte completed a Level 26 Mission / Support: Corvo58", hammer x2 |
+| Rally card | header (dark) with "[Level 26] The Law comes knocking" and a blue info "i" (x 887..927); green band "Suggested power" and "Rallying... 17s" (right aligned, ink y 256..292 for a top card); leader + 3 slots | |
+| Card button | face x 760..930, 80 px tall: y 412..492 for a top card, 590..670 under a reward row | blue **Join** (open), red **Leave** (joined: never pressed), blue **Dismiss** under a green "Success!" and a small replay icon (finished) |
+Join joins at once with no dialog (`05-after-join.png`: the button turns red Leave, the avatar fills a slot). Dismiss removes the card (`04-after-dismiss-1.png`,
+an empty list). Leave by the clan X (756,1810).
+
 ## Shop (70/71/72-shop*.png) — verified, FORBIDDEN except one carve-out
 Daily Deals and gem packs, real money only. Nothing in Anvil Aide opens it, with one exception (the owner, 2026-11-28: "approve carve
 out"): an approved taught routine (DESIGN §32) may open it with the nav icon (step carve `open-shop`), scroll it with slow vertical

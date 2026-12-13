@@ -799,8 +799,22 @@ namespace AnvilAide.Game
                 int hi = Math.Max(p.r, Math.Max(p.g, p.b)), lo = Math.Min(p.r, Math.Min(p.g, p.b));
                 return hi - lo <= 40 ? (p.r * 30 + p.g * 59 + p.b * 11) / 100 : -1;
             };
+            // 0.6.17: ink must lie on the dark pill, with dark background above and below it in its column. The forge panel's balance pill sits on the
+            // white panel (live 2026-12-06, research\live-w49\forge: "726k" read twice as "126k"), and without this the white around the pill was the
+            // brightest "ink", the whole box one glyph, and the 1-or-7 check could not run.
+            int[] darkTop = new int[x1 - x0 + 1], darkBottom = new int[x1 - x0 + 1];
+            for (int x = x0; x <= x1; x++)
+            {
+                darkTop[x - x0] = int.MaxValue; darkBottom[x - x0] = -1;
+                for (int y = y0; y <= y1; y++)
+                {
+                    int l = neutral(x, y);
+                    if (l >= 0 && l < 70) { darkTop[x - x0] = Math.Min(darkTop[x - x0], y); darkBottom[x - x0] = y; }
+                }
+            }
+            Func<int, int, int> onPill = (x, y) => y > darkTop[x - x0] && y < darkBottom[x - x0] ? neutral(x, y) : -1;
             int brightest = 0;
-            for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) brightest = Math.Max(brightest, neutral(x, y));
+            for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) brightest = Math.Max(brightest, onPill(x, y));
             if (brightest < 90) return null;
             int floor = brightest * 3 / 4;
             var glyphs = new List<ShownGlyph>();
@@ -809,7 +823,7 @@ namespace AnvilAide.Game
             {
                 int count = 0, top = int.MaxValue, bottom = -1;
                 for (int y = y0; y <= y1; y++)
-                    if (neutral(x, y) >= floor) { count++; top = Math.Min(top, y); bottom = Math.Max(bottom, y); }
+                    if (onPill(x, y) >= floor) { count++; top = Math.Min(top, y); bottom = Math.Max(bottom, y); }
                 if (count >= 2)
                 {
                     if (cur == null) { cur = new ShownGlyph { Left = x, Top = top, Bottom = bottom }; glyphs.Add(cur); }

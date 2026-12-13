@@ -58,10 +58,8 @@ public static partial class Tests
 
         ItemCard worn = FgItem(substats: new[] { "Critical Damage", "Skill Damage" });
         ItemCard noSkill = FgItem(substats: new[] { "Critical Damage" });
-        g = GearPolicy.Decide(psi, worn, noSkill, new ForgeOptions { SkillStatLoss = "leave" });
-        Check(g.Action == GearAction.Leave && g.Reason.Contains("it looks better") && g.Reason.Contains("it would lose Skill Damage"), "With 'leave', a green item that gives up a skill line is left and says why (" + g.Reason + ")");
         g = GearPolicy.Decide(psi, worn, noSkill, opt);
-        Check(g.Action == GearAction.Equip, "By default (ignore skill stats) the same green item is equipped (" + g.Reason + ")");
+        Check(g.Action == GearAction.Leave && g.Reason.Contains("it looks better") && g.Reason.Contains("it would lose Skill Damage"), "A green item that gives up a skill line is left and says why (" + g.Reason + ")");
 
         g = GearPolicy.Decide(psi, a, FgItem(stat: "Health"), opt);
         Check(g.Action == GearAction.Leave && g.Reason.Contains("it looks better") && g.Reason.Contains("different primary stats"), "A green item with a different primary stat is left and says why (" + g.Reason + ")");

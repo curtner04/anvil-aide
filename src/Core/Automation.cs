@@ -53,6 +53,11 @@ namespace AnvilAide.Core
         /// pets, summon or upgrade skills) would win the day, and do them in the last minutes only if they would. Off by default; each category says what it may use.
         /// </summary>
         public WarClutchOptions WarClutch = new WarClutchOptions();
+        /// <summary>
+        /// Clan rallies (the owner, 2026-12-03: "Can we have AA auto help with rallies, too?"): when the rally icon shows on Home, collect the rewards, dismiss
+        /// finished rallies and join the open rally with the least time left. On by default: it spends nothing.
+        /// </summary>
+        public RallyOptions Rallies = new RallyOptions();
         /// <summary>The player's ordered stat goals, used by the pet recommendation and by Auto forge gear's Equip / Sell (the owner, 2026-11-19).</summary>
         public GoalOptions Goals = new GoalOptions();
 
@@ -77,6 +82,7 @@ namespace AnvilAide.Core
             if (Mounts == null) Mounts = new MountOptions();
             if (Goals == null) Goals = new GoalOptions();
             if (WarClutch == null) WarClutch = new WarClutchOptions();
+            if (Rallies == null) Rallies = new RallyOptions();
             WarClutch.Normalize();
             Eggs.Normalize(); Pets.Normalize(); Mounts.Normalize(); Goals.Normalize();
             Research.Normalize(); Dungeons.Normalize(); Pvp.Normalize(); OwnCard.Normalize(); Forge.Normalize(); ForgeUpgrade.Normalize();
@@ -542,11 +548,6 @@ namespace AnvilAide.Core
         public double MaxLossPercent = 10;
         /// <summary>A forged weapon of the other kind (ranged vs melee): "sell" (keeps the build, default) or "leave" (left for the owner).</summary>
         public string WeaponKindChange = "sell";
-        /// <summary>
-        /// A better item that gives up a skill stat the worn one has (Skill Damage, Skill Cooldown; the combat model does not simulate skills): "ignore" (judged on damage and
-        /// survivability alone, the owner's choice 2026-12-11, default) or "leave" (left on screen for the owner, as before 0.6.20).
-        /// </summary>
-        public string SkillStatLoss = "ignore";
 
         /// <summary>The damage per second loss limit in effect (percent). A method, so the settings file does not store it.</summary>
         public double DpsLossLimit() { return MaxDpsLossPercent >= 0 ? MaxDpsLossPercent : Finite(MaxLossPercent) ? MaxLossPercent : 10; }
@@ -569,7 +570,6 @@ namespace AnvilAide.Core
             MaxDpsLossPercent = Percent(MaxDpsLossPercent < 0 ? MaxLossPercent : MaxDpsLossPercent, 10);
             MaxSurvivabilityLossPercent = Percent(MaxSurvivabilityLossPercent < 0 ? MaxLossPercent : MaxSurvivabilityLossPercent, 10);
             WeaponKindChange = WeaponKindChange == "leave" ? "leave" : "sell";
-            SkillStatLoss = SkillStatLoss == "leave" ? "leave" : "ignore";
         }
 
         static double Percent(double v, double fallback) { return Finite(v) ? Math.Max(0, Math.Min(100, v)) : fallback; }
@@ -698,6 +698,11 @@ namespace AnvilAide.Core
         public int MinutesBefore = 10;
         /// <summary>Extra points on top of the gap, because the rival clan scores in the last minutes too (10: a gap of 5,000 needs 5,500).</summary>
         public double MarginPercent = 10;
+        /// <summary>
+        /// 0.6.14 (the owner, 2026-12-04: "some sort of 'we are barely winning, let's secure it' option"): when we lead by less than this percent of their
+        /// score, the clutch adds points until we lead by that much, with whatever is in stock even when it cannot get all the way. 0 is off.
+        /// </summary>
+        public double SecureLeadPercent = 10;
         /// <summary>Summon skills (spends skill tickets) when the day scores "Summon Skill".</summary>
         public bool SkillSummon = true;
         /// <summary>Press Upgrade All on the skills when the day scores "Upgrade Skill".</summary>
@@ -711,8 +716,21 @@ namespace AnvilAide.Core
         {
             MinutesBefore = Math.Max(3, Math.Min(60, MinutesBefore));
             MarginPercent = double.IsNaN(MarginPercent) || double.IsInfinity(MarginPercent) ? 10 : Math.Max(0, Math.Min(200, MarginPercent));
+            SecureLeadPercent = double.IsNaN(SecureLeadPercent) || double.IsInfinity(SecureLeadPercent) ? 10 : Math.Max(0, Math.Min(200, SecureLeadPercent));
             KeepSkillTickets = Math.Max(0, Math.Min(100000000, KeepSkillTickets));
         }
+    }
+
+    /// <summary>
+    /// Clan rallies (0.6.13; the owner, 2026-12-03). A rally is open for a few minutes, so the rally icon on Home is watched between tasks and while idle, and the
+    /// Rallies list is opened at once when it shows. Only one rally can be joined at a time: the open one with the least time left.
+    /// </summary>
+    public sealed class RallyOptions
+    {
+        /// <summary>The switch. On by default: collecting, dismissing and joining spend nothing.</summary>
+        public bool Enabled = true;
+        /// <summary>Join an open rally (otherwise only collect the rewards and dismiss finished rallies).</summary>
+        public bool Join = true;
     }
 
     public sealed class RoundOptions

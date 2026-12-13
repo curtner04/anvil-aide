@@ -97,6 +97,7 @@ public static partial class Tests
         public bool IsGameForeground() { return GameForeground; }
         public string ForegroundPackage() { return GameForeground ? AnvilAide.Device.AdbDevice.GamePackage : null; }
         public void LaunchGame() { Inputs.Add("launch"); }
+        public void StopGame() { Inputs.Add("stop"); }
     }
 
     sealed class FakeHistory : IHistory
@@ -1007,6 +1008,7 @@ public static partial class Tests
         public bool IsGameForeground() { return inner.IsGameForeground(); }
         public string ForegroundPackage() { return inner.ForegroundPackage(); }
         public void LaunchGame() { inner.LaunchGame(); }
+        public void StopGame() { inner.StopGame(); }
     }
 
     [TestGroup("TasksCoreReview")]

@@ -142,7 +142,14 @@ namespace AnvilAide.Game
         /// equipped mount's popup: the pet picker's layout with two quick-select horseshoes (never pressed) instead of the paws. Only the X, the header
         /// Upgrade with exactly one picked mount, and a free Common mount tile are ever pressed. Appended so every stored value keeps its number.
         /// </summary>
-        MountMerge
+        MountMerge,
+        /// <summary>
+        /// The clan page's Rallies list (0.6.13; live 2026-12-03, research\live-w49\rally), opened by the rally icon in Home's left column: the clan tab bar
+        /// with Missions selected, the Missions | Rallies switch above it with Rallies selected, the white "Rallies" page with a Collect All button
+        /// (only while rewards wait), grey reward rows with Collect, and one card per rally with a Join, Leave (red, already joined) or Dismiss (finished)
+        /// button. Only the clan X, Collect All, and a verified blue Collect, Dismiss or Join are pressed. Appended so every stored value keeps its number.
+        /// </summary>
+        ClanRallies
     }
 
     /// <summary>The answer of <see cref="ScreenClassifier.Classify"/>.</summary>

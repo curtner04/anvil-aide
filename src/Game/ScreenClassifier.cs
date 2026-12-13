@@ -183,6 +183,9 @@ namespace AnvilAide.Game
                 }
                 return Yes(ScreenId.ClanOtherTab, 0.9, "nav X in the clan slot, clan tab bar with the War tab selected but the war page is not as captured");
             }
+            // The Missions tab with its Rallies list (0.6.13, live 2026-12-03): opened by the rally icon on Home. Anything else on the Missions tab stays a ClanOtherTab.
+            if (selected == Layout.ClanMissionsTabIndex && RalliesPage(f))
+                return Yes(ScreenId.ClanRallies, 0.9, "nav X in the clan slot, Missions tab selected, the Missions | Rallies switch on Rallies, the red back arrow and the white Rallies page");
             if (selected != Layout.ClanMembersTabIndex)
                 return Yes(ScreenId.ClanOtherTab, 0.9, "nav X in the clan slot, clan tab bar with tab " + selected + " selected (not Members)");
             // Below the clan name (a long, user-chosen name runs far to the right on the first line; the stat lines under it are short) and left of the gear.
@@ -192,6 +195,21 @@ namespace AnvilAide.Game
             if (header && margins) return Yes(ScreenId.ClanMembers, 0.92, "nav X in the clan slot, Members tab selected, clan header and white list margins");
             // The Members tab, but the page around the list does not look as captured: never read as the list, but it can be left (X only).
             return Yes(ScreenId.ClanOtherTab, 0.8, "nav X in the clan slot, Members tab selected but the clan header or list margins are not as captured");
+        }
+
+        /// <summary>
+        /// The Rallies list on the clan page's Missions tab (live 2026-12-03, research\live-w49\rally): the Missions | Rallies switch above the tab bar with its right
+        /// half blue (x 536..790, y 1452..1514) and its left half near black, the red back arrow at its left (x 37..102, y 1499..1543), white page margins down
+        /// both edges, and the black outline of the white "Rallies" title at the top. Every part must agree.
+        /// </summary>
+        internal static bool RalliesPage(FrameFacts f)
+        {
+            bool rallies = f.Has(Layout.RalliesSwitchOn, Px.BrightBlue, 0.6);
+            bool missions = f.Has(Layout.RalliesSwitchOff, Px.NearBlack, 0.6);
+            bool back = Px.Count(f.Frame, Layout.RalliesBackArrow, Px.StrongRed) >= 800;
+            bool margins = f.Has(new Rect(0, 140, 40, 1280), Px.BrightWhite, 0.97) && f.Has(new Rect(1040, 140, 40, 1280), Px.BrightWhite, 0.97);
+            bool title = Px.Count(f.Frame, Layout.RalliesTitle, Px.NearBlack) >= 1200 && Px.Count(f.Frame, Layout.RalliesTitle, Px.BrightWhite) >= 3000;
+            return rallies && missions && back && margins && title;
         }
 
         /// <summary>

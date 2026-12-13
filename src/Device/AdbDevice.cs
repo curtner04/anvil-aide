@@ -208,5 +208,11 @@ namespace AnvilAide.Device
             RequireInput("launching the game");
             Input("monkey -p " + GamePackage + " -c android.intent.category.LAUNCHER 1");
         }
+
+        public void StopGame()
+        {
+            RequireInput("closing the game");
+            Input("am force-stop " + GamePackage);
+        }
     }
 }

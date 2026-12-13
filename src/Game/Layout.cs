@@ -35,6 +35,13 @@ namespace AnvilAide.Game
         // The bands are thin strips inside the tab pill (above the words and the lock icon): blue when that tab is selected, near black otherwise.
         public static readonly Rect[] ClanTabBands = { new Rect(70, 1643, 215, 7), new Rect(322, 1643, 200, 7), new Rect(565, 1643, 190, 7), new Rect(810, 1643, 190, 7) };
         public const int ClanMembersTabIndex = 0;
+        /// <summary>The Missions tab (its Rallies list holds the clan's rallies, 0.6.13).</summary>
+        public const int ClanMissionsTabIndex = 1;
+        // ---- the Rallies list (live 2026-12-03, research\live-w49\rally): the Missions | Rallies switch above the clan tab bar, its red back arrow, the title.
+        public static readonly Rect RalliesSwitchOn = new Rect(550, 1460, 225, 45);
+        public static readonly Rect RalliesSwitchOff = new Rect(305, 1460, 215, 45);
+        public static readonly Rect RalliesBackArrow = new Rect(30, 1490, 85, 62);
+        public static readonly Rect RalliesTitle = new Rect(440, 30, 200, 80);
         /// <summary>The top of the tab bar (a selected tab reaches up to y 1632): everything above it on a clan page is page content.</summary>
         public const int ClanTabBarTop = 1632;
         /// <summary>Where the Members tab sits (its tap box) and the words of its label.</summary>

@@ -76,6 +76,7 @@ public static partial class Tests
         public bool IsGameForeground() { return Inner.IsGameForeground(); }
         public string ForegroundPackage() { return Inner.ForegroundPackage(); }   // a read, like IsGameForeground: not a command
         public void LaunchGame() { Launches++; Sent.Add("launch"); Inner.LaunchGame(); }
+        public void StopGame() { Sent.Add("stop"); Inner.StopGame(); }
         public int RawInputs { get { return Sent.Count(s => s.StartsWith("tap ") || s.StartsWith("swipe ")); } }
     }
 
@@ -624,10 +625,11 @@ public static partial class Tests
             Console.WriteLine("INFO all tasks: " + IntDump(rig));
             Check(rounds >= 1 && rounds <= 3, "All twelve tasks enabled: the rounds end (" + rounds + ")");
             // 0.6.8: the war clutch is the thirteenth task. It stays off by default and is only due in a war day's last minutes, so it is not part of this round.
+            // 0.6.13: Rallies, the fourteenth, is on by default; with no rally icon on Home it only looks.
             var tasks = host.GetStatus().Tasks;
             var clutch = tasks.FirstOrDefault(t => t.Id == TaskIds.WarClutch);
-            Check(tasks.Count == 13 && clutch != null && !clutch.Enabled && tasks.Where(t => t.Id != TaskIds.WarClutch).All(t => t.Enabled),
-                "All twelve tasks are enabled, and the War clutch (the thirteenth, 0.6.8) stays off by default (Clan war joined in 0.3.6, Pets in 0.4.0, Mounts in 0.5.0)");
+            Check(tasks.Count == 14 && clutch != null && !clutch.Enabled && tasks.Where(t => t.Id != TaskIds.WarClutch).All(t => t.Enabled),
+                "All thirteen tasks are enabled, and the War clutch (0.6.8) stays off by default (Clan war joined in 0.3.6, Pets in 0.4.0, Mounts in 0.5.0, Rallies in 0.6.13)");
             foreach (var t in tasks.Where(t => t.Id != TaskIds.WarClutch))
                 Check(t.LastOk.HasValue, t.Id + " has run (" + t.LastResult + ")");
             Check(clutch == null || !clutch.LastOk.HasValue, "The War clutch, off, did not run");

@@ -99,6 +99,14 @@ namespace AnvilAide.App
             }
         }
 
+        /// <summary>Asks, then closes the BlueStacks instance chosen in Settings (Dashboard's Close and the header's Close game).</summary>
+        public void ConfirmCloseInstance()
+        {
+            string name = Status == null ? "" : Status.InstanceName;
+            if (MessageBox.Show(Window, "Close the BlueStacks instance" + (string.IsNullOrEmpty(name) ? "" : " \"" + name + "\"") + "?\n\nOnly the instance chosen in Settings is closed. A running task finishes first.", "Close instance", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK)
+                Run(RemoteCommands.CloseInstance);
+        }
+
         public static Dictionary<string, object> Args(params object[] pairs)
         {
             var d = new Dictionary<string, object>();

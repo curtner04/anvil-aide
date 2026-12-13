@@ -30,6 +30,8 @@ namespace AnvilAide.Engine
         public TimeSpan RandomWait;
         /// <summary>The park lifts by itself at this time (a task's own NextDue); null = until Resume.</summary>
         public DateTime? ParkUntil;
+        /// <summary>The NextDue is a look while the game is open anyway (<see cref="TaskOutcome.WatchOnly"/>): not a reason to reopen or stay open (0.6.15: saved, so a restart keeps it).</summary>
+        public bool WatchOnly;
 
         public bool IsParked(DateTime now) { return ParkReason != null && (ParkUntil == null || now < ParkUntil.Value); }
     }
@@ -57,9 +59,11 @@ namespace AnvilAide.Engine
         public static readonly int[] BackoffMinutes = { 5, 15, 30, 60 };
         /// <summary>A task never reruns sooner than this after a run, even if it asks for an earlier time.</summary>
         public static readonly TimeSpan MinRerun = TimeSpan.FromSeconds(60);
+        /// <summary>The floor for a task's own short watch (<see cref="TaskOutcome.NoRandomWait"/>, 0.6.13: the rally task back as a joined rally ends).</summary>
+        public static readonly TimeSpan MinRerunShort = TimeSpan.FromSeconds(5);
         public static readonly TimeSpan MaintenanceBackoff = TimeSpan.FromMinutes(30);
 
-        public const string KeyTask = "task.", KeyFail = "fail.", KeyPark = "park.", KeyParkUntil = "parkUntil.", KeyLast = "last.";
+        public const string KeyTask = "task.", KeyFail = "fail.", KeyPark = "park.", KeyParkUntil = "parkUntil.", KeyLast = "last.", KeyWatch = "watch.";
         public const string KeyDailyReset = "engine.dailyReset", KeyPausedUntil = "engine.pausedUntil", KeyHold = "engine.hold";
 
         readonly object gate = new object();
@@ -108,6 +112,7 @@ namespace AnvilAide.Engine
                 slot.ParkReason = text;
                 if (d.TryGetValue(KeyParkUntil + id, out text) && TryParse(text, out when)) slot.ParkUntil = when;
             }
+            if (d.TryGetValue(KeyWatch + id, out text) && text == "1") slot.WatchOnly = true;
             if (d.TryGetValue(KeyLast + id, out text))
             {
                 // "<iso>|<1 or 0>|<summary>"
@@ -136,6 +141,7 @@ namespace AnvilAide.Engine
                         Put(s.Deadlines, KeyFail + slot.Id, slot.Failures > 0 ? slot.Failures.ToString(CultureInfo.InvariantCulture) : null);
                         Put(s.Deadlines, KeyPark + slot.Id, slot.ParkReason);
                         Put(s.Deadlines, KeyParkUntil + slot.Id, slot.ParkReason != null && slot.ParkUntil.HasValue ? Iso(slot.ParkUntil.Value) : null);
+                        Put(s.Deadlines, KeyWatch + slot.Id, slot.WatchOnly ? "1" : null);
                         Put(s.Deadlines, KeyLast + slot.Id, slot.LastRunUtc.HasValue
                             ? Iso(slot.LastRunUtc.Value) + "|" + (slot.LastOk == true ? "1" : slot.LastOk == false ? "0" : "?") + "|" + (slot.LastSummary ?? "").Replace('\n', ' ') : null);
                     }
@@ -158,7 +164,7 @@ namespace AnvilAide.Engine
             return new TaskSlot(s.Task)
             {
                 NextDue = s.NextDue, Failures = s.Failures, ForceDue = s.ForceDue, LastRunUtc = s.LastRunUtc, LastSummary = s.LastSummary, LastOk = s.LastOk,
-                LastStatus = s.LastStatus, LastDetail = s.LastDetail, ParkReason = s.ParkReason, ParkUntil = s.ParkUntil, RandomWait = s.RandomWait
+                LastStatus = s.LastStatus, LastDetail = s.LastDetail, ParkReason = s.ParkReason, ParkUntil = s.ParkUntil, RandomWait = s.RandomWait, WatchOnly = s.WatchOnly
             };
         }
 
@@ -205,7 +211,10 @@ namespace AnvilAide.Engine
         /// <see cref="AutomationSettings.RandomizeTaskOrder"/> on they come shuffled instead (<see cref="TaskOrder.Shuffle"/>, drawn from
         /// <see cref="OrderRandom"/>), keeping every order a task depends on.
         /// </summary>
-        public List<ITask> DueTasks(DateTime now, AutomationSettings settings, bool includeScheduled, TimeSpan slack)
+        public List<ITask> DueTasks(DateTime now, AutomationSettings settings, bool includeScheduled, TimeSpan slack) { return DueTasks(now, settings, includeScheduled, slack, true); }
+
+        /// <summary>As above; with <paramref name="instanceOpen"/> false a <see cref="TaskSlot.WatchOnly"/> deadline does not count (it never reopens BlueStacks).</summary>
+        public List<ITask> DueTasks(DateTime now, AutomationSettings settings, bool includeScheduled, TimeSpan slack, bool instanceOpen)
         {
             lock (gate)
             {
@@ -216,6 +225,7 @@ namespace AnvilAide.Engine
                     if (!SafeEnabled(s.Task, settings) || s.IsParked(now)) { if (s.ForceDue) { s.ForceDue = false; dirty = true; } continue; }   // a forced task that cannot run must not stay forced
                     if (s.ForceDue) { due.Add(s.Task); continue; }
                     if (!includeScheduled) continue;
+                    if (s.WatchOnly && !instanceOpen) continue;
                     if (s.NextDue == null || s.NextDue.Value + slack <= now) due.Add(s.Task);
                 }
                 return settings != null && settings.RandomizeTaskOrder ? TaskOrder.Shuffle(due, OrderRandom) : due;
@@ -235,6 +245,7 @@ namespace AnvilAide.Engine
                     if (!SafeEnabled(s.Task, settings)) continue;
                     if (s.Id == TaskIds.Dungeons || s.Id == TaskIds.Pvp || s.Id == TaskIds.ClanWar) resetTasks = true;
                     if (s.IsParked(now)) { if (s.ParkUntil.HasValue) consider(s.ParkUntil.Value); continue; }
+                    if (s.WatchOnly && !s.ForceDue) continue;   // a look while open anyway (the rally recheck): never a reason to reopen or stay open
                     consider(s.ForceDue ? now : (s.NextDue ?? now));
                 }
                 if (resetTasks) consider(DateTime.SpecifyKind(now.Date, DateTimeKind.Utc).AddDays(1));
@@ -281,17 +292,20 @@ namespace AnvilAide.Engine
                     case TaskStatus.Done:
                     case TaskStatus.NothingToDo:
                         s.Failures = 0; s.ParkReason = null; s.ParkUntil = null;
+                        s.WatchOnly = outcome.WatchOnly && outcome.NextDueUtc.HasValue;
                         // A deadline the task named (a game timer or its own recheck) gets the user's random wait; the plain recheck does not.
-                        s.RandomWait = outcome.NextDueUtc.HasValue ? RandomWaitLocked(settings) : TimeSpan.Zero;
-                        s.NextDue = AtLeast(outcome.NextDueUtc ?? now.AddMinutes(recheck), now) + s.RandomWait;
+                        s.RandomWait = outcome.NextDueUtc.HasValue && !outcome.NoRandomWait ? RandomWaitLocked(settings) : TimeSpan.Zero;
+                        s.NextDue = AtLeast(outcome.NextDueUtc ?? now.AddMinutes(recheck), now, outcome.NoRandomWait && outcome.NextDueUtc.HasValue ? MinRerunShort : MinRerun) + s.RandomWait;
                         break;
                     case TaskStatus.Attention:
+                        s.WatchOnly = false;
                         s.ParkReason = string.IsNullOrWhiteSpace(outcome.Attention) ? (string.IsNullOrWhiteSpace(outcome.Summary) ? "Needs your attention" : outcome.Summary) : outcome.Attention;
                         s.ParkUntil = outcome.NextDueUtc;
                         if (outcome.NextDueUtc.HasValue) s.NextDue = outcome.NextDueUtc;
                         parked = s.ParkReason;
                         break;
                     default:   // Blocked, Refused, Failed
+                        s.WatchOnly = false;
                         s.Failures++;
                         s.NextDue = now.AddMinutes(BackoffMinutes[Math.Min(s.Failures - 1, BackoffMinutes.Length - 1)]);
                         break;
@@ -326,9 +340,11 @@ namespace AnvilAide.Engine
             return TimeSpan.FromSeconds(Math.Round(min * 60 + r * (max - min) * 60));
         }
 
-        static DateTime AtLeast(DateTime due, DateTime now)
+        static DateTime AtLeast(DateTime due, DateTime now) { return AtLeast(due, now, MinRerun); }
+
+        static DateTime AtLeast(DateTime due, DateTime now, TimeSpan min)
         {
-            DateTime floor = now + MinRerun;
+            DateTime floor = now + min;
             return due < floor ? floor : due;
         }
 

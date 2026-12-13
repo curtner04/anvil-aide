@@ -51,9 +51,6 @@ namespace AnvilAide.Engine
         bool homeCollectedReward;
         // "My stats" refresh when the home screen's power differs from the card (the owner equipped new gear). Engine thread only.
         bool ownCardRefreshWanted;
-        // The forge upgrade's last run stopped for a forged item left on screen; once it is dealt with (or My stats has read the card it waited for), the
-        // forge upgrade is brought forward. Engine thread only.
-        bool forgeUpgradeWaitsOnItem;
         DateTime lastPowerCheck = DateTime.MinValue;
         // The power value that last asked for a refresh, and when: the same value never asks again within PowerRefreshCooldown, so an
         // OCR misread (or a card whose power the game shows differently) cannot make My stats run over and over.
@@ -69,6 +66,9 @@ namespace AnvilAide.Engine
         DateTime updateRetryAt = DateTime.MinValue;
         // A forged-item popup was left for the user during this round (a task's LeftForUser, or the game stuck on the popup). Engine thread only.
         bool roundPopupLeft;
+        // The popup was left only because the own card was not a fresh read (TaskOutcome.LeftForStats): the round ends with a game restart (0.6.18). Engine thread only.
+        bool roundStatsRestart;
+        DateTime lastStatsRestartUtc = DateTime.MinValue;
         bool roundPowerChanged;                                  // the Home frame at the start of this round showed a power the card does not have
         int roundStopSerial;                                     // stopSerial when the round began: a later Stop makes ctx.Continue false
         readonly object guardGate = new object();                // ApplyGuards runs on the engine thread and on whoever saves settings
@@ -532,7 +532,7 @@ namespace AnvilAide.Engine
             bool anyForced = scheduler.AnyForced();
             if (!run && !forced && !anyForced) return null;
             bool open = instanceOpen == true;
-            List<ITask> due = scheduler.DueTasks(now, a, run, open ? TimeSpan.Zero : TimeSpan.FromSeconds(30));
+            List<ITask> due = scheduler.DueTasks(now, a, run, open ? TimeSpan.Zero : TimeSpan.FromSeconds(30), open);
             if (due.Count == 0 && !forced) return null;
             bool asked = forced || anyForced;
             if (!asked && now < roundRetryAt) return null;
@@ -579,7 +579,7 @@ namespace AnvilAide.Engine
             {
                 roundIsReopen = reopenRound && !forceRound; reopenAborted = false;   // a person's Start is never limited by the watch's checks
                 roundCts = cts; forceRound = false; reopenRound = false; currentTask = null; homeCollectedReward = false;
-                roundStopSerial = stopSerial; roundPopupLeft = false; roundPowerChanged = false;
+                roundStopSerial = stopSerial; roundPopupLeft = false; roundPowerChanged = false; roundStatsRestart = false;
                 // A pause or a hold that arrived between planning and starting must still stop this round (Pause only cancels a round that is registered).
                 if (disposed || hold != null || (pausedUntil.HasValue && pausedUntil.Value > clock.UtcNow)) cts.Cancel();
             }
@@ -697,11 +697,18 @@ namespace AnvilAide.Engine
                             ITask up = scheduler.Find(TaskIds.ForgeUpgrade);
                             if (up != null && !plan.Due.Contains(up)) TaskOrder.Insert(plan.Due, up, settings.Automation.RandomizeTaskOrder, scheduler.OrderRandom);
                         }
+                        // The rally icon with its red dot (0.6.13): the rally task runs first, because a rally is open for a few minutes only.
+                        if (CheckHomeRally(homeFrame, hc, clock.UtcNow, true))
+                        {
+                            ITask rally = scheduler.Find(TaskIds.Rallies);
+                            if (rally != null) { plan.Due.Remove(rally); plan.Due.Insert(0, rally); }
+                        }
                     }
                     catch (DeviceException) { }
 
-                    foreach (ITask task in plan.Due)
+                    for (int taskIndex = 0; taskIndex < plan.Due.Count; taskIndex++)
                     {
+                        ITask task = plan.Due[taskIndex];
                         if (token.IsCancellationRequested) break;
                         if (attempted.Contains(task.Id)) continue;   // already handled (the Forge task answered a popup before Home)
                         bool stillRunning; lock (gate) stillRunning = running;
@@ -723,12 +730,19 @@ namespace AnvilAide.Engine
                             break;
                         }
                         if (AfterTask(task, outcome, token)) break;
+                        // Between two tasks (never inside one, so a mount or pet swap is never interrupted): a rally icon on Home brings the rally task next.
+                        if (taskIndex + 1 < plan.Due.Count && task.Id != TaskIds.Rallies) RallyBetweenTasks(plan.Due, taskIndex + 1, attempted);
                     }
                     // a task met the forced update page (this round had reached Home, so the flag is this round's)
                     if (updateRequiredNoted) endActivity = "The game needs an update: looking again at " + updateRetryAt.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture);
                     completed = !token.IsCancellationRequested;
                     closeAllowed = completed && !roundPopupLeft;   // never close BlueStacks under a forged-item popup that waits for the user
                 } while (false);
+                if (roundStatsRestart && !token.IsCancellationRequested)
+                {
+                    string restarted = RestartGameForStats();
+                    if (restarted != null) endActivity = restarted;
+                }
             }
             catch (OperationCanceledException) { }
             catch (Exception ex)
@@ -1119,10 +1133,7 @@ namespace AnvilAide.Engine
                 {
                     ownCardRefreshWanted = false;
                     knowledge.OwnCardStaleSinceUtc = null;   // the card was read again: decisions on it are allowed
-                    // the forge upgrade stopped for a forged item that waited only for this read: it goes on now, not at its booked look
-                    if (forgeUpgradeWaitsOnItem) { forgeUpgradeWaitsOnItem = false; scheduler.Expedite(TaskIds.ForgeUpgrade, clock.UtcNow); }
                 }
-                if (task.Id == TaskIds.ForgeUpgrade) forgeUpgradeWaitsOnItem = !string.IsNullOrWhiteSpace(outcome.LeftForUser);
             }
             catch (OperationCanceledException) { outcome = TaskOutcome.Fail("Cancelled"); }
             catch (DeviceException ex)
@@ -1240,6 +1251,7 @@ namespace AnvilAide.Engine
             string what = outcome == null ? null : outcome.LeftForUser;
             if (string.IsNullOrWhiteSpace(what)) return false;
             roundPopupLeft = true;
+            if (outcome.LeftForStats) roundStatsRestart = true;
             bool isNew;
             lock (gate)
             {
@@ -1271,9 +1283,39 @@ namespace AnvilAide.Engine
                 extraAttention.Remove(ForgedPopupKey);
             }
             if (had) { Log.Info("The forged item was dealt with."); PublishSnapshot(); }
-            // the forge upgrade stopped for that item: it goes on now (live 2026-12-11, it waited 10 to 20 minutes for its booked look). Not while My stats
-            // still has to read the card: the item would only be left again, so My stats' own end brings it forward then.
-            if (forgeUpgradeWaitsOnItem && !ownCardRefreshWanted) { forgeUpgradeWaitsOnItem = false; scheduler.Expedite(TaskIds.ForgeUpgrade, clock.UtcNow); }
+        }
+
+        /// <summary>At most one game restart for My stats in this many hours: a restart that did not help (the popup came back, My stats failed) is not repeated in a loop.</summary>
+        internal const int StatsRestartGapHours = 3;
+
+        /// <summary>
+        /// A forged item waits only because the own card is not a fresh read (the estimate an Equip left, older than the refresh interval, the power changed):
+        /// My stats cannot run under the popup, and before 0.6.18 nothing ever read it again, so the item waited for the owner for hours (live 2026-12-07: a Void
+        /// Necklace from 23:03 until the morning, "the own stat card is older than 7 hours"). The game is closed and started again (SafeInput.RestartGame, only
+        /// under the popup, no tap): it keeps the undecided item waiting on the anvil, the next round reaches Home, My stats (expedited) reads the card, and the
+        /// forge task opens the waiting item and decides it on the fresh card. Not with My stats off, paused, on hold, or within StatsRestartGapHours of the last
+        /// restart. Returns the activity line, or null when nothing was done.
+        /// </summary>
+        string RestartGameForStats()
+        {
+            DateTime now = clock.UtcNow;
+            ITask own = scheduler.Find(TaskIds.OwnCard);
+            if (own == null || !own.IsEnabled(settings.Automation)) return null;
+            if (lastStatsRestartUtc != DateTime.MinValue && now - lastStatsRestartUtc < TimeSpan.FromHours(StatsRestartGapHours)) return null;
+            lock (gate) { if (hold != null || (pausedUntil.HasValue && pausedUntil.Value > now)) return null; }
+            SafeInput input = link.Input;
+            if (input == null) return null;
+            lastStatsRestartUtc = now;
+            InputResult r = input.RestartGame("forged item");
+            if (!r.Sent)
+            {
+                Log.Info("The forged item waits for a fresh My stats read, but the game was not restarted: " + r);
+                return null;
+            }
+            Log.Info("A forged item waits only for a fresh My stats read: restarted the game, so the item waits on the anvil while My stats reads the card; then it is decided.");
+            ownCardRefreshWanted = true;
+            scheduler.Expedite(TaskIds.OwnCard, now);
+            return "Restarted the game to read My stats for the waiting forged item";
         }
 
         void NotifyInactive(AutomationSettings a, DateTime now)
@@ -1375,6 +1417,7 @@ namespace AnvilAide.Engine
                 PassiveResult r = PassiveWatch.Inspect(ctx, frame, c);
                 CheckHomePower(frame, c, now, false);
                 CheckHomeForge(frame, c, now, false);
+                CheckHomeRally(frame, c, now, false);
                 if (r != null && r.Handled && !string.IsNullOrEmpty(r.Summary) && r.Summary != lastPassiveSummary)
                 {
                     lastPassiveSummary = r.Summary;
@@ -1498,6 +1541,66 @@ namespace AnvilAide.Engine
             if (knowledge.OwnCardStaleSinceUtc == null) knowledge.OwnCardStaleSinceUtc = now;
             scheduler.Expedite(TaskIds.OwnCard, inRound ? now : now.AddMinutes(3));
             return true;
+        }
+
+        /// <summary>The rally task is not brought forward again within this long after it ran (it found nothing, or a rally it cannot join).</summary>
+        public static readonly TimeSpan RallyRetrigger = TimeSpan.FromSeconds(60);
+        /// <summary>The rally task comes back by itself within this long (a joined rally ending, a back-off): the icon does not bring it forward then.</summary>
+        public static readonly TimeSpan RallyHeld = TimeSpan.FromMinutes(10);
+        DateTime lastRallyLog = DateTime.MinValue;
+
+        /// <summary>
+        /// The rally icon with its red dot on Home (0.6.13; the owner, 2026-12-03): a rally is open for a few minutes only, so the rally task is brought forward at once:
+        /// from the passive watch to now (the next pass starts a round), in a round the caller puts it next. Not when the rally task is off, ran in the last
+        /// <see cref="RallyTriggerAllowed"/> minute, or comes back by itself soon (a joined rally). Read-only: no tap. Returns true when it asked.
+        /// </summary>
+        bool CheckHomeRally(Frame frame, Classification c, DateTime now, bool inRound)
+        {
+            if (frame == null || c == null || c.Id != ScreenId.Home || c.Confidence < ScreenClassifier.Trusted) return false;
+            ITask task = scheduler.Find(TaskIds.Rallies);
+            if (task == null || !task.IsEnabled(settings.Automation)) return false;
+            if (!RallyTriggerAllowed(scheduler.Peek(TaskIds.Rallies), now)) return false;
+            RallyIconInfo icon = Readers.HomeRallyIcon(frame);
+            if (!icon.Found) return false;
+            if ((now - lastRallyLog).TotalSeconds >= 60)
+            {
+                lastRallyLog = now;
+                Log.Info("The rally icon shows on Home: the rally task runs " + (inRound ? "next." : "now."));
+            }
+            if (!inRound) scheduler.Expedite(TaskIds.Rallies, now);
+            return true;
+        }
+
+        /// <summary>
+        /// Whether the rally icon may bring the rally task forward: not within <see cref="RallyRetrigger"/> of its last run, not while parked, and not when
+        /// it comes back by itself within <see cref="RallyHeld"/> for a joined rally's end anyway (it is already due: yes). The 30-minute look with no rally
+        /// joined (<see cref="TaskSlot.WatchOnly"/>) never holds it back (0.6.15: the owner, 2026-12-04, a rally missed for minutes because that look was 3 minutes away).
+        /// </summary>
+        public static bool RallyTriggerAllowed(TaskSlot slot, DateTime now)
+        {
+            if (slot == null) return true;
+            if (slot.IsParked(now)) return false;
+            if (slot.LastRunUtc.HasValue && now - slot.LastRunUtc.Value < RallyRetrigger) return false;
+            if (!slot.NextDue.HasValue || slot.NextDue.Value <= now || slot.WatchOnly) return true;
+            return slot.NextDue.Value - now > RallyHeld;
+        }
+
+        /// <summary>After a task of a round: one look at Home, and when the rally icon shows, the rally task goes to <paramref name="at"/> (moved there, or run again).</summary>
+        void RallyBetweenTasks(List<ITask> due, int at, HashSet<string> attempted)
+        {
+            try
+            {
+                ITask rally = scheduler.Find(TaskIds.Rallies);
+                if (rally == null || !rally.IsEnabled(settings.Automation) || link.Input == null) return;
+                Frame frame; Classification c = link.Input.Look(out frame);
+                if (!CheckHomeRally(frame, c, clock.UtcNow, true)) return;
+                // A later place in the list moves up; one that already ran stays where it is (removing it would shift the round's index) and runs again here.
+                int i = due.IndexOf(rally, at);
+                if (i >= 0) due.RemoveAt(i);
+                due.Insert(Math.Min(at, due.Count), rally);
+                attempted.Remove(TaskIds.Rallies);
+            }
+            catch (DeviceException) { }
         }
 
         /// <summary>How often a missing forge timer on Home may bring the forge upgrade forward (its own failures must not make it run in a loop).</summary>

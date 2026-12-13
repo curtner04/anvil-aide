@@ -46,8 +46,8 @@ public static partial class Tests
     {
         // the enum: appended at the end, so every stored value keeps its number
         // (0.5.0 appended Mounts and MountInfo after it)
-        Check(Enum.GetValues(typeof(ScreenId)).Cast<ScreenId>().SkipWhile(s => s != ScreenId.UpdateRequired).SequenceEqual(new[] { ScreenId.UpdateRequired, ScreenId.Mounts, ScreenId.MountInfo, ScreenId.PetMerge, ScreenId.MountMerge }) && (int)ScreenId.UpdateRequired == (int)ScreenId.Announcement + 1,
-            "UpdateRequired was appended after Announcement, and only Mounts, MountInfo, PetMerge (0.6.8) and MountMerge (0.6.9) follow it");
+        Check(Enum.GetValues(typeof(ScreenId)).Cast<ScreenId>().SkipWhile(s => s != ScreenId.UpdateRequired).SequenceEqual(new[] { ScreenId.UpdateRequired, ScreenId.Mounts, ScreenId.MountInfo, ScreenId.PetMerge, ScreenId.MountMerge, ScreenId.ClanRallies }) && (int)ScreenId.UpdateRequired == (int)ScreenId.Announcement + 1,
+            "UpdateRequired was appended after Announcement, and only Mounts, MountInfo, PetMerge (0.6.8), MountMerge (0.6.9) and ClanRallies (0.6.13) follow it");
         Check(Catalog.NoTapScreen(ScreenId.UpdateRequired), "the update page is a no-tap screen");
         Check(Catalog.All.All(t => !t.BelongsTo(ScreenId.UpdateRequired)), "no catalog target belongs to the update page (" + Catalog.All.Count + " targets)");
         Check(Catalog.Forbidden(ScreenId.UpdateRequired).All(z => z.DragCorridor == null), "and no drag corridor is opened on it");

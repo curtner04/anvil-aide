@@ -66,6 +66,35 @@ public static partial class Tests
         ClutchDecision sk = WarClutchPlan.Decide(10000, 10400, skills, new Dictionary<string, int> { { ClutchKinds.SkillSummon, 50 }, { ClutchKinds.SkillUpgrade, 2 } }, 0);
         Check(sk.Act && sk.Steps.First(s => s.Kind == ClutchKinds.SkillUpgrade).Use == 2 && sk.Steps.First(s => s.Kind == ClutchKinds.SkillSummon).Use == 2, "WarClutchPlan: skill upgrades the tickets already pay for, then summons (" + sk.StepsText() + ")");
 
+        // ---- securing a narrow lead (0.6.14; the owner, 2026-12-04: "we are barely winning, let's secure it")
+        Check(fresh.WarClutch.SecureLeadPercent == 10 && old.WarClutch.SecureLeadPercent == 10, "WarClutchOptions: the cushion is 10%, also for settings saved before 0.6.14");
+        var oddSecure = new WarClutchOptions { SecureLeadPercent = double.NaN }; oddSecure.Normalize();
+        var bigSecure = new WarClutchOptions { SecureLeadPercent = 500 }; bigSecure.Normalize();
+        var negSecure = new WarClutchOptions { SecureLeadPercent = -3 }; negSecure.Normalize();
+        Check(oddSecure.SecureLeadPercent == 10 && bigSecure.SecureLeadPercent == 200 && negSecure.SecureLeadPercent == 0, "WarClutchOptions: the cushion is kept within 0..200");
+        // 703,000 to 700,000: 3,000 ahead, under 10% (770,000). Target 770,001: 67,001 needed; 34 actions of +600 make 20,400, all of it is used
+        ClutchDecision partial = WarClutchPlan.Decide(703000, 700000, offered, stock, 10, 10);
+        Check(partial.Act && partial.Needed == 67001 && partial.Planned == 34 * 600 && partial.Steps.All(s => s.Use == s.Available)
+            && partial.Reason.Contains("We lead by 3,000, under the 10% cushion") && partial.Reason.Contains("770,001") && partial.Reason.Contains("all in stock"),
+            "WarClutchPlan: a lead under the cushion uses everything in stock even when it falls short (" + partial.Reason + ")");
+        // 101,000 to 100,000 with a 2% cushion: target 102,001, 1,001 needed: two merges (+1,200), merges before summons
+        ClutchDecision full = WarClutchPlan.Decide(101000, 100000, offered, stock, 10, 2);
+        Check(full.Act && full.Needed == 1001 && full.Planned == 1200 && full.Steps.First(s => s.Kind == ClutchKinds.MountMerge).Use == 2
+            && full.Steps.First(s => s.Kind == ClutchKinds.MountSummon).Use == 0 && full.Reason.Contains("to reach 102,001"),
+            "WarClutchPlan: a lead under the cushion that the stock can cover takes only what it needs (" + full.Reason + ")");
+        ClutchDecision safe = WarClutchPlan.Decide(800000, 700000, offered, stock, 10, 10);
+        Check(!safe.Act && safe.Reason == "We lead by 100,000: safe.", "WarClutchPlan: a lead over the cushion does nothing (" + safe.Reason + ")");
+        ClutchDecision edge = WarClutchPlan.Decide(770000, 700000, offered, stock, 10, 10);
+        Check(!edge.Act, "WarClutchPlan: a lead of exactly the cushion is safe");
+        ClutchDecision off = WarClutchPlan.Decide(703000, 700000, offered, stock, 10, 0);
+        Check(!off.Act && off.Reason.Contains("nothing to do"), "WarClutchPlan: a cushion of 0 is off, as before 0.6.14 (" + off.Reason + ")");
+        ClutchDecision tieOff = WarClutchPlan.Decide(5000, 5000, offered, stock, 10, 0);
+        Check(tieOff.Act && tieOff.Needed == 1, "WarClutchPlan: with the cushion off a tie still needs one point");
+        ClutchDecision empty = WarClutchPlan.Decide(703000, 700000, offered, new Dictionary<string, int> { { ClutchKinds.MountSummon, 0 }, { ClutchKinds.MountMerge, 0 } }, 10, 10);
+        Check(!empty.Act && empty.Reason.Contains("nothing in stock"), "WarClutchPlan: under the cushion with nothing in stock, nothing is done (" + empty.Reason + ")");
+        ClutchDecision behind = WarClutchPlan.Decide(500000, 705209, offered, stock, 10, 10);
+        Check(!behind.Act && behind.Reason.Contains("nothing is spent"), "WarClutchPlan: the cushion does not change a losing day: a gap the stock cannot close spends nothing");
+
         // ---- timing: the reading of day 2, which ends at 23:59:29 UTC
         DateTime read = new DateTime(2026, 12, 2, 12, 0, 0, DateTimeKind.Utc);
         DateTime end = new DateTime(2026, 12, 2, 23, 59, 29, DateTimeKind.Utc);

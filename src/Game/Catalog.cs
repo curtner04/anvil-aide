@@ -175,6 +175,23 @@ namespace AnvilAide.Game
             /// </summary>
             public static readonly Target Mount = new Target("Home.Mount", S(ScreenId.Home), Around(787, 1350, 60, 40), ScreenClassifier.MountSlotProblem,
                 null, "Opens the Mounts popup (the equipped mount's tile, or the empty mount slot).");
+
+            /// <summary>
+            /// The rally icon in Home's left column (0.6.13; live 2026-12-03): built from <see cref="Readers.HomeRallyIcon"/> on the frame that found it, because
+            /// the column's icons move. Verified on the fresh frame by finding the icon again (its red dot and the people under it) within 20 px. Opens the clan
+            /// page's Rallies list; spends nothing.
+            /// </summary>
+            public static Target RallyIcon(RallyIconInfo icon)
+            {
+                int x = icon == null ? 0 : icon.TapX, y = icon == null ? 0 : icon.TapY;
+                return new Target("Home.RallyIcon", S(ScreenId.Home), Around(x, y, 30, 30), f =>
+                {
+                    if (icon == null || !icon.Found) return "no rally icon was found";
+                    RallyIconInfo now = Readers.HomeRallyIcon(f.Frame);
+                    if (!now.Found) return "the rally icon with its red dot is not on Home";
+                    return Math.Abs(now.TapX - x) <= 20 && Math.Abs(now.TapY - y) <= 20 ? null : "the rally icon moved to " + now.TapX + "," + now.TapY;
+                }, null, "Opens the clan's Rallies list (the rally icon with its red dot in Home's left column).");
+            }
         }
 
         // ================================================================ popups of Home
@@ -795,7 +812,7 @@ namespace AnvilAide.Game
                 "The red X that replaced the clan banner (leaves the clan page, buys nothing).");
 
             /// <summary>The Members tab: an idle (near-black) tab whose label reads "Members". Selecting a tab starts nothing and spends nothing.</summary>
-            public static readonly Target MembersTab = new Target("ClanOtherTab.MembersTab", S(ScreenId.ClanOtherTab, ScreenId.ClanWar), Layout.ClanMembersTab,
+            public static readonly Target MembersTab = new Target("ClanOtherTab.MembersTab", S(ScreenId.ClanOtherTab, ScreenId.ClanWar, ScreenId.ClanRallies), Layout.ClanMembersTab,
                 // 0.75, not 0.95: a red notification dot can cover part of the strip (live 2026-11-06 on the Missions tab); the word must still read
                 V.All(V.Colour(Layout.ClanTabBands[Layout.ClanMembersTabIndex], Px.NearBlack, 0.75, "the idle Members tab"),
                     V.Any("the word Members", V.Text(Layout.ClanMembersTabWord, "members", 2, OcrPreprocess.WhiteTextOnDark), V.Text(Layout.ClanMembersTabWord, "members", 2, OcrPreprocess.Invert),
@@ -803,11 +820,33 @@ namespace AnvilAide.Game
                 null, "Switches the clan page back to its Members tab.");
 
             /// <summary>The War tab: an idle (near-black) tab whose label reads "War". Selecting a tab starts nothing and spends nothing.</summary>
-            public static readonly Target WarTab = new Target("ClanOtherTab.WarTab", S(ScreenId.ClanMembers, ScreenId.ClanOtherTab), Layout.ClanWarTab,
+            public static readonly Target WarTab = new Target("ClanOtherTab.WarTab", S(ScreenId.ClanMembers, ScreenId.ClanOtherTab, ScreenId.ClanRallies), Layout.ClanWarTab,
                 V.All(V.Colour(Layout.ClanTabBands[Layout.ClanWarTabIndex], Px.NearBlack, 0.75, "the idle War tab"),
                     V.Any("the word War", V.Text(Layout.ClanWarTabWord, "war", 2, OcrPreprocess.WhiteTextOnDark), V.Text(Layout.ClanWarTabWord, "war", 3, OcrPreprocess.WhiteTextOnDark),
                         V.Text(Layout.ClanWarTabWord, "war", 2, OcrPreprocess.Invert), V.Text(Layout.ClanWarTabWord, "war", 2))),
                 null, "Switches the clan page to its War tab (read only).");
+        }
+
+        /// <summary>
+        /// The Rallies list (0.6.13; live 2026-12-03, research\live-w49\rally): the clan X, Collect All and the blue Collect, Dismiss and Join buttons, each
+        /// built from the button found on the frame and verified again on the fresh one (its blue face within 14 px and its word). The red Leave, the info "i",
+        /// the replay icon, the back arrow, the Missions switch and everything else on the page are never pressed.
+        /// </summary>
+        public static class ClanRallies
+        {
+            public static readonly Target Close = new Target("ClanRallies.Close", S(ScreenId.ClanRallies), Layout.NavSlot(Layout.ClanSlot), V.NavCloseCircle(Layout.ClanSlot), null,
+                "The red X that replaced the clan banner (leaves the Rallies list, buys nothing).");
+
+            /// <summary>The button <paramref name="b"/> read on a frame: Collect All, Collect, Dismiss or Join. Any other kind gives a target that always refuses.</summary>
+            public static Target Button(RallyButton b)
+            {
+                RallyButtonKind kind = b == null ? RallyButtonKind.Unknown : b.Kind;
+                Rect face = b == null ? new Rect(0, 0, 0, 0) : b.Rect;
+                Rect tap = face.IsEmpty ? face : Rect.FromEdges(face.X + 30, face.Y + 12, face.Right - 30, face.Bottom - 12);
+                return new Target("ClanRallies." + kind, S(ScreenId.ClanRallies), tap, f => Readers.RallyButtonProblem(f, face, kind), null,
+                    kind == RallyButtonKind.Join ? "Joins a clan mate's rally (only one at a time)." : kind == RallyButtonKind.Dismiss ? "Removes a finished rally from the list."
+                    : "Collects a rally reward (free).");
+            }
         }
 
         // ================================================================ the clan war (live 2026-11-11, research\live-w11\war)
@@ -1030,6 +1069,7 @@ namespace AnvilAide.Game
                 case ScreenId.ClanJoin: return ClanJoin.Close;
                 case ScreenId.ClanMembers: return ClanMembers.Close;
                 case ScreenId.ClanOtherTab: return ClanOtherTab.Close;
+                case ScreenId.ClanRallies: return ClanRallies.Close;
                 case ScreenId.ClanWar: return ClanWar.Close;
                 case ScreenId.WarResults: return WarResults.Close;
                 case ScreenId.WarDay: return WarDay.Close;
@@ -1117,6 +1157,11 @@ namespace AnvilAide.Game
             // Another tab (Missions: Rally buttons, info buttons, sub-tabs and the gem balance; War): EVERYTHING above the tab bar is forbidden.
             { ScreenId.ClanOtherTab, new[] {
                 new Zone("ClanPageContent", new Rect(0, 0, 1080, Layout.ClanTabBarTop), "Rally buttons, info buttons, sub-tabs and the gem balance of the clan page") } },
+            // The Rallies list (0.6.13): everything above the tab bar is forbidden except the column of card and reward buttons (each tap there is checked for a
+            // blue Collect, Dismiss or Join on the very frame) and Collect All. The Missions | Rallies switch, the back arrow, the cards, the info "i" and the
+            // red Leave are never pressed. The page has no currency bar, so the top right holds only Collect All (see Forbidden: no GemBalance zone here).
+            { ScreenId.ClanRallies, Carve("RalliesPage", "the Rallies page: only Collect All and the blue Collect, Dismiss and Join buttons are pressed", new Rect(0, 0, 1080, Layout.ClanTabBarTop),
+                Readers.RallyButtonColumn, Readers.RallyCollectAllArea) },
             // The clan war (live 2026-11-11): everything above the tab bar is forbidden except Rewards, Days & Results and the strip through the middle of the rows that a slow drag scrolls the list with (a drag corridor, never a tap). The
             // rows, the header's clan names and MVP, the red back arrow and every other point are text or buttons that must never be pressed.
             { ScreenId.ClanWar, Carve("WarPage", "the war page's header, rows and back arrow are read, never tapped", new Rect(0, 0, 1080, Layout.ClanTabBarTop),
@@ -1144,7 +1189,8 @@ namespace AnvilAide.Game
         {
             var list = new List<Zone>();
             if (screen != ScreenId.Shop) list.Add(ShopNav);
-            list.Add(GemBalance);
+            // The Rallies list (0.6.13) shows no crown or gem balance: its top right is the Collect All button. Its own zones forbid the rest of that strip.
+            if (screen != ScreenId.ClanRallies) list.Add(GemBalance);
             Zone[] own;
             if (zones.TryGetValue(screen, out own)) list.AddRange(own.Where(z => z.When == null));
             return list;

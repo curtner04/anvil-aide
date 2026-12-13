@@ -108,7 +108,7 @@ namespace AnvilAide.App
 
                 case TaskIds.Forge:
                     f.Note("Forges items with your spare hammers and keeps the ones that make you stronger. It compares every item with what you wear, so My stats has to be on.");
-                    f.Warning("Starts the game's own Auto Forge with your spare hammers and stops it at your limits. The game sells every item that is not one of the items you chose to keep in its Auto Forge window (Anvil Aide never changes those choices); a sold item is gone for good. Of the kept items it equips one only when the estimate says you get stronger. Skill damage and skill cooldown are not counted (see the skill stat choice below). Anything it cannot read or compare is left on screen for you, and it stops after every Equip until My stats has read your new gear. Off unless you turn it on.", 0);
+                    f.Warning("Starts the game's own Auto Forge with your spare hammers and stops it at your limits. The game sells every item that is not one of the items you chose to keep in its Auto Forge window (Anvil Aide never changes those choices); a sold item is gone for good. Of the kept items it equips one only when the estimate says you get stronger. Skill damage and skill cooldown are not counted. Anything it cannot read or compare is left on screen for you, and it stops after every Equip until My stats has read your new gear. Off unless you turn it on.", 0);
                     f.Number("Hammers to keep", "It never spends hammers below this number. The forge upgrade does not follow it: it has its own.", null, 0, 1000000, true, s => s.Automation.Forge.ReserveHammers, (s, v) => s.Automation.Forge.ReserveHammers = (int)v);
                     f.Number("Hammers per run", "The most it forges before it waits for the next run.", null, 1, 1000000, true, s => s.Automation.Forge.HammersPerRun, (s, v) => s.Automation.Forge.HammersPerRun = (int)v);
                     f.Number("Run every", "Time between runs while you hold more hammers than you keep.", "minutes", 5, 720, true, s => s.Automation.Forge.EveryMinutes, (s, v) => s.Automation.Forge.EveryMinutes = (int)v);
@@ -121,8 +121,6 @@ namespace AnvilAide.App
                     f.Number("Never lose more survivability than", "An item that costs you more survivability than this is sold, however much it adds to damage.", "%", 0, 100, false, s => s.Automation.Forge.SurvivabilityLossLimit(), (s, v) => s.Automation.Forge.MaxSurvivabilityLossPercent = v);
                     f.Choice("A weapon of the other type", "A melee weapon for a ranged build, or the other way round, is never equipped automatically.", new[] { "sell", "leave" }, new[] { "Sell it", "Leave it on screen for me" },
                         s => s.Automation.Forge.WeaponKindChange, (s, v) => s.Automation.Forge.WeaponKindChange = v);
-                    f.Choice("A better item that loses a skill stat", "Skill damage and skill cooldown are not simulated. Ignore them: the item is judged on damage and survivability alone. Or leave such an item on screen for you.",
-                        new[] { "ignore", "leave" }, new[] { "Ignore skill stats", "Leave it on screen for me" }, s => s.Automation.Forge.SkillStatLoss, (s, v) => s.Automation.Forge.SkillStatLoss = v);
                     f.Check("Compare forged items with my gear", "Read only: when a forged item is on screen (for example one you forged yourself), show the change in damage and survivability. It never taps. Works with the switch off too.",
                         s => s.Automation.Forge.Compare, (s, v) => s.Automation.Forge.Compare = v);
                     return true;
@@ -148,6 +146,13 @@ namespace AnvilAide.App
                     f.Number("Failed attempts per dungeon per day", "Progress mode only: after this many losses it sweeps instead.", null, 0, 5, true, s => s.Automation.Dungeons.MaxFailedPerDay, (s, v) => s.Automation.Dungeons.MaxFailedPerDay = (int)v);
                     return true;
 
+                case TaskIds.Rallies:
+                    // 0.6.13 (the owner, 2026-12-03): "Can we have AA auto help with rallies, too? ... When the rally is finished it should dismiss it."
+                    f.Note("When the rally icon with its red dot shows on Home, opens the clan's Rallies, presses Collect All (or each Collect), dismisses finished rallies, then joins the open rally with the least time left. Only one rally can be joined at a time. It looks between tasks and, while idle, every few seconds, and comes back when the joined rally ends.");
+                    f.Check("Join open rallies", "Off: only the rewards are collected and finished rallies dismissed.",
+                        s => s.Automation.Rallies.Join, (s, v) => s.Automation.Rallies.Join = v);
+                    return true;
+
                 case TaskIds.Clan:
                     f.Note("Reads the member list (read only) and remembers when each member was last active.");
                     f.Number("Inactive after", null, "days", 0.5, 60, false, s => s.Automation.Clan.InactiveDays, (s, v) => s.Automation.Clan.InactiveDays = v);
@@ -162,12 +167,15 @@ namespace AnvilAide.App
                 case TaskIds.WarClutch:
                     // 0.6.8 (the owner, 2026-12-02): "check the war tab, see how many points we're losing by ... and determine if me summoning/merging
                     // mounts/pets/skill would get us over the hump, and if so, do it all in the last few minutes of the war".
-                    f.Note("In the last minutes of a war day it reads the War tab. When we are behind, it adds up what today's quick actions are worth with what you have, and only when that wins the day (with the margin below) does it do them. Eggs, research and forging are never part of it. Needs Clan war on for the war's calendar.");
+                    f.Note("In the last minutes of a war day it reads the War tab. When we are behind (or barely ahead, see below), it adds up what today's quick actions are worth with what you have, and only when that wins the day (with the margin below) does it do them. Eggs, research and forging are never part of it. Needs Clan war on for the war's calendar.");
                     f.Warning("Spends mount keys and skill tickets, and merges pets and mounts that are not locked, but only when that wins the day. Never gems. What each category may use is all below: mounts, pets and skills. The mount and pet settings are the same ones as on the Mounts and Eggs (Pets) cards, so changing them in either place changes both.", 0);
                     f.Number("Check the war this long before the day ends", "The actions take a minute or two, so leave room.", "minutes", 3, 60, true,
                         s => s.Automation.WarClutch.MinutesBefore, (s, v) => s.Automation.WarClutch.MinutesBefore = (int)v);
                     f.Number("Points to spare", "On top of the gap, because the other clan scores in the last minutes too: 10 means a gap of 5,000 needs 5,500.", "%", 0, 200, false,
                         s => s.Automation.WarClutch.MarginPercent, (s, v) => s.Automation.WarClutch.MarginPercent = v);
+                    // 0.6.14 (the owner, 2026-12-04): "some sort of 'we are barely winning, let's secure it' option".
+                    f.Number("Secure a lead under", "If we're ahead by less than this, it adds points until we're this far ahead.", "%", 0, 200, false,
+                        s => s.Automation.WarClutch.SecureLeadPercent, (s, v) => s.Automation.WarClutch.SecureLeadPercent = v);
                     f.Check("Only tell me, don't do it", "Sends a notification with what would win the day instead of doing it.",
                         s => s.Automation.WarClutch.ReportOnly, (s, v) => s.Automation.WarClutch.ReportOnly = v);
                     // 0.6.12 (the owner, 2026-12-03: "can mounts/pets be added here, too?"): the Mounts card's and the Eggs card's war clutch settings, shown here

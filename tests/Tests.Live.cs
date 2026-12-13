@@ -423,5 +423,6 @@ public static partial class Tests
         public bool IsGameForeground() { return true; }
         public string ForegroundPackage() { return AnvilAide.Device.AdbDevice.GamePackage; }
         public void LaunchGame() { Taps.Add("launch"); }
+        public void StopGame() { Taps.Add("stop"); }
     }
 }

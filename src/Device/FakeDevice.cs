@@ -69,6 +69,7 @@ namespace AnvilAide.Device
         public void Swipe(int x1, int y1, int x2, int y2, int ms) { Record("swipe " + x1 + " " + y1 + " " + x2 + " " + y2 + " " + ms); }
         public void Key(int code) { Record("key " + code); }
         public void LaunchGame() { Record("launch"); }
+        public void StopGame() { Record("stop"); }
 
         public string Shell(string cmd)
         {

@@ -83,7 +83,18 @@ namespace AnvilAide.Tasks
 
             Dictionary<string, long> offered = WarClutchPlan.Offered(war.TodayActions, kinds);
             long ours = (long)Math.Round(war.Ours.Score), theirs = (long)Math.Round(war.Theirs.Score);
-            if (theirs > ours && offered.Count > 0)
+            if (!Wants(ours, theirs, opt) || offered.Count == 0)
+            {
+                string lead = theirs <= ours ? "we lead " + Num(ours) + " to " + Num(theirs) : "behind by " + Num(theirs - ours) + ", but today scores none of the quick actions you allowed";
+                return Finish(war, now, opt, kinds, TaskOutcome.Nothing("Day " + war.Day + ": " + lead + "."));
+            }
+
+            // 0.6.14: the rival keeps scoring, so after a pass that still leaves us behind or under the cushion, another one while time and stock last
+            ClanWarSnapshot first = war;
+            string start = theirs > ours ? "behind by " + Num(theirs - ours) : "ahead by " + Num(ours - theirs);
+            var done = new List<string>();
+            string after = "";
+            for (int pass = 1; pass <= MaxPasses; pass++)
             {
                 var stock = new Dictionary<string, int>();
                 var notes = new List<string>();
@@ -95,33 +106,55 @@ namespace AnvilAide.Tasks
                     int n = actor.Stock(ctx, out note);
                     stock[kind] = n;
                     if (!string.IsNullOrEmpty(note)) notes.Add(note);
-                    if (!ctx.Continue) return TaskHelpers.Cancelled();
+                    if (!ctx.Continue) return done.Count > 0 ? Finish(first, now, opt, kinds, Summary(first, start, done, after)) : TaskHelpers.Cancelled();
                 }
-                ClutchDecision d = WarClutchPlan.Decide(ours, theirs, offered, stock, opt.MarginPercent);
-                ctx.Info("War clutch, day " + war.Day + ": " + d.Reason + (notes.Count > 0 ? " (" + string.Join("; ", notes) + ")" : ""));
-                if (!d.Act) return Finish(war, now, opt, kinds, TaskOutcome.Done("Day " + war.Day + ": " + d.Reason));
+                ClutchDecision d = WarClutchPlan.Decide(ours, theirs, offered, stock, opt.MarginPercent, opt.SecureLeadPercent);
+                ctx.Info("War clutch, day " + war.Day + (pass > 1 ? ", pass " + pass : "") + ": " + d.Reason + (notes.Count > 0 ? " (" + string.Join("; ", notes) + ")" : ""));
+                if (!d.Act)
+                {
+                    if (pass == 1) return Finish(first, now, opt, kinds, TaskOutcome.Done("Day " + war.Day + ": " + d.Reason));
+                    break;
+                }
                 if (opt.ReportOnly)
-                    return Finish(war, now, opt, kinds, TaskOutcome.NeedsOwner("War clutch (report only), day " + war.Day + ": " + d.Reason));
+                    return Finish(first, now, opt, kinds, TaskOutcome.NeedsOwner("War clutch (report only), day " + war.Day + ": " + d.Reason));
 
-                var done = new List<string>();
+                int did = 0;
+                bool over = false;
                 foreach (ClutchStep step in d.Steps.Where(x => x.Use > 0))
                 {
                     if (!ctx.Continue) break;
-                    if (war.DayEndsUtc.HasValue && TaskHelpers.Now(ctx) > war.DayEndsUtc.Value - WarClutchPlan.LastStart) { done.Add("the day was over before " + ClutchKinds.Describe(step.Kind, step.Use)); break; }
+                    if (war.DayEndsUtc.HasValue && TaskHelpers.Now(ctx) > war.DayEndsUtc.Value - WarClutchPlan.LastStart) { done.Add("the day was over before " + ClutchKinds.Describe(step.Kind, step.Use)); over = true; break; }
                     string note;
                     int n = Actors[step.Kind].Do(ctx, step.Use, out note);
+                    did += n;
                     done.Add(ClutchKinds.Describe(step.Kind, n) + (n < step.Use ? " of " + step.Use + (string.IsNullOrEmpty(note) ? "" : " (" + note + ")") : ""));
                 }
                 TaskHelpers.GoHome(ctx, Id);
-                string after = "";
                 TaskOutcome again = ReadWar(ctx);
                 ClanWarSnapshot w2 = ctx.Knowledge.ClanWar;
-                if (again != null && again.Ok && w2 != null && w2.InWar && !w2.Ended && w2.Day == war.Day)
-                    after = " Now " + Num(w2.Ours.Score) + " to " + Num(w2.Theirs.Score) + ".";
-                return Finish(war, now, opt, kinds, TaskOutcome.Done("Day " + war.Day + ": behind by " + Num(theirs - ours) + "; did " + string.Join(", ", done) + "." + after));
+                if (again == null || !again.Ok || w2 == null || !w2.InWar || w2.Ended || w2.Day != first.Day) break;
+                after = " Now " + Num(w2.Ours.Score) + " to " + Num(w2.Theirs.Score) + ".";
+                war = w2;
+                ours = (long)Math.Round(w2.Ours.Score); theirs = (long)Math.Round(w2.Theirs.Score);
+                if (w2.TodayActions != null && w2.TodayActions.Count > 0) offered = WarClutchPlan.Offered(w2.TodayActions, kinds);
+                bool timeLeft = !w2.DayEndsUtc.HasValue || w2.DayEndsUtc.Value - TaskHelpers.Now(ctx) > WarClutchPlan.LastStart;
+                if (over || did == 0 || !ctx.Continue || !timeLeft || !Wants(ours, theirs, opt) || offered.Count == 0) break;
             }
-            string lead = theirs <= ours ? "we lead " + Num(ours) + " to " + Num(theirs) : "behind by " + Num(theirs - ours) + ", but today scores none of the quick actions you allowed";
-            return Finish(war, now, opt, kinds, TaskOutcome.Nothing("Day " + war.Day + ": " + lead + "."));
+            return Finish(first, now, opt, kinds, Summary(first, start, done, after));
+        }
+
+        /// <summary>How many times one look at the war may act and read the score again (0.6.14).</summary>
+        public const int MaxPasses = 3;
+
+        /// <summary>Whether the score calls for the clutch: behind, or ahead by less than the cushion.</summary>
+        static bool Wants(long ours, long theirs, WarClutchOptions opt)
+        {
+            return theirs > ours || (opt.SecureLeadPercent > 0 && WarClutchPlan.UnderCushion(ours, theirs, opt.SecureLeadPercent));
+        }
+
+        static TaskOutcome Summary(ClanWarSnapshot war, string start, List<string> done, string after)
+        {
+            return TaskOutcome.Done("Day " + war.Day + ": " + start + "; did " + (done.Count == 0 ? "nothing" : string.Join(", ", done)) + "." + after);
         }
 
         /// <summary>The outcome, due again at the next day's window.</summary>

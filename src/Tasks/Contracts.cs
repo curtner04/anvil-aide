@@ -23,10 +23,12 @@ namespace AnvilAide.Tasks
             // Taught routines (0.6.0): last, and due only while the owner has queued routines on the Teach tab (never on a schedule).
             Taught = "taught",
             // The war clutch (0.6.8): first in the round, because it only has the last minutes of a war day.
-            WarClutch = "warClutch";
+            WarClutch = "warClutch",
+            // Clan rallies (0.6.13): right after the war clutch, because a rally is open for a few minutes only.
+            Rallies = "rallies";
         // The own stat card comes before everything that needs it (PvP odds, the forge upgrade's and Auto forge gear's Equip/Sell, the pet and mount picks), so
         // the first round has it. The owner (2026-12-02): "the daily order of operations should start as My Stats > Forge Upgrade", so both lead the round.
-        public static readonly string[] Priority = { WarClutch, OwnCard, ForgeUpgrade, Rewards, Research, Eggs, Pets, Mounts, Dungeons, Pvp, Forge, Clan, ClanWar, Taught };
+        public static readonly string[] Priority = { WarClutch, Rallies, OwnCard, ForgeUpgrade, Rewards, Research, Eggs, Pets, Mounts, Dungeons, Pvp, Forge, Clan, ClanWar, Taught };
 
         public static string DisplayName(string id)
         {
@@ -46,6 +48,7 @@ namespace AnvilAide.Tasks
                 case Mounts: return "Mounts";
                 case Taught: return "Taught routines";
                 case WarClutch: return "War clutch";
+                case Rallies: return "Rallies";
                 default: return id ?? "";
             }
         }
@@ -94,6 +97,24 @@ namespace AnvilAide.Tasks
         /// per item, keeps BlueStacks open and does not re-decide an unchanged popup. Null when nothing was left. Added in the 0.3.0 review.
         /// </summary>
         public string LeftForUser;
+        /// <summary>
+        /// The popup in <see cref="LeftForUser"/> was left while the own stat card was not a fresh, complete read (only the estimate an Equip
+        /// left, older than the refresh interval, or the power changed since): a fresh My stats read may decide it. My stats cannot run under the
+        /// popup, so the engine restarts the game (the game keeps the item waiting on the anvil), reads My stats, and the item is decided then
+        /// (live 2026-12-07: a Void Necklace waited from 23:03 to the morning, "the own stat card is older than 7 hours"). Added in 0.6.18.
+        /// </summary>
+        public bool LeftForStats;
+        /// <summary>
+        /// The <see cref="NextDueUtc"/> is the task's own short watch (0.6.13: the rally task's look when the joined rally ends), not a game timer the player
+        /// waits for: the scheduler adds no random wait to it, and lets it come as soon as 5 s after the run (not 60). Added in 0.6.13.
+        /// </summary>
+        public bool NoRandomWait;
+        /// <summary>
+        /// The <see cref="NextDueUtc"/> is only a look while the game is open anyway (0.6.13: the rally task's recheck with no rally joined): it never
+        /// reopens BlueStacks, never keeps it open between rounds, and is not the next round's deadline (<see cref="Engine.Scheduler.NextDeadline"/>).
+        /// The task still runs in the next round that happens. Reopening BlueStacks can sign the owner out of the game on his phone.
+        /// </summary>
+        public bool WatchOnly;
 
         public bool Ok { get { return Status == TaskStatus.Done || Status == TaskStatus.NothingToDo; } }
 
