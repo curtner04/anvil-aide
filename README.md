@@ -53,7 +53,7 @@ Anvil Aide never spends pink gems (diamonds). There is no setting, budget or ove
 3. Start Anvil Aide. On first run, **Settings** opens with the instance picker. Choose your instance and press
    **Check connection**: it takes one screenshot and sends no input.
 4. Choose what to automate on the **Dashboard** and **Research** pages, then press **Start** (or **Run now** on a single
-   task). Click a task's name or its arrow on the Dashboard to open its card with that task's settings, change them, and
+   task). Opening Anvil Aide never starts anything by itself. Click a task's name or its arrow on the Dashboard to open its card with that task's settings, change them, and
    press the card's **Save**.
 
 BlueStacks GPU: on a PC with several NVIDIA cards, **Settings > BlueStacks GPU** (default "RTX 3070", or Off) pins every
@@ -70,8 +70,8 @@ The engine runs a **round** when a timer comes due (an egg, the research, the 19
 press Run now. A round:
 
 1. reaches the home screen (collecting the offline reward);
-2. runs the due tasks in this order: rewards, research, eggs, forge upgrade, my stats, pets, dungeons, PvP, auto forge gear,
-   clan;
+2. runs the due tasks in this order: my stats, war clutch, rallies, forge upgrade, rewards, research, eggs, pets, mounts,
+   dungeons, PvP, auto forge gear, clan, clan war (with **Randomize task order** on, my stats first and the rest shuffled);
 3. remembers every timer.
 
 **Random wait after a timer** (Settings > Rounds): Anvil Aide can wait a random time, for example 1 to 5 minutes, after a

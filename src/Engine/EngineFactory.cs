@@ -74,14 +74,13 @@ namespace AnvilAide.Engine
 
         /// <summary>
         /// Creates the real host over BlueStacks/ADB/Windows OCR with the real tasks (Tasks.TaskRegistry.CreateAll()). Sends no input and
-        /// starts no instance by itself: the engine only acts on Start/Run now, or on its own timers once started. When
-        /// <c>Settings.Automation.Rounds.AutoStart</c> is on, the engine is started (soft: no forced round; due timers run as usual).
+        /// starts no instance by itself: the engine only acts on Start/Run now, or on its own timers once started. Opening
+        /// the app never starts it (the owner, 2026-12-23: he may be playing in BlueStacks); only a Restart pressed while it was running lets it go on.
         /// </summary>
         public static IDesktopHost Create(Settings settings)
         {
             var host = new EngineHost(settings ?? Settings.Load(), new EngineServices { Version = Version });
-            host.ApplyAutoStart();
-            if (RestartResume.Consume() && !host.GetStatus().Running) host.ResumeAfterRestart();
+            if (RestartResume.Consume()) host.ResumeAfterRestart();
             return host;
         }
     }

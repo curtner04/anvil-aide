@@ -735,8 +735,6 @@ namespace AnvilAide.Core
 
     public sealed class RoundOptions
     {
-        /// <summary>Start the engine automatically when the app opens.</summary>
-        public bool AutoStart;
         /// <summary>Close this BlueStacks instance (only this one) after a round when the next deadline is far enough away.</summary>
         public bool CloseBetweenRounds;
         /// <summary>Reopen the instance automatically when the next deadline comes due (otherwise notify and wait).</summary>

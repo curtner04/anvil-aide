@@ -452,8 +452,7 @@ namespace AnvilAide.App
             Check("Closing the window keeps Anvil Aide running in the tray", "Use the tray icon's Exit to quit.", s => Ctx.Prefs.CloseToTray, (s, v) => Ctx.Prefs.CloseToTray = v);
             Check("Minimising hides the window to the tray", null, s => Ctx.Prefs.MinimizeToTray, (s, v) => Ctx.Prefs.MinimizeToTray = v);
 
-            Section("ROUNDS", "A round runs every task that is due, then waits for the next timer.");
-            Check("Start automatically when Anvil Aide opens", null, s => s.Automation.Rounds.AutoStart, (s, v) => s.Automation.Rounds.AutoStart = v);
+            Section("ROUNDS", "Rounds begin when you press Start; opening Anvil Aide starts nothing. A round runs every task that is due, My stats first, then waits for the next timer.");
             Check("Close the BlueStacks instance between rounds", "Only this instance is closed, and only when the next timer is far enough away. It is closed gracefully, never forced.", s => s.Automation.Rounds.CloseBetweenRounds, (s, v) => s.Automation.Rounds.CloseBetweenRounds = v);
             Check("Reopen it automatically when something is due", "Off: you get a notification instead and open it yourself.", s => s.Automation.Rounds.ReopenAutomatically, (s, v) => s.Automation.Rounds.ReopenAutomatically = v);
             Number("Minimum gap before closing", "Closing is skipped when the next timer is nearer than this.", "minutes", 5, 240, true, s => s.Automation.Rounds.MinCloseGapMinutes, (s, v) => s.Automation.Rounds.MinCloseGapMinutes = (int)v);
@@ -470,7 +469,7 @@ namespace AnvilAide.App
             Check("Dry run", "Log every tap Anvil Aide would make, but send nothing to the game. Use it to watch what a new option would do.", s => s.Automation.DryRun, (s, v) => s.Automation.DryRun = v);
             Check("Passive watch", "While idle with the game open, read the screen (never tap): a forged item gets compared with your equipped piece, an opponent's profile gets PvP odds.", s => s.Automation.PassiveWatch, (s, v) => s.Automation.PassiveWatch = v);
             Check("Close the game's announcements", "When the game shows an info popup with a single Okay button and nothing to buy (a giveaway, news), tap Okay. Any other popup is left alone.", s => s.Automation.CloseAnnouncements, (s, v) => s.Automation.CloseAnnouncements = v);
-            Check("Randomize task order", "Each round runs its due tasks in a new random order instead of the same order every time. My stats still runs before the tasks that need your stats (PvP, Pets, Auto forge gear, Clan), and the I'm playing pause works as always.", s => s.Automation.RandomizeTaskOrder, (s, v) => s.Automation.RandomizeTaskOrder = v);
+            Check("Randomize task order", "Each round runs its due tasks in a new random order instead of the same order every time. My stats still always runs first, and the I'm playing pause works as always.", s => s.Automation.RandomizeTaskOrder, (s, v) => s.Automation.RandomizeTaskOrder = v);
 
             Section("ADVANCED CONNECTION", "Leave these alone unless the connection check cannot find BlueStacks' adb or the instance's port.");
             Text("ADB program", "Full path of HD-Adb.exe. Empty finds it next to BlueStacks.", 300, s => s.AdbPath, (s, v) => s.AdbPath = v);

@@ -154,13 +154,7 @@ namespace AnvilAide.Engine
             if (s.Deadlines.TryGetValue(Scheduler.KeyHold, out h) && !string.IsNullOrEmpty(h)) hold = h;
         }
 
-        /// <summary>Starts the engine when "start with the app" is on: a soft start (due timers run as usual, no forced round).</summary>
-        public void ApplyAutoStart()
-        {
-            if (settings.Automation.Rounds.AutoStart && instance.IsConfigured) StartEngine(false);
-        }
-
-        /// <summary>Starts the engine again after a Restart that stopped it (soft start, like "start with the app").</summary>
+        /// <summary>Starts the engine again after a Restart that stopped it: a soft start (due timers run as usual, no forced round).</summary>
         public void ResumeAfterRestart()
         {
             if (instance.IsConfigured) StartEngine(false);
@@ -264,6 +258,7 @@ namespace AnvilAide.Engine
                         {
                             string refusal = PlayRefusal(true);
                             if (refusal != null) return CommandResult.Fail(refusal);
+                            AskForStats();   // before the engine runs, so the first round already has it
                             StartEngine(true);
                             result = CommandResult.Success("Started");
                             break;
@@ -326,6 +321,18 @@ namespace AnvilAide.Engine
             if (Recording) return "A Teach recording is running. Stop it on the Teach tab first.";
             if (needsSetup) { string setup = instance.SetupProblem; if (setup != null) return setup; }
             return null;
+        }
+
+        /// <summary>
+        /// Start reads My stats afresh before anything else, however new the last card is (the owner, 2026-12-23): he may have played and changed gear
+        /// meanwhile. The request lasts until a read succeeds, so a first round that never reached the game does not lose it.
+        /// </summary>
+        void AskForStats()
+        {
+            ITask own = scheduler.Find(TaskIds.OwnCard);
+            if (own == null || !own.IsEnabled(settings.Automation)) return;
+            ownCardRefreshWanted = true;
+            scheduler.Expedite(TaskIds.OwnCard, clock.UtcNow);
         }
 
         void StartEngine(bool force)

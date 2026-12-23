@@ -209,7 +209,7 @@ namespace AnvilAide.Engine
         /// The tasks to run in a round, in priority order: enabled, not parked, and either forced (run now) or, when
         /// <paramref name="includeScheduled"/>, due (NextDue + <paramref name="slack"/> has passed, or never run). With
         /// <see cref="AutomationSettings.RandomizeTaskOrder"/> on they come shuffled instead (<see cref="TaskOrder.Shuffle"/>, drawn from
-        /// <see cref="OrderRandom"/>), keeping every order a task depends on.
+        /// <see cref="OrderRandom"/>), My stats still first.
         /// </summary>
         public List<ITask> DueTasks(DateTime now, AutomationSettings settings, bool includeScheduled, TimeSpan slack) { return DueTasks(now, settings, includeScheduled, slack, true); }
 

@@ -49,8 +49,8 @@ namespace AnvilAide.Engine
 
         /// <summary>This round's walk to Home collected the offline reward popup; the Rewards task reports it (then this is cleared).</summary>
         bool homeCollectedReward;
-        // "My stats" refresh when the home screen's power differs from the card (the owner equipped new gear). Engine thread only.
-        bool ownCardRefreshWanted;
+        // "My stats" refresh when the home screen's power differs from the card (the owner equipped new gear), and after every Start (from the caller's thread).
+        volatile bool ownCardRefreshWanted;
         DateTime lastPowerCheck = DateTime.MinValue;
         // The power value that last asked for a refresh, and when: the same value never asks again within PowerRefreshCooldown, so an
         // OCR misread (or a card whose power the game shows differently) cannot make My stats run over and over.
@@ -681,8 +681,8 @@ namespace AnvilAide.Engine
                     if (home != HomeResult.Ok) break;   // signed in elsewhere, or maintenance: nothing more to do this round
                     lock (gate) { lastError = null; roundFailures = 0; roundRetryAt = DateTime.MinValue; }
                     ClearLeftForUser();
-                    // New gear since the last stats read? Then My stats runs in this round (in its priority place, or with "Randomize task
-                    // order" anywhere before the tasks that read the card), reading afresh.
+                    // New gear since the last stats read? Then My stats runs in this round (first, with "Randomize task
+                    // order" too), reading afresh.
                     try
                     {
                         Frame homeFrame; Classification hc = link.Input.Look(out homeFrame);
@@ -697,11 +697,11 @@ namespace AnvilAide.Engine
                             ITask up = scheduler.Find(TaskIds.ForgeUpgrade);
                             if (up != null && !plan.Due.Contains(up)) TaskOrder.Insert(plan.Due, up, settings.Automation.RandomizeTaskOrder, scheduler.OrderRandom);
                         }
-                        // The rally icon with its red dot (0.6.13): the rally task runs first, because a rally is open for a few minutes only.
+                        // The rally icon with its red dot (0.6.13): the rally task runs next, right after My stats when that is due, because a rally is open for a few minutes only.
                         if (CheckHomeRally(homeFrame, hc, clock.UtcNow, true))
                         {
                             ITask rally = scheduler.Find(TaskIds.Rallies);
-                            if (rally != null) { plan.Due.Remove(rally); plan.Due.Insert(0, rally); }
+                            if (rally != null) { plan.Due.Remove(rally); plan.Due.Insert(plan.Due.Count > 0 && plan.Due[0].Id == TaskOrder.AlwaysFirst ? 1 : 0, rally); }
                         }
                     }
                     catch (DeviceException) { }
