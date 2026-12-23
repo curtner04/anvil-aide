@@ -251,19 +251,23 @@ lined up for a chosen war day.
 ## 8. Scheduler & rounds (close/reopen BlueStacks)
 Deadlines: eggL, eggR, research, offlineCap (collection age), dailyReset (00:00 UTC), clanScan,
 pvp, skills, forge. Each deadline stores the observed timer, observation time and source.
+**Start**: opening the app never starts the engine (the owner, 2026-12-23: he may be playing in BlueStacks; the "Start automatically" option is
+gone and an old settings file's `AutoStart` is ignored). Only Start does, on the PC or the phone, or a Restart pressed while it was running
+(`RestartResume`). Start also asks for a fresh read of My stats, however new the card is (`EngineHost.AskForStats`); the request stays until a
+read succeeds.
 A **round** starts when any enabled deadline is due (or Run now):
 1. Ensure instance running (`HD-Player.exe --instance <id>`), ADB connected, game foreground; wait
    for Home (handle Offline Reward popup).
-2. Run due tasks in priority (`TaskIds.Priority`): own stat card (My stats) → forge upgrade → rewards →
+2. Run due tasks in priority (`TaskIds.Priority`): own stat card (My stats) → war clutch → rallies → forge upgrade → rewards →
    research claim/start → eggs → pets → mounts → dungeons (after reset, grace 2 min) → PvP → auto forge
    gear → clan scan. (Wave 4: My stats runs before PvP and Auto forge gear because both need a
-   fresh own card. The owner, 2026-12-02: "My Stats > Forge Upgrade" lead the round, because the forge upgrade's Auto Forge
+   fresh own card. The owner, 2026-12-23: My stats is "always the number one priority", so it goes ahead of the war clutch and the rallies
+   too; it takes about a minute. 2026-12-02: "My Stats > Forge Upgrade" lead the rest, because the forge upgrade's Auto Forge
    decides the game's stack of kept items on the card, and a card older than `OwnCard.RefreshHours` + 1 stopped it at the stack
    with the gear unsold, live 2026-12-02 08:39.) **Randomize task order** (0.4.3; Settings > Safety, `Automation.RandomizeTaskOrder`, off by default):
    `Scheduler.DueTasks` returns the due tasks shuffled afresh each round (`Engine.TaskOrder.Shuffle`, its own random source
-   `Scheduler.OrderRandom`), keeping every pair in `TaskOrder.MustRunBefore` (My stats before the forge upgrade, Pets, PvP, Auto forge gear and
-   Clan, which read the card). A task the round adds itself (My stats after a power change, the forge upgrade) goes to a random
-   place that keeps those pairs (`TaskOrder.Insert`); off, it takes its priority place as before. The dashboard rows, the "I'm
+   `Scheduler.OrderRandom`), always with My stats first (`TaskOrder.AlwaysFirst`; before 0.6.23 only ahead of the tasks that read the card). A task the round
+   adds itself goes to a random place behind it, and My stats after a power change goes first (`TaskOrder.Insert`); off, it takes its priority place as before. The dashboard rows, the "I'm
    playing" pause, Stop and the random waits are unchanged. Settings are re-read before every task:
    a task switched off mid-round does not start and the spending guards follow the options as
    they are now. A forged-item popup found at round start (Blocker.NeedsDecision) is handed to the
@@ -1324,7 +1328,7 @@ mounts/pets/skill would get us over the hump, and if so, do it all in the last f
   so the two copies never write a stale value. A merge kind is used only with that category's `AutoLock` on, because any
   unlocked, unequipped item may be merged. Turning the clutch on turns Clan war on (its calendar).
 - **When** (`WarClutchPlan.NextCheck`): `MinutesBefore` minutes before the end of a war day that scores an allowed kind (or whose objectives were not
-  read); nothing starts in the day's last minute (`LastStart`). `TaskIds.WarClutch` is first in the round's order.
+  read); nothing starts in the day's last minute (`LastStart`). `TaskIds.WarClutch` is second in the round's order, after My stats.
 - **What** (`WarClutchTask`): `ClanWarTask { Quick = true }` reads the header and today's actions only. When we are behind, each offered kind's actor
   (`IClutchActor`) says its stock; `WarClutchPlan.Decide` acts only when the stock beats gap + 1 + margin, best points per action first (ties:
   `ClutchKinds.Preference`, free things first), stopping as soon as the need is met. Then the steps run, the game goes Home and the War tab is read again.
@@ -1414,13 +1418,13 @@ pressing join could be faster. And the time between it completing and clicking d
   joined across their white word; Collect All by its solid blue top and bottom edges at the top right. Kinds come from OCR: Collect, Dismiss, Join
   (whole word, one slip in the long ones); red is Leave (this player is in that rally). A Join's or Leave's time left is read from its card's
   "Rallying... 2m 46s" line (156..120 px above the button). Without OCR every blue button is Unknown and nothing is pressed.
-- **Task** (`Tasks.RallyTask`, id `rallies`, second in the priority order after the war clutch, on by default, "Join open rallies" on by default):
+- **Task** (`Tasks.RallyTask`, id `rallies`, third in the priority order after My stats and the war clutch, on by default, "Join open rallies" on by default):
   from Home taps the icon and waits for the list, then one tap at a time, re-reading after each: Collect All, else each Collect, else each Dismiss, else
   (no Leave anywhere) the Join with the least time left (unread timers last). The same button still there after its tap is never pressed again. It leaves
   by the clan X. Joined: it comes back when the joined rally's timer ends plus 2 s (60 s when unread); when the icon has not lit yet then, it looks again
   every 5 s for 2 minutes. Not joined: 30 minutes. These deadlines carry `TaskOutcome.NoRandomWait` (no random wait, a 5 s floor instead of 60 s). The 30-minute look with nothing joined is also `TaskOutcome.WatchOnly`: it is not the next round's deadline, never reopens BlueStacks and never keeps it open between rounds (`Scheduler.NextDeadline`, `DueTasks(..., instanceOpen)`), because each reopen can sign the owner out on his phone; it runs in the next round that happens.
 - **Watching for the icon** (`EngineHost.CheckHomeRally`): the passive watch (every 3 s while idle) makes the task due at once; a round checks Home
-  at its start (the task goes first) and after every task (`RallyBetweenTasks`: the task goes next, or runs again). Never inside a task, so a mount or
+  at its start (the task goes first, or right after My stats when that is due) and after every task (`RallyBetweenTasks`: the task goes next, or runs again). Never inside a task, so a mount or
   pet swap is not interrupted. Not within 60 s of the task's last run, not while parked, and not when the task comes back by itself within 10 minutes
   (a joined rally ending) (`EngineHost.RallyTriggerAllowed`). The 30-minute watch-only look never holds it back (0.6.15: before, the icon was ignored
   for the last 10 minutes before that look, and the owner saw a rally sit unjoined). `TaskSlot.WatchOnly` is saved in state.json (`watch.<id>`).

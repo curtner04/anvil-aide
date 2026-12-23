@@ -22,13 +22,14 @@ namespace AnvilAide.Tasks
             Pvp = "pvp", OwnCard = "ownCard", Forge = "forge", Clan = "clan", ForgeUpgrade = "forgeUpgrade", ClanWar = "clanWar", Pets = "pets", Mounts = "mounts",
             // Taught routines (0.6.0): last, and due only while the owner has queued routines on the Teach tab (never on a schedule).
             Taught = "taught",
-            // The war clutch (0.6.8): first in the round, because it only has the last minutes of a war day.
+            // The war clutch (0.6.8): right after My stats, because it only has the last minutes of a war day.
             WarClutch = "warClutch",
             // Clan rallies (0.6.13): right after the war clutch, because a rally is open for a few minutes only.
             Rallies = "rallies";
         // The own stat card comes before everything that needs it (PvP odds, the forge upgrade's and Auto forge gear's Equip/Sell, the pet and mount picks), so
-        // the first round has it. The owner (2026-12-02): "the daily order of operations should start as My Stats > Forge Upgrade", so both lead the round.
-        public static readonly string[] Priority = { WarClutch, Rallies, OwnCard, ForgeUpgrade, Rewards, Research, Eggs, Pets, Mounts, Dungeons, Pvp, Forge, Clan, ClanWar, Taught };
+        // the first round has it. The owner (2026-12-23): "I want my stats to always be the number one priority", so it also goes before the war clutch and the
+        // rallies (it takes about a minute). Then, of the tasks without a clock, the forge upgrade (2026-12-02: "My Stats > Forge Upgrade").
+        public static readonly string[] Priority = { OwnCard, WarClutch, Rallies, ForgeUpgrade, Rewards, Research, Eggs, Pets, Mounts, Dungeons, Pvp, Forge, Clan, ClanWar, Taught };
 
         public static string DisplayName(string id)
         {

@@ -231,7 +231,7 @@ public static partial class Tests
         var w = new RallyWorld();
         var task = new RallyTask();
         Check(task.IsEnabled(new AutomationSettings()) && new AutomationSettings().Rallies.Join, "Rallies are on by default (they spend nothing), joining too");
-        Check(TaskIds.Priority[1] == TaskIds.Rallies && TaskRegistry.CreateAll().Any(t => t.Id == TaskIds.Rallies) && TaskInfo.For(TaskIds.Rallies).Length > 0,
+        Check(TaskIds.Priority[2] == TaskIds.Rallies && TaskRegistry.CreateAll().Any(t => t.Id == TaskIds.Rallies) && TaskInfo.For(TaskIds.Rallies).Length > 0,
             "The rally task is registered right after the war clutch, with its info sentence");
 
         // ---- an open rally: icon, Join (17 s left), the list shows Leave (7 s), the clan X

@@ -817,7 +817,7 @@ public static partial class Tests
             var again = rig.Create();
             Check(rig.Controller.Calls.Count == 1 && rig.Device.Inputs.Count == 1, "Restarting the host opens nothing and taps nothing");
             Equal(eggDue, EnSlot(rig, "eggs").NextDue.Value, "A restarted host knows when the eggs are due");
-            Check(!again.GetStatus().Running && EnSlot(rig, "research").NextDue.Value > rig.Clock.Now.AddHours(16), "...and stays stopped until Start (or AutoStart)");
+            Check(!again.GetStatus().Running && EnSlot(rig, "research").NextDue.Value > rig.Clock.Now.AddHours(16), "...and stays stopped until Start");
         }
 
         // ---- the schedule: nothing runs before its time; a task that says nothing is rechecked
@@ -1748,11 +1748,12 @@ public static partial class Tests
             Check(host.GetSettings().AdbServerPort == Settings.DefaultAdbServerPort, "Settings come back with the private adb server port");
             Check(host.StopAndWait(TimeSpan.FromSeconds(2)), "StopAndWait returns at once when idle");
 
-            // a host made with AutoStart on starts itself softly (but only when an instance is chosen)
+            // a settings file from before 0.6.23 with "Start automatically when Anvil Aide opens" on still loads, and starts nothing (the owner, 2026-12-23)
             host.Dispose();
-            var auto = new Settings(); auto.Automation.Rounds.AutoStart = true;
+            var auto = Json.Deserialize<Settings>("{\"Automation\":{\"Rounds\":{\"AutoStart\":true,\"PauseMinutes\":45}}}");
+            Check(auto != null && auto.Automation.Rounds.PauseMinutes == 45, "An older settings file with AutoStart loads");
             host = EngineFactory.Create(auto);
-            Check(!host.GetStatus().Running, "AutoStart without a chosen instance starts nothing");
+            Check(!host.GetStatus().Running, "Opening Anvil Aide never starts the engine by itself");
         }
         finally
         {
