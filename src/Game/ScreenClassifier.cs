@@ -1274,8 +1274,12 @@ namespace AnvilAide.Game
             return true;
         }
 
+        // everyday words of these notices that are one letter away from a refused word ("Round 2!" is not pounds, a prize is not a price)
+        static readonly string[] Everyday = { "round", "rounds", "prize", "prizes" };
+
         static bool IsWord(string token, string[] list)
         {
+            if (Array.IndexOf(Everyday, token) >= 0) return false;
             // a letter pair that OCR reads as an m ("gerns") is tried too
             string alt = token.Replace("rn", "m");
             foreach (string w in list)
@@ -1293,6 +1297,9 @@ namespace AnvilAide.Game
         {
             string all = (title ?? "") + " " + (body ?? "");
             if (all.IndexOfAny(new[] { '$', '€', '£', '¥' }) >= 0) return "it shows a currency sign";
+            // "make sure to check back" is no "are you sure?"
+            all = System.Text.RegularExpressions.Regex.Replace(all, @"\bmake\s+sure\b", "make certain",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
             var tokens = Tokens(all);
             for (int i = 0; i < tokens.Count; i++)
             {

@@ -636,6 +636,10 @@ popup, the You Died overlay) with the backdrop dimmed to about 35-45 %. Frames: 
   outline; no coloured pixel (outside the button) and no pink gem pixel in the panel; no solid blob besides the button; both top corners plain white; the title and body (OCR) say
   nothing about buying or spending (buy, purchase, spend, cost, price, pay, gem(s), diamond(s), confirm, sure, offer, shop, store, a currency sign, a number next to a currency
   word, and the denied words of the maintenance notice above). A maintenance notice is still `Maintenance` (checked first).
+- Live 2026-12-24, "Holiday Giveaway - Round 2!" between a tree and a gift emoji: panel about x 175..904, y 552..1369, title line about x 216..865, y 577..629, Okay about x 393..687,
+  y 1166..1310. Two parts of the rule above are wider for it: a coloured mark of 20..64 px width at either END of the title line belongs to the title when that line is centred on the
+  screen, has no hole over 40 px and stays 30 px clear of the panel's sides (a close X in a corner breaks this; a pink gem pixel still refuses), and "Account > Settings" in the text is
+  directions, not a word about the account. Coloured marks anywhere else in the panel still leave it Unknown.
 - Anything that has the shape but reads wrong is Unknown with `AnnouncementRefusal` (never tapped; the round fails with the reason and a saved picture). Anything that lacks a part
   of the shape is plain Unknown.
 - Tap: `Catalog.Announcement.OkayAt(button)` only (blue face and the word re-checked on the fresh frame). Everything else on the panel is not a target. One tap per round; if the
