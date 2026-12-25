@@ -835,6 +835,11 @@ namespace AnvilAide.Game
             var lo = fr.Px(left - 3, y); var ro = fr.Px(right + 2, y);
             if (!A.Dark(lo.r, lo.g, lo.b) || !A.Dark(ro.r, ro.g, ro.b)) return false;
 
+            // The top and bottom were found on two margin columns, where a mark (a close X in a corner) looks like the panel's edge and would leave itself
+            // and the title outside the checked area. At the real edges the white ends across the whole width.
+            foreach (int edge in new[] { panelTop - 3, panelBottom + 4 })
+                if (Px.Fraction(fr, new Rect(left + 20, edge, right - left - 40, 1), Px.BrightWhite) > 0.05) return false;
+
             Rect panel = Rect.FromEdges(left + 6, panelTop + 6, right - 6, panelBottom - 4);
             Rect okay = button.Inflate(14);
             // an emoji at the start or end of the title line ("Holiday Giveaway - Round 2!" between a tree and a gift) is part of the title

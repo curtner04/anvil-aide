@@ -956,7 +956,7 @@ KIND is recognised, narrowly (`ScreenId.Announcement`, appended at the end of th
   so it is a popup with no round close button), found around ONE solid blue button (about 290x130, every row of its face mostly blue); no second button, no coloured pixel or
   pink gem pixel anywhere else in the panel, no solid blob besides the button, both top corners plain white. Anything extra or missing leaves it Unknown (never tapped).
   An emoji at either end of the title line is part of the title (`TitleLine`; live 2026-12-24, "Holiday Giveaway - Round 2!"): the line must be centred, without a hole over 40 px and
-  clear of the panel's sides, which a close X in a corner never is. The gem pixel test still covers the whole panel.
+  clear of the panel's sides, which a close X in a corner never is. The panel's top and bottom edges must be edges across its whole width, so a mark on a margin column is not taken for one. The gem pixel test still covers the whole panel.
 - **Words** (Windows OCR, `AnnouncementWords`): the button reads Okay or OK (a slip allowed, nothing else on it). The title is the first line, the body the rest. The words are used
   only to REFUSE: buy, purchase, spend, cost, price, pay, gem(s), diamond(s), confirm, sure, offer, shop, store and similar words, a currency sign ($ and others), a number next to a
   currency word (500 coins, gems 5), and the maintenance notice's denied words (account, update, login, ...; "Account > Settings" is allowed, it is the way to the game's Discord link). "Make sure to", "Round 2" (one letter from "pound") and "prize" (one letter from
