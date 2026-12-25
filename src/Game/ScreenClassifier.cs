@@ -835,8 +835,16 @@ namespace AnvilAide.Game
             var lo = fr.Px(left - 3, y); var ro = fr.Px(right + 2, y);
             if (!A.Dark(lo.r, lo.g, lo.b) || !A.Dark(ro.r, ro.g, ro.b)) return false;
 
+            // The top and bottom were found on two margin columns, where a mark (a close X in a corner) looks like the panel's edge and would leave itself
+            // and the title outside the checked area. At the real edges the white ends across the whole width.
+            foreach (int edge in new[] { panelTop - 3, panelBottom + 4 })
+                if (Px.Fraction(fr, new Rect(left + 20, edge, right - left - 40, 1), Px.BrightWhite) > 0.05) return false;
+
             Rect panel = Rect.FromEdges(left + 6, panelTop + 6, right - 6, panelBottom - 4);
             Rect okay = button.Inflate(14);
+            // an emoji at the start or end of the title line ("Holiday Giveaway - Round 2!" between a tree and a gift) is part of the title
+            Rect titleLine; List<Rect> icons;
+            bool titled = TitleLine(fr, left, right, panelTop, out titleLine, out icons);
             // coloured marks and gem pixels anywhere in the panel; the Okay button itself is blue and outlined, so it is skipped
             int coloured = 0, pink = 0;
             for (int yy = panel.Y; yy < panel.Bottom; yy++)
@@ -844,7 +852,7 @@ namespace AnvilAide.Game
                 {
                     var p = fr.Px(xx, yy);
                     if (Px.PinkGem(p.r, p.g, p.b)) pink++;
-                    if (okay.Contains(xx, yy)) continue;
+                    if (okay.Contains(xx, yy) || icons.Any(i => i.Contains(xx, yy))) continue;
                     if (A.Saturated(p.r, p.g, p.b)) coloured++;
                 }
             if (pink > 0 || coloured > 12) return false;
@@ -860,13 +868,65 @@ namespace AnvilAide.Game
                 for (int cx = panel.X; cx + cell <= panel.Right; cx += cell)
                 {
                     var r = new Rect(cx, cy, cell, cell);
-                    if (r.Intersects(okay)) continue;
+                    if (r.Intersects(okay) || icons.Any(i => i.Intersects(r))) continue;
                     if (Px.Fraction(fr, r, (rr, gg, bb) => !Px.BrightWhite(rr, gg, bb)) >= 0.9) return false;
                 }
 
-            // the two top corners stay white: nothing like a close X
-            if (Px.Fraction(fr, Rect.FromEdges(right - 80, panelTop + 6, right - 8, panelTop + 80), Px.BrightWhite) < 0.98) return false;
-            if (Px.Fraction(fr, Rect.FromEdges(left + 8, panelTop + 6, left + 80, panelTop + 80), Px.BrightWhite) < 0.98) return false;
+            // the two top corners stay white: nothing like a close X. Only a centred title line may reach into them.
+            foreach (Rect corner in new[] { Rect.FromEdges(right - 80, panelTop + 6, right - 8, panelTop + 80), Rect.FromEdges(left + 8, panelTop + 6, left + 80, panelTop + 80) })
+            {
+                int marks = 0;
+                for (int yy = corner.Y; yy < corner.Bottom; yy++)
+                    for (int xx = corner.X; xx < corner.Right; xx++)
+                    {
+                        if (titled && titleLine.Contains(xx, yy)) continue;
+                        var p = fr.Px(xx, yy);
+                        if (!Px.BrightWhite(p.r, p.g, p.b)) marks++;
+                    }
+                if (marks > corner.Width * corner.Height * 0.02) return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// The panel's first line, when it is laid out like a title: one line with no wide hole in it, centred on the screen and clear of the panel's
+        /// sides. A close X in a corner breaks that (a hole before it, or a line that is no longer centred), so it never counts as part of the title.
+        /// <paramref name="icons"/> gets the coloured, emoji-sized marks at the two ends of the line (live 2026-12-24, "Holiday Giveaway - Round 2!").
+        /// </summary>
+        static bool TitleLine(Frame fr, int left, int right, int panelTop, out Rect line, out List<Rect> icons)
+        {
+            line = new Rect(0, 0, 0, 0); icons = new List<Rect>();
+            int x0 = left + 8, x1 = right - 8;
+            Func<int, bool> rowInk = y => { for (int x = x0; x < x1; x++) { var p = fr.Px(x, y); if (!Px.BrightWhite(p.r, p.g, p.b)) return true; } return false; };
+            int top = panelTop + 6;
+            while (top < panelTop + 60 && !rowInk(top)) top++;
+            int bottom = top;
+            while (bottom < top + 80 && rowInk(bottom)) bottom++;
+            if (bottom - top < 20 || bottom - top >= 80) return false;
+
+            // runs of inked columns (left, right), split where at least 4 columns are blank
+            var runs = new List<int[]>();
+            for (int x = x0; x < x1; x++)
+            {
+                bool ink = false;
+                for (int y = top; y < bottom && !ink; y++) { var p = fr.Px(x, y); ink = !Px.BrightWhite(p.r, p.g, p.b); }
+                if (!ink) continue;
+                if (runs.Count > 0 && x - runs[runs.Count - 1][1] < 4) runs[runs.Count - 1][1] = x + 1;
+                else runs.Add(new[] { x, x + 1 });
+            }
+            if (runs.Count == 0) return false;
+            int first = runs[0][0], last = runs[runs.Count - 1][1];
+            if (first - left < 30 || right - last < 30 || Math.Abs((first + last) / 2 - 540) > 14) return false;
+            for (int i = 1; i < runs.Count; i++) if (runs[i][0] - runs[i - 1][1] > 40) return false;
+
+            line = Rect.FromEdges(first, top, last, bottom);
+            if (runs.Count < 2) return true;
+            foreach (int[] run in new[] { runs[0], runs[runs.Count - 1] })
+            {
+                if (run[1] - run[0] < 20 || run[1] - run[0] > 64) continue;
+                var box = Rect.FromEdges(run[0], top, run[1], bottom);
+                if (Px.Count(fr, box, A.Saturated) > 12) icons.Add(box);
+            }
             return true;
         }
 
@@ -1219,8 +1279,12 @@ namespace AnvilAide.Game
             return true;
         }
 
+        // everyday words of these notices that are one letter away from a refused word ("Round 2!" is not pounds, a prize is not a price)
+        static readonly string[] Everyday = { "round", "rounds", "prize", "prizes" };
+
         static bool IsWord(string token, string[] list)
         {
+            if (Array.IndexOf(Everyday, token) >= 0) return false;
             // a letter pair that OCR reads as an m ("gerns") is tried too
             string alt = token.Replace("rn", "m");
             foreach (string w in list)
@@ -1238,6 +1302,9 @@ namespace AnvilAide.Game
         {
             string all = (title ?? "") + " " + (body ?? "");
             if (all.IndexOfAny(new[] { '$', '€', '£', '¥' }) >= 0) return "it shows a currency sign";
+            // "make sure to check back" is no "are you sure?"
+            all = System.Text.RegularExpressions.Regex.Replace(all, @"\bmake\s+sure\b", "make certain",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
             var tokens = Tokens(all);
             for (int i = 0; i < tokens.Count; i++)
             {
@@ -1245,7 +1312,10 @@ namespace AnvilAide.Game
                 bool currency = IsWord(tokens[i], Currency);
                 if (currency && ((i > 0 && IsNumber(tokens[i - 1])) || (i + 1 < tokens.Count && IsNumber(tokens[i + 1])))) return "its text has a number next to \"" + tokens[i] + "\"";
             }
-            if (NoticeWords.Denied(all)) return "its text is about the account, an update or the shop";
+            // "How to join: Account > Settings > Join Discord" is directions through the game's own menu, not a word about the account
+            string news = System.Text.RegularExpressions.Regex.Replace(all, @"\baccount\b\W*(?:\w{1,2}\W+)?settings\b", " settings ",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+            if (NoticeWords.Denied(news)) return "its text is about the account, an update or the shop";
             return null;
         }
     }

@@ -97,6 +97,75 @@ public static partial class Tests
         Check(!AnnInput(new FakeDevice(fresh)).Tap(okay, ScreenId.Maintenance, "round").Ok, "the Okay target belongs to the Announcement screen only");
     }
 
+    /// <summary>The real announcement with its title line painted over: a title with marks before and after it, centred as one line like the game does.</summary>
+    static Frame AnnTitled(string title, Action<Graphics, int, int> before, Action<Graphics, int, int> after)
+    {
+        return AnnDraw(AnnFrame(AnnFresh), g =>
+        {
+            g.FillRectangle(Brushes.White, 180, 700, 720, 90);
+            using (var font = new Font("Arial", 40, FontStyle.Bold, GraphicsUnit.Pixel))
+            {
+                int text = (int)g.MeasureString(title, font, 2000, StringFormat.GenericTypographic).Width;
+                int width = text + (before != null ? 56 : 0) + (after != null ? 56 : 0), x = 540 - width / 2;
+                if (before != null) { before(g, x, 724); x += 56; }
+                g.DrawString(title, font, Brushes.Black, x, 726, StringFormat.GenericTypographic);
+                if (after != null) after(g, x + text + 12, 724);
+            }
+        });
+    }
+
+    static void AnnTree(Graphics g, int x, int y)
+    {
+        g.FillPolygon(new SolidBrush(Color.FromArgb(40, 120, 60)), new[] { new Point(x + 22, y), new Point(x + 44, y + 38), new Point(x, y + 38) });
+        g.FillRectangle(new SolidBrush(Color.FromArgb(130, 80, 40)), x + 17, y + 38, 10, 8);
+    }
+
+    static void AnnGift(Graphics g, int x, int y)
+    {
+        g.FillRectangle(new SolidBrush(Color.FromArgb(215, 60, 35)), x, y + 4, 44, 42);
+        g.FillRectangle(new SolidBrush(Color.FromArgb(245, 185, 60)), x + 17, y + 4, 10, 42);
+    }
+
+    [TestGroup("Announce")]
+    static void AnnounceEmojiTitleTests()
+    {
+        // the words of the live popup of 2026-12-24: the way to the Discord link names the Account menu
+        const string holiday = "Our second festive skin giveaway is now live on our official Discord! Join our community for another chance to win a skin. How to join: Account {0} Settings {0} Join Discord This won't be the last giveaway until New Year's, so make sure to check back regularly! Good luck and Happie Holidays!";
+        foreach (string arrow in new[] { "\u2192", "->", ">", "+", "", "Y" })
+            Check(AnnouncementWords.Refusal("Holiday Giveaway - Round 2!", string.Format(holiday, arrow)) == null, "the Holiday Giveaway text passes with the arrow read as '" + arrow + "' (" + AnnouncementWords.Refusal("Holiday Giveaway - Round 2!", string.Format(holiday, arrow)) + ")");
+        foreach (string bad in new[] { "Your account was changed.", "Account problem. Open Settings to fix it.", "Go to Account > Settings and reset your account.", "Account > Settings > Shop", "Account > Settings > Buy gems" })
+            Check(AnnouncementWords.Refusal("Notice", bad) != null, "'" + bad + "' is still refused");
+        Check(AnnouncementWords.Refusal("Hi", "Are you sure?") != null && AnnouncementWords.Refusal("Hi", "Make sure you buy one") != null, "'are you sure' and buying after 'make sure' are still refused");
+        Check(AnnouncementWords.Refusal("Round 3", "Win 1 of 5 prizes!") == null, "a round number and prizes are no currency and no price");
+        Check(AnnouncementWords.Refusal("Hi", "5 pounds") != null && AnnouncementWords.Refusal("Hi", "a low pr1ce") != null, "pounds and a misread price are still refused");
+
+        if (GameOcr() == null) { Console.WriteLine("  (Windows OCR unavailable: skipped)"); return; }
+        var cls = new ScreenClassifier(GameOcr());
+        Action<string, Frame, bool> expect = (what, f, yes) =>
+        {
+            Classification c = cls.Classify(f);
+            Check((c.Id == ScreenId.Announcement) == yes, what + (yes ? " is" : " is not") + " an Announcement (" + c + ")");
+        };
+        expect("a title between two emojis", AnnTitled("Holiday Giveaway", AnnTree, AnnGift), true);
+        expect("a title with one emoji after it", AnnTitled("Holiday Giveaway", null, AnnGift), true);
+        expect("a title with one emoji before it", AnnTitled("Holiday Giveaway", AnnTree, null), true);
+        Frame titled = AnnTitled("Holiday Giveaway", AnnTree, AnnGift);
+        expect("an emoji title with a red X in the corner", AnnDraw(titled, g => { g.FillEllipse(Brushes.Red, 850, 724, 44, 44); g.DrawLine(new Pen(Color.White, 5), 860, 734, 884, 758); g.DrawLine(new Pen(Color.White, 5), 884, 734, 860, 758); }), false);
+        expect("an emoji title with a coloured mark in the body", AnnDraw(titled, g => AnnGift(g, 520, 930)), false);
+        expect("a pink gem at the end of the title", AnnTitled("Holiday Giveaway", AnnTree, (g, x, y) => g.FillEllipse(new SolidBrush(Color.FromArgb(235, 60, 150)), x, y, 44, 44)), false);
+        expect("a red X beside a centred title", AnnDraw(AnnTitled("Holiday Giveaway", null, null), g => g.FillEllipse(Brushes.Red, 730, 724, 44, 44)), false);
+
+        // the real frame, where the capture is there (research\ is not in every copy of the source)
+        string live = Path.Combine(project, "research", "live-w52", "announce", "w52-announce-holiday-giveaway.png");
+        if (!File.Exists(live)) { Console.WriteLine("  (no capture of the Holiday Giveaway: skipped)"); return; }
+        Frame real = Frame.FromPng(live);
+        Classification h = cls.Classify(real);
+        Check(h.Id == ScreenId.Announcement && h.Confidence >= ScreenClassifier.Trusted, "the live Holiday Giveaway is an Announcement (" + h + "; " + h.AnnouncementRefusal + ")");
+        var device = new FakeDevice(real);
+        InputResult tap = AnnInput(device).Tap(Catalog.Announcement.OkayAt(h.Button), ScreenId.Announcement, "round");
+        Check(tap.Ok && device.Inputs.Count == 1, "its Okay is accepted and tapped once (" + tap + ")");
+    }
+
     [TestGroup("Announce")]
     static void AnnounceSweepTests()
     {
@@ -109,6 +178,7 @@ public static partial class Tests
         {
             string dir = Path.GetFullPath(Path.GetDirectoryName(path));
             if (string.Equals(dir, announceDir, StringComparison.OrdinalIgnoreCase) && !Path.GetFileNameWithoutExtension(path).EndsWith("after-okay")) continue;
+            if (Path.GetFileName(path).StartsWith("w52-announce-holiday", StringComparison.OrdinalIgnoreCase)) continue;
             total++;
             Frame f;
             try { f = Frame.FromPng(path); } catch (Exception) { continue; }

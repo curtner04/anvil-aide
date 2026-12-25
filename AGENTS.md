@@ -19,7 +19,8 @@ setting, budget, override or "advanced" switch for it, and none may be added.
   to diagnostics, and retry later. Never guess with a blind fallback tap.
 - The one narrow exception to "unknown dialogs": a game **info announcement** (live 2026-11-11, "Skin Giveaway!") may be closed with ONE verified tap on its
   **Okay**. It must be a centred white panel with a title, a body text and exactly one blue Okay or OK button; no close X, no second button, no price, currency or pink gem mark,
-  and no words about buying or spending in its text. It is `ScreenId.Announcement`, closed only by `Catalog.Announcement.OkayAt`, never twice in a round, and Settings > Safety can
+  and no words about buying or spending in its text. An emoji at either end of its centred title line is allowed (live 2026-12-24, "Holiday Giveaway - Round 2!"), and so is
+  "Account > Settings" as directions through the game's menu. It is `ScreenId.Announcement`, closed only by `Catalog.Announcement.OkayAt`, never twice in a round, and Settings > Safety can
   switch it off. Any other dialog stays untouched, including every popup with a Yes / Confirm / Buy button, a price or a gem.
 - The second narrow exception: a **red X** leaves an unknown screen (the owner, 2026-11-18: "pressing the red X will leave any screen where a red X is
   available"). Only `SafeInput.TapCloseX` may do it, only inside a navigator walk (`NavOptions.LeaveUnknownByRedX`), and only while the fresh frame is
