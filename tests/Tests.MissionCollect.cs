@@ -57,6 +57,18 @@ public static partial class Tests
         Check(drawn.Ok, "A blue Rally on another card is pressed (" + drawn.Reason + ")");
         Check(!new SafeInput(new FakeDevice(McButton("Rally", 674, Color.FromArgb(160, 160, 160))), ocr) { DryRun = true }.TapManual(845, 715).Ok, "A grey Rally is refused");
         Check(!new SafeInput(new FakeDevice(McButton("Rally", 674, blue, true)), ocr) { DryRun = true }.TapManual(845, 690).Ok, "A Rally with a pink gem mark is refused");
+        Rect r0 = faces[0].Rect;
+        foreach (var e in new[]
+        {
+            Tuple.Create("the Missions tab not selected", Layout.ClanTabBands[Layout.ClanMissionsTabIndex]),
+            Tuple.Create("the switch not on Missions", Layout.RalliesSwitchOff),
+            Tuple.Create("the button partly covered", new Rect(r0.X, r0.Bottom - 20, r0.Width, 20))
+        })
+        {
+            Frame changed = GameFrame("W52M:w52-missions-rally.png");
+            changed.Fill(e.Item2, 20, 22, 30);
+            Check(!new SafeInput(new FakeDevice(changed), ocr) { DryRun = true }.TapManual(r0.CenterX, r0.Y + 30).Ok, "Rally is refused with " + e.Item1);
+        }
         Check(!new SafeInput(new FakeDevice(live), null) { DryRun = true }.TapManual(faces[0].Rect.CenterX, faces[0].Rect.CenterY).Ok, "Without text recognition Rally is refused");
     }
 

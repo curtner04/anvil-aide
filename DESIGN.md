@@ -1505,5 +1505,7 @@ The owner, 2026-12-27, about a refused tap on Rally: "I need to be able to start
 
 - `Readers.MissionTapProblem` (it replaces `MissionCollectProblem` of section 40) also accepts a blue face that reads "Rally" (one slip). The
   face, word and pink gem checks are the same, so a grey Rally, a cut-off button at the list's end and everything beside the button stay refused.
+- Both buttons now also need `Readers.MissionsList` (the Missions tab selected, its switch on Missions) and a face at least 70 px tall, because
+  `ClanOtherTab` also covers pages whose tab bar cannot be read, and a face can be half hidden under something drawn over the page.
 - A person's tap only: there is no catalog target, so no task can start a mission.
-- **Tests**: `tests\Tests.MissionCollect.cs` (`MissionRally`), on the live capture of 2026-12-27.
+- **Tests**: `tests\Tests.MissionCollect.cs` (`MissionRally`), on the live capture of 2026-12-27, and the sweeps in `ClanCatalog` and `ClanReviewScreens`.

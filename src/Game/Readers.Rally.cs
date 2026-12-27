@@ -276,6 +276,19 @@ namespace AnvilAide.Game
             return !string.IsNullOrEmpty(word) && word.Length <= 6 && Fuzzy.Whole(word, "rally") <= 1;
         }
 
+        /// <summary>A mission card's button is 82 px tall (live 2026-12-25 and 12-27); a lower face is cut off by the list's end or by something drawn over it.</summary>
+        public const int MissionButtonMinHeight = 70;
+
+        /// <summary>
+        /// The clan page's Missions tab is selected and its Missions | Rallies switch is on Missions. <see cref="ScreenId.ClanOtherTab"/> alone does not say so: it
+        /// is also the War tab without a war, and any clan page whose tab bar cannot be read.
+        /// </summary>
+        public static bool MissionsList(FrameFacts f)
+        {
+            return f.Has(Layout.ClanTabBands[Layout.ClanMissionsTabIndex], Px.BrightBlue, 0.75)
+                && f.Has(Layout.RalliesSwitchOff, Px.BrightBlue, 0.5) && f.Has(Layout.RalliesSwitchOn, Px.NearBlack, 0.5);
+        }
+
         /// <summary>
         /// Null when (<paramref name="x"/>, <paramref name="y"/>) is on a blue button of the clan page's Missions tab that a person may press: Collect Rewards of a
         /// finished mission (0.6.27) or Rally, which starts a mission (0.6.30). Otherwise why not. The buttons move with the cards, so the face is found on this very
@@ -285,8 +298,9 @@ namespace AnvilAide.Game
         {
             if (f == null || f.Frame == null) return "no frame";
             if (f.Ocr == null) return "no text recognition available to read the button";
-            RallyButton b = RallyButtonFaces(f.Frame).FirstOrDefault(q => !q.Red && q.Rect.Contains(x, y));
-            if (b == null) return "no blue button there";
+            if (!MissionsList(f)) return "the Missions list is not showing";
+            RallyButton b = RallyButtonFaces(f.Frame).FirstOrDefault(q => !q.Red && q.Rect.Height >= MissionButtonMinHeight && q.Rect.Contains(x, y));
+            if (b == null) return "no whole blue button there";
             string word = RallyButtonWord(f.Frame, f.Ocr, b.Rect);
             return ReadsCollectRewards(word) || ReadsRally(word) ? null : "the button does not read Rally or Collect Rewards (read '" + word + "')";
         }
