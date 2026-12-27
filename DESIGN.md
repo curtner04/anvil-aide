@@ -309,7 +309,9 @@ The engine keeps running in the tray; optional "Start with Windows" (off by defa
   spawn gap 18). Skills off in v1 (documented bias). 1,000 seeds; report P(win/draw/loss), median
   duration, and a sensitivity band over W ∈ {0.3,0.6,0.9}, M ∈ {1,3,6}.
 - Choose an Opponent scan: open each of the 5 profiles, compute P(win) and expected stars =
-  P(win)·stars; recommend the max. Optional auto-fight of the recommendation with spare tickets.
+  P(win)·stars; recommend the max. The scan stops at an opponent worth the full 5 stars with P(win) ≥ 90%
+  (the owner, 2026-12-27; with auto-fight on, at least the minimum chance set there), if its stars and whole
+  profile were read: the remaining rows are not opened. Optional auto-fight of the recommendation with spare tickets.
 - Log every fight seen (both cards + result) to `history\pvp-fights.jsonl` for calibration.
 - Passive mode: when the owner opens an opponent profile himself in BlueStacks, AA (if idle) shows
   the odds without tapping anything.

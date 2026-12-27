@@ -1,5 +1,11 @@
 # Anvil Aide changelog
 
+## 0.6.28 - 2026-12-27
+
+- **Changed: the PvP scan stops at a sure 5-star win.** When the opponent worth 5 stars gives you a 90% or better chance to win, Anvil Aide
+  picks that one and no longer opens the other opponents. With Auto fight on it fights that opponent right away. If your minimum chance to
+  win is set above 90%, that minimum counts instead.
+
 ## 0.6.27 - 2026-12-25
 
 - **New: collect mission rewards from your phone.** On the phone's Screen page you can now press a finished mission's blue **Collect Rewards**

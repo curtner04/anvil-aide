@@ -128,7 +128,7 @@ namespace AnvilAide.App
                     return true;
 
                 case TaskIds.Pvp:
-                    f.Note("The switch scans the five opponents: it opens each profile (free) and works out your chance to win. No ticket is used.");
+                    f.Note("The switch scans the five opponents: it opens each profile (free) and works out your chance to win. It stops early at a +5 opponent with a 90% or better chance. No ticket is used.");
                     f.Number("Scan again after", null, "hours", 1, 48, true, s => s.Automation.Pvp.RescanHours, (s, v) => s.Automation.Pvp.RescanHours = (int)v);
                     f.Check("Fight the recommended opponent automatically", null, s => s.Automation.Pvp.AutoFight, (s, v) => s.Automation.Pvp.AutoFight = v);
                     f.Warning("Uses PvP tickets for real fights. A loss can cost rank points, and the odds are estimates. Off unless you turn it on.");

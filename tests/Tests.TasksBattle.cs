@@ -537,6 +537,74 @@ public static partial class Tests
             BattAssertSafe("PvP scan", env, "pvp");
         }
 
+        // ---- a sure win worth 5 stars ends the scan (the owner, 2026-12-27)
+        {
+            StatCard weak = BattCard("Alpha", 30e6, 3e6, 15e6);
+            var p = new BattPvp(); p.Cards[0] = weak;
+            var env = BattNewEnv(BattPvpSim(p), BattPvpSettings());
+            env.Ctx.Knowledge.OwnCard = BattOwnerCard(env.Clock.Now);
+            TaskOutcome o = BattPvpTask(p).Run(env.Ctx);
+            PvpScan scan = env.Ctx.Knowledge.Pvp;
+            Check(env.Names.SequenceEqual(BattScanTaps(1).Concat(new[] { "ChooseOpponent.Close", "Nav.ClosePvp" })), "A +5 opponent at 90% or better: no other profile is opened [" + env.Taken + "]");
+            Check(o.Status == TaskStatus.Done && scan != null && scan.Candidates.Count == 1 && scan.Candidates[0].Recommended && scan.Candidates[0].WinProbability >= 0.9 && scan.Note.Contains("other 4 opponent(s) were not opened"),
+                "The +5 opponent is the recommendation and the note says why the scan stopped (" + (scan == null ? "" : scan.Note) + ")");
+            BattAssertSafe("PvP early stop", env, "pvp");
+
+            p = new BattPvp(); p.Cards[0] = weak;
+            env = BattNewEnv(BattPvpSim(p), BattPvpSettings(autoFight: true, keep: 3), new[] { "pvp-fight" });
+            env.Ctx.Knowledge.OwnCard = BattOwnerCard(env.Clock.Now);
+            o = BattPvpTask(p).Run(env.Ctx);
+            Check(p.Challenged == 0 && p.Tickets == 3 && env.Names.Take(5).SequenceEqual(BattScanTaps(1).Concat(new[] { "ChooseOpponent.Challenge0" })), "Auto-fight fights the sure +5 opponent straight after its profile [" + env.Taken + "]");
+            BattAssertSafe("PvP early stop auto-fight", env, "pvp");
+        }
+        {
+            // an incomplete profile, or stars that were not read, never end the scan
+            var p = new BattPvp(); p.Cards[0] = BattCard("Alpha", 30e6, 3e6, 15e6, complete: false);
+            var env = BattNewEnv(BattPvpSim(p), BattPvpSettings());
+            env.Ctx.Knowledge.OwnCard = BattOwnerCard(env.Clock.Now);
+            BattPvpTask(p).Run(env.Ctx);
+            Check(env.Ctx.Knowledge.Pvp.Candidates.Count == 5, "An incompletely read +5 opponent does not end the scan");
+
+            p = new BattPvp(); p.Cards[0] = BattCard("Alpha", 30e6, 3e6, 15e6);
+            env = BattNewEnv(BattPvpSim(p), BattPvpSettings());
+            env.Ctx.Knowledge.OwnCard = BattOwnerCard(env.Clock.Now);
+            PvpTask task = BattPvpTask(p);
+            var reader = task.OpponentsReader;
+            task.OpponentsReader = (f, r) => { OpponentsInfo info = reader(f, r); info.Rows[0].Stars = null; return info; };
+            task.Run(env.Ctx);
+            Check(env.Ctx.Knowledge.Pvp.Candidates.Count == 5, "Stars that were only assumed do not end the scan");
+        }
+        {
+            // the thresholds: below 90% the scan goes on, and a higher auto-fight minimum counts instead of 90%
+            var p = new BattPvp(); p.Cards[0] = BattCard("Long", 300e6, 36e6, 225e6);
+            var env = BattNewEnv(BattPvpSim(p), BattPvpSettings());
+            env.Ctx.Knowledge.OwnCard = BattOwnerCard(env.Clock.Now);
+            BattPvpTask(p).Run(env.Ctx);
+            PvpScan scan = env.Ctx.Knowledge.Pvp;
+            Check(scan.Candidates.Count == 5 && scan.Candidates[0].WinProbability < 0.9, "A +5 opponent below 90% (" + BattleSupport.Pct(scan.Candidates[0].WinProbability) + ") does not end the scan");
+
+            StatCard close = null; double chance = 0;
+            StatCard me = BattOwnerCard(env.Clock.Now);
+            for (double k = 1; k > 0.02 && close == null; k -= 0.01)
+            {
+                StatCard card = BattCard("Close", 300e6, 36e6 * k, 225e6 * k);
+                chance = BattlePvp.Rank(me, new[] { 0 }, new[] { card }, new[] { 5 }, new OddsOptions { Seeds = 200, SensitivitySeeds = 50 })[0].WinProbability;
+                if (chance >= 0.9 && chance < 1) close = card;
+            }
+            Check(close != null, "A +5 opponent between 90% and 100% exists for this test (" + BattleSupport.Pct(chance) + ")");
+            if (close != null)
+            {
+                foreach (bool strict in new[] { false, true })
+                {
+                    p = new BattPvp(); p.Cards[0] = close;
+                    env = BattNewEnv(BattPvpSim(p), BattPvpSettings(autoFight: true, keep: 4, minWin: strict ? 1 : 0.8), new[] { "pvp-fight" });
+                    env.Ctx.Knowledge.OwnCard = BattOwnerCard(env.Clock.Now);
+                    BattPvpTask(p).Run(env.Ctx);
+                    Check(env.Ctx.Knowledge.Pvp.Candidates.Count == (strict ? 5 : 1), strict ? "With a minimum chance of 100% set, " + BattleSupport.Pct(chance) + " does not end the scan" : "With the minimum at 80%, " + BattleSupport.Pct(chance) + " ends the scan");
+                }
+            }
+        }
+
         // ---- no tickets: wait for the reset
         {
             var p = new BattPvp { Tickets = 0 };
@@ -668,22 +736,29 @@ public static partial class Tests
             Check(env.Names.Count(n => n == "ChooseOpponent.Challenge2") == 1 && o.Summary.Contains("did not drop"), "If the ticket count does not drop after a fight, no second fight is made (" + o.Summary + ")");
         }
 
-        // ---- the real readers on the real captures (all five rows open the same captured opponent)
+        // ---- the real readers on the real captures (all five rows open the same captured opponent; an own card too weak for a sure win keeps the scan going)
         if (!BattNeedOcr("real PvP readers"))
         {
             var p = new BattPvp();
             var env = BattNewEnv(BattPvpSim(p), BattPvpSettings());
-            env.Ctx.Knowledge.OwnCard = BattOwnerCard(env.Clock.Now);
+            StatCard weakOwn = BattOwnerCard(env.Clock.Now); weakOwn.TotalDamage /= 100; weakOwn.TotalHealth /= 100;
+            env.Ctx.Knowledge.OwnCard = weakOwn;
             var task = new PvpTask { Odds = new OddsOptions { Seeds = 150, SensitivitySeeds = 40 } };
             TaskOutcome o = task.Run(env.Ctx);
             PvpScan scan = env.Ctx.Knowledge.Pvp;
             Check(o.Status == TaskStatus.Done && scan != null && scan.Candidates.Count == 5 && scan.Tickets == 4 && scan.Rank == 17, "Real captures: five candidates, 4 tickets, league rank 17 (" + o.Summary + ")");
             Check(scan != null && scan.Candidates.All(c => c.Card != null && c.Card.Name == "SwiftLynx61909" && c.Card.TotalDamage == 6.33e6 && c.Card.TotalHealth == 24.4e6 && c.Card.Complete && c.Odds.Valid), "Each row's profile is read in full (name, damage, health, complete)");
-            Check(scan != null && scan.Candidates.Select(c => c.Stars).SequenceEqual(new[] { 5, 4, 3, 2, 1 }) && scan.Candidates.All(c => c.WinProbability > 0.9), "Stars come from the list (+5..+1); a 6.3m / 24m opponent is no match for 14m / 83m ("
+            Check(scan != null && scan.Candidates.Select(c => c.Stars).SequenceEqual(new[] { 5, 4, 3, 2, 1 }) && scan.Candidates.All(c => c.WinProbability < 0.9), "Stars come from the list (+5..+1); an own card a hundred times weaker is no sure win ("
                 + string.Join(", ", scan.Candidates.Select(c => BattleSupport.Pct(c.WinProbability))) + ")");
-            Check(scan != null && scan.Candidates.Single(c => c.Recommended).Row == 0, "Equal chances: the +5 row is recommended");
             Check(env.Input.Intended.Count(i => i.Kind == "swipe") > 0, "The stat list scrolls are swipes inside the stat list corridor");
             BattAssertSafe("PvP scan on real captures", env, "pvp");
+
+            env = BattNewEnv(BattPvpSim(new BattPvp()), BattPvpSettings());
+            env.Ctx.Knowledge.OwnCard = BattOwnerCard(env.Clock.Now);
+            new PvpTask { Odds = new OddsOptions { Seeds = 150, SensitivitySeeds = 40 } }.Run(env.Ctx);
+            scan = env.Ctx.Knowledge.Pvp;
+            Check(scan != null && scan.Candidates.Count == 1 && scan.Candidates[0].Row == 0 && scan.Candidates[0].Recommended && scan.Candidates[0].WinProbability > 0.9,
+                "Real captures: a 6.3m / 24m opponent is no match for 14m / 83m, so the scan stops at the +5 row and recommends it");
         }
 
         // ---- real list, result and profile readers with an auto-fight
