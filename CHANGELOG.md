@@ -1,6 +1,6 @@
 # Anvil Aide changelog
 
-## 0.6.29 - 2026-12-27
+## 0.6.30 - 2026-12-27
 
 - **New: start clan missions from your phone.** On the phone's Screen page you can now press a mission's blue **Rally** on the clan's Missions
   tab. Anvil Aide finds the button and reads its word before each tap. The info buttons, the gem balance and the rest of that tab stay blocked,

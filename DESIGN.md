@@ -1499,7 +1499,7 @@ The owner, 2026-12-25, about the blue Collect Rewards on the clan's Missions tab
 - No catalog target exists for it, so no task can press it.
 - **Tests**: `tests\Tests.MissionCollect.cs` (`MissionCollect`), on the live capture of 2026-12-25.
 
-## 41. Rally on the Missions tab, from the phone (0.6.29)
+## 41. Rally on the Missions tab, from the phone (0.6.30)
 
 The owner, 2026-12-27, about a refused tap on Rally: "I need to be able to start missions from here, too."
 

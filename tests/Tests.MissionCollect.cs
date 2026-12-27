@@ -24,7 +24,7 @@ public static partial class Tests
         });
     }
 
-    // 0.6.29 (the owner, 2026-12-27: "I need to be able to start missions from here, too"): a person's tap may also press a mission's blue Rally.
+    // 0.6.30 (the owner, 2026-12-27: "I need to be able to start missions from here, too"): a person's tap may also press a mission's blue Rally.
     [TestGroup("MissionRally")]
     static void MissionRallyTests()
     {

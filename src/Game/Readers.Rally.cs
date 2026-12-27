@@ -278,7 +278,7 @@ namespace AnvilAide.Game
 
         /// <summary>
         /// Null when (<paramref name="x"/>, <paramref name="y"/>) is on a blue button of the clan page's Missions tab that a person may press: Collect Rewards of a
-        /// finished mission (0.6.27) or Rally, which starts a mission (0.6.29). Otherwise why not. The buttons move with the cards, so the face is found on this very
+        /// finished mission (0.6.27) or Rally, which starts a mission (0.6.30). Otherwise why not. The buttons move with the cards, so the face is found on this very
         /// frame and its word decides. Only <see cref="SafeInput.TapManual"/> asks this: no task presses either button.
         /// </summary>
         public static string MissionTapProblem(FrameFacts f, int x, int y)
