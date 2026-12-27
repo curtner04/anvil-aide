@@ -53,6 +53,38 @@ namespace AnvilAide.App
 
         // ------------------------------------------------------------------ --self-test-ui
 
+        static void CheckLog(Action<bool, string> check)
+        {
+            var view = new LogView(new UiContext());
+            var search = (TextBox)view.Root.FindName("LogSearch");
+            var problems = (CheckBox)view.Root.FindName("LogProblems");
+            var list = (ListBox)view.Root.FindName("LogList");
+            var count = (TextBlock)view.Root.FindName("LogCount");
+            var copy = (Button)view.Root.FindName("CopyLog");
+            var filter = (ComboBox)view.Root.FindName("LogFilter");
+            var reset = (Button)view.Root.FindName("ResetLog");
+            var follow = (CheckBox)view.Root.FindName("FollowLog");
+            follow.IsChecked = false;
+            search.Text = "  hammer [1]  ";
+            problems.IsChecked = true;
+            filter.SelectedItem = filter.Items.Cast<ComboBoxItem>().Single(item => (string)item.Tag == LogTopics.App);
+            view.AddEntries(new LogPage { LastId = 3, Entries = {
+                new LogLine { Level = "Warn", Message = "HAMMER [1] missing", Topic = LogTopics.App },
+                new LogLine { Level = "Info", Message = "Hammer [1]", Topic = LogTopics.App },
+                new LogLine { Level = "Error", Message = "Hammer [1]", Topic = LogTopics.Other }
+            } });
+            check(list.Items.Count == 1 && copy.IsEnabled, "Find combines literal text, task and warnings");
+            var batch = new LogPage { LastId = LogView.MaxKept + 1 };
+            for (int i = 0; i < LogView.MaxKept - 2; ++i) batch.Entries.Add(new LogLine { Message = "ordinary" });
+            view.AddEntries(batch);
+            check(list.Items.Count == 0 && !copy.IsEnabled && count.Text.StartsWith("0 matches"), "expired match leaves the visible log");
+            reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            check(list.Items.Count == LogView.MaxLines && count.Text.Contains("1500 of 6000") &&
+                search.Text == "" && follow.IsChecked == false && !reset.IsEnabled, "reset retains history, limit and follow preference");
+            view.AddEntries(new LogPage());
+            check(list.Items.Count == 0 && !copy.IsEnabled && count.Text == "0 lines", "empty engine restart clears count and copy");
+        }
+
         public static int Run(Action<string> write)
         {
             int checks = 0, failed = 0;
@@ -102,6 +134,7 @@ namespace AnvilAide.App
                 SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
 
                 // The engine-failure window.
+                CheckLog(check);
                 var failedWindow = new AppWindow(null, "NotImplementedException: The engine is not built yet.\r\n   at ...", true);
                 failedWindow.TrayEnabled = false;
                 check(((Border)failedWindow.Window.FindName("EngineError")).Visibility == Visibility.Visible, "engine error panel is shown when the host is null");

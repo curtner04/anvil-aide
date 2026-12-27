@@ -8,7 +8,7 @@ using AnvilAide.Vision;
 namespace AnvilAide.Tasks
 {
     /// <summary>
-    /// Keeps both pet egg slots hatching (DESIGN §7, SCREENS "Egg cycle", verified live 2026-11-05):
+    /// Keeps every pet egg slot hatching (two, or three once the third is unlocked: 0.6.19, live 2026-12-07) (DESIGN §7, SCREENS "Egg cycle", verified live 2026-11-05):
     /// Ready! -> tap the slot -> ready-egg popup -> Hatch (only when the popup reads complete) -> pet reveal (wait until it stops moving,
     /// one tap) -> the slot says Empty -> tap it -> empty-slot popup -> Hatch starts the next egg. No egg to offer means "No eggs" and a
     /// long recheck. Never taps Slot +1, never anything but a Hatch button that read "Hatch", never a Skip.
@@ -27,7 +27,7 @@ namespace AnvilAide.Tasks
         /// <summary>How long a count of the eggs in the Pets list stands (less the eggs AA started since) before the list is counted again for new eggs.</summary>
         public static readonly TimeSpan StockRecount = TimeSpan.FromHours(6);
 
-        const int MaxRounds = 8;
+        const int MaxRounds = 12;
         const int DragX = 100, FlingFromY = 860, FlingToY = 530, FlingMs = 900, MaxPages = 40;
         // The stock count pages the list like the pet scan (PetTask): shorter, slower drags whose move the frames can measure.
         const int CountFromY = 860, CountToY = 660, CountMs = 1200, MaxCountPages = 80;
@@ -40,12 +40,15 @@ namespace AnvilAide.Tasks
             public int Hatched, Started;
             public bool NoEggs;
             public DateTime? NoEggsCheckedUtc;
-            public readonly int[] Actions = new int[2];
+            public readonly int[] Actions = new int[4];
+            /// <summary>How many egg slots the row shows (0.6.19: 2 or 3), from the first read of this run.</summary>
+            public int SlotCount = 2;
+            public string Name(int side) { return PetsInfo.SlotName(side, SlotCount); }
             public readonly List<string> Notes = new List<string>();
 
             // 0.6.1
             public EggOptions Options;
-            public int LinedUpSide = -1, LinedUpDay;
+            public int LinedUpSide = -1, LinedUpDay, LinedUpSlotCount;
             public string LinedUpRarity;
             public DateTime? LinedUpForUtc;
             public Dictionary<string, double> HatchMinutes = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
@@ -154,15 +157,17 @@ namespace AnvilAide.Tasks
             {
                 if (TaskHelpers.IsCancelled(ctx)) { problem = TaskHelpers.Cancelled(); break; }
                 Frame frame;
-                PetsInfo pets = TaskHelpers.ReadUntil(ctx, f => Readers.Pets(f, ctx.Ocr), p => p.Left.State != SlotState.Unknown && p.Right.State != SlotState.Unknown, out frame);
-                if (pets == null || !pets.Ok) { problem = TaskHelpers.FailWithFrame(ctx, Id, frame, "Could not read the egg slots", pets == null ? null : string.Join("; ", pets.Notes)); break; }
+                PetsInfo pets = TaskHelpers.ReadUntil(ctx, f => Readers.Pets(f, ctx.Ocr), p => p.AllKnown, out frame);
+                if (pets == null || !pets.Ok || pets.Count == 0) { problem = TaskHelpers.FailWithFrame(ctx, Id, frame, "Could not read the egg slots", pets == null ? null : string.Join("; ", pets.Notes)); break; }
+                if (round > 0 && pets.Count != run.SlotCount) { problem = TaskHelpers.FailWithFrame(ctx, Id, frame, "The egg slot row changed from " + run.SlotCount + " to " + pets.Count + " slots during the run", null); break; }
+                run.SlotCount = pets.Count;
 
                 now = TaskHelpers.Now(ctx);
-                EggSlot[] slots = { pets.Left, pets.Right };
+                EggSlot[] slots = pets.Slots.ToArray();
                 CheckLineUp(run, slots, now);
 
                 int pick = -1; bool hatch = false;
-                for (int i = 0; i < 2 && pick < 0; i++)
+                for (int i = 0; i < slots.Length && pick < 0; i++)
                 {
                     if (run.Actions[i] >= 2) continue;
                     if (slots[i].State == SlotState.Ready)
@@ -179,7 +184,7 @@ namespace AnvilAide.Tasks
                 bool fromList;
                 problem = hatch ? HatchReady(ctx, pick, run) : StartNext(ctx, pick, slots, run, out fromList);
                 if (problem != null) break;
-                if (run.Hatched + run.Started > done) SettleSlot(ctx, pick, before, emptyBefore);   // only when a button was really pressed
+                if (run.Hatched + run.Started > done) SettleSlot(ctx, pick, slots.Length, before, emptyBefore);   // only when a button was really pressed
             }
 
             // The final picture (even after a problem, so the dashboard shows what the slots look like now).
@@ -206,6 +211,7 @@ namespace AnvilAide.Tasks
             {
                 run.LinedUpSide = previous.LinedUpSide; run.LinedUpRarity = previous.LinedUpRarity;
                 run.LinedUpForUtc = previous.LinedUpForUtc; run.LinedUpDay = previous.LinedUpDay;
+                run.LinedUpSlotCount = previous.LinedUpSlotCount > 0 ? previous.LinedUpSlotCount : 2;
             }
         }
 
@@ -214,6 +220,9 @@ namespace AnvilAide.Tasks
         {
             if (!run.LinedUpForUtc.HasValue) return;
             if (now >= run.LinedUpForUtc.Value + EggPlan.Day) { run.ClearLineUp(); return; }
+            // A slot noted on a row of another size (the third slot was unlocked since): which slot it is now is not known, so the egg is told by its
+            // rarity when its popup is opened (HatchReady keeps it for the day).
+            if (run.LinedUpSide >= 0 && (run.LinedUpSlotCount != slots.Length || run.LinedUpSide >= slots.Length)) { run.LinedUpSide = -1; run.LinedUpSlotCount = slots.Length; }
             if (run.LinedUpSide >= 0 && slots[run.LinedUpSide].State == SlotState.Empty)
             {
                 run.Notes.Add("the lined-up " + (run.LinedUpRarity ?? "") + " egg is no longer in its slot");
@@ -225,8 +234,8 @@ namespace AnvilAide.Tasks
 
         TaskOutcome HatchReady(TaskContext ctx, int side, RunState run)
         {
-            string name = side == 0 ? "left" : "right";
-            Target slot = side == 0 ? Catalog.Pets.LeftSlot : Catalog.Pets.RightSlot;
+            string name = run.Name(side);
+            Target slot = Catalog.Pets.Slot(side, run.SlotCount);
             TaskOutcome stop = TaskHelpers.TapOrStop(ctx, Id, slot, ScreenId.Pets, "the " + name + " egg slot (Ready!)");
             if (stop != null) return stop;
 
@@ -253,7 +262,7 @@ namespace AnvilAide.Tasks
             if (run.LinedUpForUtc.HasValue && now < run.LinedUpForUtc.Value && run.LinedUpSide < 0 && rarity != null
                 && string.Equals(rarity, run.LinedUpRarity, StringComparison.OrdinalIgnoreCase))
             {
-                run.LinedUpSide = side; run.Held = side;
+                run.LinedUpSide = side; run.LinedUpSlotCount = run.SlotCount; run.Held = side;
                 return ClosePopup(ctx, frame, "the " + rarity + " egg waits for war day " + run.LinedUpDay);
             }
 
@@ -327,7 +336,7 @@ namespace AnvilAide.Tasks
         {
             run.HeldForStock++;
             string what = egg != null && egg.HatchTime.HasValue ? "the " + (EggPlan.RarityOf(egg.Rarity) ?? "offered") + " egg (" + Hours(egg.HatchTime.Value) + ")" : "an egg";
-            run.Notes.Add("kept " + what + " for the war's egg days instead of starting it in the " + (side == 0 ? "left" : side == 1 ? "right" : "empty") + " slot: the stock holds "
+            run.Notes.Add("kept " + what + " for the war's egg days instead of starting it in the " + (side >= 0 ? run.Name(side) : "empty") + " slot: the stock holds "
                 + Hours(run.Stock) + " and " + Hours(run.Reserve) + " is kept");
         }
 
@@ -358,7 +367,7 @@ namespace AnvilAide.Tasks
             TaskOutcome stop = FromList(ctx, true, true, run, out egg, false);
             if (stop != null || egg == null) return stop;
             run.LinedUpForUtc = run.LineStart; run.LinedUpDay = run.LineDay; run.LinedUpRarity = EggPlan.RarityOf(egg.Rarity);
-            run.LinedUpSide = WhichSlotStarted(ctx, side, slots);
+            run.LinedUpSide = WhichSlotStarted(ctx, side, slots); run.LinedUpSlotCount = run.SlotCount;
             DateTime now = TaskHelpers.Now(ctx);
             run.Notes.Add("lined up a " + run.LinedUpRarity + " egg for war day " + run.LineDay + " (ready in " + TaskHelpers.Duration(egg.HatchTime ?? TimeSpan.Zero)
                 + ", the day starts in " + TaskHelpers.Duration(run.LineStart - now) + ")");
@@ -374,9 +383,12 @@ namespace AnvilAide.Tasks
                 try
                 {
                     PetsInfo now = Readers.Pets(ctx.Input.Capture(), ctx.Ocr);
-                    EggSlot[] after = { now.Left, now.Right };
-                    foreach (int i in new[] { side, 1 - side })
-                        if (before[i].State == SlotState.Empty && after[i].State == SlotState.Timer) return i;
+                    if (now.Count == before.Length)
+                    {
+                        // the slot that was tapped first, then the others left to right
+                        foreach (int i in new[] { side }.Concat(Enumerable.Range(0, before.Length).Where(k => k != side)))
+                            if (i >= 0 && before[i].State == SlotState.Empty && now.Slots[i].State == SlotState.Timer) return i;
+                    }
                 }
                 catch (AnvilAide.Device.DeviceException) { break; }
                 TaskHelpers.Pause(ctx, 300);
@@ -386,8 +398,8 @@ namespace AnvilAide.Tasks
 
         TaskOutcome StartEmpty(TaskContext ctx, int side, EggSlot[] slots, RunState run)
         {
-            string name = side == 0 ? "left" : "right";
-            Target slot = side == 0 ? Catalog.Pets.LeftSlot : Catalog.Pets.RightSlot;
+            string name = run.Name(side);
+            Target slot = Catalog.Pets.Slot(side, run.SlotCount);
             TaskOutcome stop = TaskHelpers.TapOrStop(ctx, Id, slot, ScreenId.Pets, "the empty " + name + " egg slot");
             if (stop != null) return stop;
 
@@ -510,8 +522,8 @@ namespace AnvilAide.Tasks
             }
             if (read.SlotsFull)
             {
-                run.Notes.Add("both slots were busy when the " + which + " egg was opened");
-                return ClosePopup(ctx, frame, "both slots are busy");
+                run.Notes.Add("every slot was busy when the " + which + " egg was opened");
+                return ClosePopup(ctx, frame, "every slot is busy");
             }
             if (read.Kind != EggPopupKind.EmptySlot || !read.HatchButton || rarity == null)
             {
@@ -700,7 +712,7 @@ namespace AnvilAide.Tasks
         /// a slot of the game's choosing) until fewer slots are empty, so the next read does not act on a label that has not caught up with the game yet.
         /// A slot that never changes is left to the per-slot action limit.
         /// </summary>
-        static void SettleSlot(TaskContext ctx, int side, SlotState before, int emptyBefore)
+        static void SettleSlot(TaskContext ctx, int side, int count, SlotState before, int emptyBefore)
         {
             for (int i = 0; i < 8; i++)
             {
@@ -709,10 +721,12 @@ namespace AnvilAide.Tasks
                 {
                     Frame frame = ctx.Input.Capture();
                     PetsInfo pets = Readers.Pets(frame, ctx.Ocr);
-                    SlotState now = side == 0 ? pets.Left.State : pets.Right.State;
-                    if (now != before && now != SlotState.Unknown) return;
-                    if (before == SlotState.Empty && pets.Left.State != SlotState.Unknown && pets.Right.State != SlotState.Unknown
-                        && (pets.Left.State == SlotState.Empty ? 1 : 0) + (pets.Right.State == SlotState.Empty ? 1 : 0) < emptyBefore) return;
+                    if (pets.Count == count)
+                    {
+                        SlotState now = pets.Slots[side].State;
+                        if (now != before && now != SlotState.Unknown) return;
+                        if (before == SlotState.Empty && pets.AllKnown && pets.Slots.Count(s => s.State == SlotState.Empty) < emptyBefore) return;
+                    }
                 }
                 catch (AnvilAide.Device.DeviceException) { return; }
                 TaskHelpers.Pause(ctx, 300);
@@ -758,10 +772,10 @@ namespace AnvilAide.Tasks
             {
                 Classification c = ctx.Input.Look(out frame);
                 if (c.Id != ScreenId.Pets || c.Confidence < ScreenClassifier.Trusted) return null;
-                pets = TaskHelpers.ReadUntil(ctx, f => Readers.Pets(f, ctx.Ocr), p => p.Left.State != SlotState.Unknown && p.Right.State != SlotState.Unknown, out frame);
+                pets = TaskHelpers.ReadUntil(ctx, f => Readers.Pets(f, ctx.Ocr), p => p.AllKnown, out frame);
             }
             catch (Exception ex) when (ex is AnvilAide.Device.DeviceException) { return null; }
-            if (pets == null || !pets.Ok) return null;
+            if (pets == null || !pets.Ok || pets.Count == 0) return null;
             now = TaskHelpers.Now(ctx);
             bool sameDay = previous != null && previous.ObservedUtc.Date == now.Date;
             var status = new EggStatus
@@ -769,10 +783,11 @@ namespace AnvilAide.Tasks
                 ObservedUtc = now,
                 Left = ToState(pets.Left, now),
                 Right = ToState(pets.Right, now),
-                NoEggs = run.NoEggs && (pets.Left.State == SlotState.Empty || pets.Right.State == SlotState.Empty),
+                Slots = pets.Slots.Select(s => ToState(s, now)).ToList(),
+                NoEggs = run.NoEggs && pets.Slots.Any(s => s.State == SlotState.Empty),
                 NoEggsCheckedUtc = run.NoEggs ? run.NoEggsCheckedUtc : null,
                 HatchedToday = (sameDay ? previous.HatchedToday : 0) + run.Hatched,
-                LinedUpSide = run.LinedUpSide, LinedUpRarity = run.LinedUpRarity, LinedUpForUtc = run.LinedUpForUtc, LinedUpDay = run.LinedUpDay,
+                LinedUpSide = run.LinedUpSide, LinedUpSlotCount = run.LinedUpSide >= 0 ? (run.LinedUpSlotCount > 0 ? run.LinedUpSlotCount : run.SlotCount) : 0, LinedUpRarity = run.LinedUpRarity, LinedUpForUtc = run.LinedUpForUtc, LinedUpDay = run.LinedUpDay,
                 HatchMinutes = new Dictionary<string, double>(run.HatchMinutes),
                 RarestSeen = run.RarestSeen, LowestSeen = run.LowestSeen, RarestSeenUtc = run.RarestSeenUtc,
                 StockCountedUtc = run.StockCountedUtc, StockCounts = new Dictionary<string, int>(run.StockCounts), StockUnknown = run.StockUnknown,
@@ -821,7 +836,7 @@ namespace AnvilAide.Tasks
             if (!run.Options.LineUpForWar) return "";
             if (run.LinedUpForUtc.HasValue && now < run.LinedUpForUtc.Value)
             {
-                string where = run.LinedUpSide == 0 ? " in the left slot" : run.LinedUpSide == 1 ? " in the right slot" : "";
+                string where = run.LinedUpSide >= 0 ? " in the " + PetsInfo.SlotName(run.LinedUpSide, run.LinedUpSlotCount > 0 ? run.LinedUpSlotCount : run.SlotCount) + " slot" : "";
                 return "A " + (run.LinedUpRarity ?? "rare") + " egg" + where + " waits for war day " + run.LinedUpDay + ", which starts in " + TaskHelpers.Duration(run.LinedUpForUtc.Value - now) + ".";
             }
             if (!run.CalendarKnown) return "Lining up an egg for the war needs the war's calendar: switch on the clan war reading.";
@@ -854,9 +869,10 @@ namespace AnvilAide.Tasks
             string slots = "";
             if (status != null)
             {
-                foreach (EggSlotState s in new[] { status.Left, status.Right })
+                List<EggSlotState> all = status.AllSlots();
+                foreach (EggSlotState s in all)
                     if (s.ReadyUtc.HasValue && (!earliest.HasValue || s.ReadyUtc.Value < earliest.Value)) earliest = s.ReadyUtc;
-                slots = "left " + Describe(status.Left, now) + ", right " + Describe(status.Right, now);
+                slots = string.Join(", ", all.Select((s, i) => PetsInfo.SlotName(i, all.Count) + " " + Describe(s, now)));
             }
 
             bool noEggs = status != null && status.NoEggs;

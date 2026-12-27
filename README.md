@@ -150,6 +150,14 @@ Wi-Fi) and enter the PIN. In Safari, *Share > Add to Home Screen* installs it li
 - If the port is busy, the Phone page says "Waiting for port 8765 (in use)..." and Anvil Aide keeps trying (every 5 seconds
   for 2 minutes, then every 5 minutes) until it is free. Turning phone access off or changing the port stops the waiting.
 
+- The page lists the Tailscale address first when this PC has one: it works at home and away while Tailscale is on on the
+  phone. Each address pairs separately, so keep using the same one.
+- **Start from your phone:** while phone access is on, a small helper (`Anvil Aide.exe --standby`, no window) starts with
+  Windows and whenever Anvil Aide quits. It holds the phone address only while Anvil Aide is closed. The phone page then shows
+  **Start Anvil Aide and the game** and **Start Anvil Aide only**; nothing starts until you press one. Only paired phones can
+  do this, and the PC must be on and signed in. Turn off **Let my phone start Anvil Aide when it's closed** to stop it and
+  remove its sign-in entry.
+
 You can revoke paired phones on the same page.
 
 ### Notifications (optional)
@@ -164,6 +172,20 @@ The Dashboard's **Clan** card can post a **daily clan activity report** to a Dis
 The report is the Clan tab's table as text: member, role, power, last active and status, with inactive members first.
 Anvil Aide scans the clan just before posting. **Post to Discord** on the Clan tab sends it at once. This webhook is
 separate from the notification webhook, so your own alerts never go to the clan channel.
+
+## When a forged item needs you
+
+Keep **Read my stats** on for Auto forge gear and Forge upgrade. When stats are outdated the app requests a new read before forging.
+If an open item blocks that read, the existing guarded game restart can move it back to the anvil at most once in three hours.
+If a red alert remains, check the reason in **Gear** and decide the item in the game. Record which item you kept in Gear.
+A positive combined estimate can still exceed your allowed loss in damage or survivability. Those limits stay in effect.
+
+## Finding a problem in the desktop Log
+
+Choose a task under **Show**, enter part of a message such as **hammer** in **Find**, and optionally check **Warnings and errors only**.
+Turn off **Follow newest** to read at your own pace. **Copy log** copies the displayed rows, up to the newest 1,500 matches
+from 6,000 recent lines. Press **Esc** in Find to remove just the search or **Reset filters** to see all topics again.
+**Clear view** discards the whole in-memory history, including hidden rows. The files on disk stay intact.
 
 ## Export / import
 

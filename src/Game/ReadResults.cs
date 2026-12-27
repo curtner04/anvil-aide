@@ -76,11 +76,26 @@ namespace AnvilAide.Game
         public override string ToString() { return State + (Remaining.HasValue ? " " + Remaining.Value : "") + " '" + Text + "'"; }
     }
 
-    /// <summary>The Pets tab's two egg slots.</summary>
+    /// <summary>The Pets tab's egg slots, left to right: two, or three once the third is unlocked (0.6.19). Empty when the slot row's layout was not recognised.</summary>
     public sealed class PetsInfo : ReadResult
     {
-        public EggSlot Left { get; set; }
-        public EggSlot Right { get; set; }
+        public List<EggSlot> Slots { get; private set; } = new List<EggSlot>();
+        public int Count { get { return Slots.Count; } }
+        /// <summary>The leftmost slot (null when the row was not read).</summary>
+        public EggSlot Left { get { return Slots.Count > 0 ? Slots[0] : null; } }
+        /// <summary>The rightmost slot (null when the row was not read).</summary>
+        public EggSlot Right { get { return Slots.Count > 0 ? Slots[Slots.Count - 1] : null; } }
+        /// <summary>Every slot's label was read.</summary>
+        public bool AllKnown { get { return Slots.Count > 0 && Slots.TrueForAll(s => s.State != SlotState.Unknown); } }
+
+        /// <summary>"left" / "right" with two slots, "left" / "middle" / "right" with three, "slot N" otherwise.</summary>
+        public static string SlotName(int index, int count)
+        {
+            if (index == 0) return "left";
+            if (index == count - 1) return "right";
+            if (count == 3 && index == 1) return "middle";
+            return "slot " + (index + 1);
+        }
     }
 
     public enum EggPopupKind { Unknown, ReadyEgg, HatchingEgg, EmptySlot }

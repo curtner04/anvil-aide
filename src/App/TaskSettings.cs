@@ -44,7 +44,7 @@ namespace AnvilAide.App
                     // 0.6.5 (the owner, 2026-12-01): "make sure there are always 24hrs worth of eggs for each day of the war".
                     f.Check("Keep a stock of eggs for the war's egg days", "A war egg day scores an egg when it is collected that day. Anvil Aide counts the eggs in your Pets list (it only scrolls it) and starts a new egg only from the stock above the hours below for every egg day still to come this week, so slots can stay empty until the stock is built up. The egg day running now is not kept for: its share is hatched. The Dashboard shows the hours of hatching in stock and what is kept back.",
                         s => s.Automation.Eggs.ReserveForWar, (s, v) => s.Automation.Eggs.ReserveForWar = v);
-                    f.Number("Hours of hatching to keep for each egg day", "The eggs' hatch times added up. Two slots hatch at once, so 24 hours of eggs keeps both slots busy for about 12 hours; 48 covers a whole day.", "hours", 1, 96, false,
+                    f.Number("Hours of hatching to keep for each egg day", "The eggs' hatch times added up. Every slot hatches at once: with two slots 24 hours of eggs keeps both busy for about 12 hours and 48 covers a whole day; with three slots 24 hours lasts about 8 hours and 72 covers a whole day.", "hours", 1, 96, false,
                         s => s.Automation.Eggs.ReserveHours, (s, v) => s.Automation.Eggs.ReserveHours = v);
                     f.Heading("PETS");
                     f.Check("Scan my pets and recommend the best three", "Read only: opens each pet's info popup and closes it again, then the Pets tab shows the best three for your stat goals and strength. It never hatches, upgrades or equips by itself. It works with or without hatching.",
@@ -90,7 +90,7 @@ namespace AnvilAide.App
                         s => s.Automation.Mounts.WarClutchSummon, (s, v) => s.Automation.Mounts.WarClutchSummon = v);
                     f.Number("Mount keys to keep", "The war clutch never summons below this many keys.", "keys", 0, 1000000, true,
                         s => s.Automation.Mounts.KeepKeys, (s, v) => s.Automation.Mounts.KeepKeys = (int)v);
-                    f.Check("Merge mounts when that wins the war day", "Used only when the War clutch card is on and today scores Merge Mount. One free Common mount (never locked, never the equipped one) is merged into the equipped mount a time. It only runs with 'Lock mounts with a top roll' ticked, and only after a complete mount scan with it on in the last 24 hours (so the top rolls are locked first).",
+                    f.Check("Merge mounts when that wins the war day", "Used only when the War clutch card is on and today scores Merge Mount. All free mounts of one quality (never a locked one, never the equipped one) are merged into the equipped mount at once, lowest quality first. It only runs with 'Lock mounts with a top roll' ticked, and only after a complete mount scan with it on in the last 24 hours (so the top rolls are locked first).",
                         s => s.Automation.Mounts.WarClutchMerge, (s, v) => s.Automation.Mounts.WarClutchMerge = v);
                     return true;
 
@@ -108,7 +108,7 @@ namespace AnvilAide.App
 
                 case TaskIds.Forge:
                     f.Note("Forges items with your spare hammers and keeps the ones that make you stronger. It compares every item with what you wear, so My stats has to be on.");
-                    f.Warning("Starts the game's own Auto Forge with your spare hammers and stops it at your limits. The game sells every item that is not one of the items you chose to keep in its Auto Forge window (Anvil Aide never changes those choices); a sold item is gone for good. Of the kept items it equips one only when the estimate says you get stronger. Skill damage and skill cooldown are not counted. Anything it cannot read or compare is left on screen for you, and it stops after every Equip until My stats has read your new gear. Off unless you turn it on.", 0);
+                    f.Warning("Starts the game's own Auto Forge with your spare hammers and stops it at your limits. The game sells every item that is not one of the items you chose to keep in its Auto Forge window (Anvil Aide never changes those choices); a sold item is gone for good. Of the kept items it equips one only when the estimate says you get stronger. Skill damage and skill cooldown are not counted (see the skill stat choice below). Anything it cannot read or compare is left on screen for you, and it stops after every Equip until My stats has read your new gear. Off unless you turn it on.", 0);
                     f.Number("Hammers to keep", "It never spends hammers below this number. The forge upgrade does not follow it: it has its own.", null, 0, 1000000, true, s => s.Automation.Forge.ReserveHammers, (s, v) => s.Automation.Forge.ReserveHammers = (int)v);
                     f.Number("Hammers per run", "The most it forges before it waits for the next run.", null, 1, 1000000, true, s => s.Automation.Forge.HammersPerRun, (s, v) => s.Automation.Forge.HammersPerRun = (int)v);
                     f.Number("Run every", "Time between runs while you hold more hammers than you keep.", "minutes", 5, 720, true, s => s.Automation.Forge.EveryMinutes, (s, v) => s.Automation.Forge.EveryMinutes = (int)v);
@@ -121,6 +121,8 @@ namespace AnvilAide.App
                     f.Number("Never lose more survivability than", "An item that costs you more survivability than this is sold, however much it adds to damage.", "%", 0, 100, false, s => s.Automation.Forge.SurvivabilityLossLimit(), (s, v) => s.Automation.Forge.MaxSurvivabilityLossPercent = v);
                     f.Choice("A weapon of the other type", "A melee weapon for a ranged build, or the other way round, is never equipped automatically.", new[] { "sell", "leave" }, new[] { "Sell it", "Leave it on screen for me" },
                         s => s.Automation.Forge.WeaponKindChange, (s, v) => s.Automation.Forge.WeaponKindChange = v);
+                    f.Choice("A better item that loses a skill stat", "Skill damage and skill cooldown are not simulated. Ignore them: the item is judged on damage and survivability alone. Or leave such an item on screen for you.",
+                        new[] { "ignore", "leave" }, new[] { "Ignore skill stats", "Leave it on screen for me" }, s => s.Automation.Forge.SkillStatLoss, (s, v) => s.Automation.Forge.SkillStatLoss = v);
                     f.Check("Compare forged items with my gear", "Read only: when a forged item is on screen (for example one you forged yourself), show the change in damage and survivability. It never taps. Works with the switch off too.",
                         s => s.Automation.Forge.Compare, (s, v) => s.Automation.Forge.Compare = v);
                     return true;
@@ -186,7 +188,7 @@ namespace AnvilAide.App
                         s => s.Automation.Mounts.WarClutchSummon, (s, v) => s.Automation.Mounts.WarClutchSummon = v);
                     f.Number("Mount keys to keep", "The war clutch never summons below this many keys.", "keys", 0, 1000000, true,
                         s => s.Automation.Mounts.KeepKeys, (s, v) => s.Automation.Mounts.KeepKeys = (int)v);
-                    f.Check("Merge mounts when that wins the war day", "When today scores Merge Mount: one free Common mount (never locked, never the equipped one) is merged into the equipped mount a time. It only runs with 'Lock mounts with a top roll' (next) ticked, and only after a complete mount scan with it on in the last 24 hours, so the top rolls are locked first.",
+                    f.Check("Merge mounts when that wins the war day", "When today scores Merge Mount: all free mounts of one quality (never a locked one, never the equipped one) are merged into the equipped mount at once, lowest quality first. It only runs with 'Lock mounts with a top roll' (next) ticked, and only after a complete mount scan with it on in the last 24 hours, so the top rolls are locked first.",
                         s => s.Automation.Mounts.WarClutchMerge, (s, v) => s.Automation.Mounts.WarClutchMerge = v);
                     f.Check("Lock mounts with a top roll", "Needed for merging mounts. During each mount scan, locks a mount whose substat rolled in the top share of its range; how high a roll must be is set on the Mounts card.",
                         s => s.Automation.Mounts.AutoLock, (s, v) => s.Automation.Mounts.AutoLock = v);

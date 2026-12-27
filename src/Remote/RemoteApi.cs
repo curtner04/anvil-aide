@@ -20,7 +20,7 @@ namespace AnvilAide.Remote
         public static readonly string[] Routes =
         {
             "/api/pair", "/api/session", "/api/unpair", "/api/devices", "/api/devices/revoke", "/api/status", "/api/command",
-            "/api/tap", "/api/frame", "/api/pvp", "/api/gear", "/api/stats", "/api/clan", "/api/log"
+            "/api/tap", "/api/frame", "/api/pvp", "/api/gear", "/api/stats", "/api/clan", "/api/log", StandbyApi.StartRoute
         };
 
         readonly IRemoteHost host;
@@ -95,6 +95,17 @@ namespace AnvilAide.Remote
                 case "/api/frame": return Need(get) ?? Frame(req);
                 case "/api/devices": return Need(get) ?? Ok(new { devices = tokens.List(), current = who.Id });
                 case "/api/command": return Need(post) ?? Command(req);
+                case StandbyApi.StartRoute:
+                    {
+                        // The phone asked the standby helper to start the app, and the app is already here (the page was stale).
+                        // Asking for the game as well is the same as Open on the Controls tab, "I'm playing" pause included.
+                        if (!post) return Need(false);
+                        var body = JsonBody(req);
+                        if (!GetBool(body, "game", false)) return Ok(new { ok = true, message = "Anvil Aide is running." });
+                        CommandResult opened;
+                        lock (commandGate) opened = host.Execute(RemoteCommands.OpenInstance, new Dictionary<string, object>());
+                        return Ok(new { ok = opened != null && opened.Ok, message = opened == null ? "" : opened.Message });
+                    }
                 case "/api/tap": return Need(post) ?? Tap(req);
                 case "/api/unpair":
                     if (!post) return Error(405, "method", "Use POST.");

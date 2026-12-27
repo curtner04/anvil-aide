@@ -13,6 +13,8 @@ namespace AnvilAide.Remote
         public bool Enabled = false;
         public string BindAddress = "0.0.0.0";
         public int Port = 8765;
+        /// <summary>While phone access is on: a small helper waits while Anvil Aide is closed, so buttons on the phone page can start it.</summary>
+        public bool PhoneStartsApp = true;
         /// <summary>When true, requests from this PC itself need no token. Off by default.</summary>
         public bool LoopbackExempt = false;
         /// <summary>Overrides the folder used for static files when the embedded web resources are missing (development).</summary>

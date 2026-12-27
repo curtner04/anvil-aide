@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -7,6 +8,7 @@ using System.Threading;
 using System.Windows;
 using AnvilAide.Core;
 using AnvilAide.Engine;
+using AnvilAide.Remote;
 using AppShared;
 
 namespace AnvilAide.App
@@ -27,6 +29,14 @@ namespace AnvilAide.App
         [STAThread]
         public static int Main(string[] args)
         {
+            // The phone helper never touches WPF, the launcher or the game; it lives in its own method so it loads as little as possible.
+            if (args.Length > 0 && args[0] == Standby.Flag) return Standby.Run();
+            return RunApp(args);
+        }
+
+        static int RunApp(string[] args)
+        {
+            bool helperAfterExit = false;
             using var readiness = LaunchReadiness.Open(AppIdentity.Code);
             try
             {
@@ -37,6 +47,8 @@ namespace AnvilAide.App
                 if (args.Length == 3 && args[0] == AppRestart.Argument) AppRestart.WaitForParent(args[1], args[2]);
 
                 bool demo = args.Contains("--demo") || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(DemoVariable));
+                // The phone helper steps aside first: it holds the phone port, and the launcher may need to replace this exe.
+                if (!demo) Standby.StopRunning();
                 if (!demo && args.Length == 0 && LaunchReadiness.TryOpenLauncher("Anvil Aide")) return 0;
                 if (demo) UseDemoData();
 
@@ -81,7 +93,7 @@ namespace AnvilAide.App
                         {
                             var window = new AppWindow(host, engineError, demo);
                             if (readiness.Waiting) window.Window.ContentRendered += (s, e) => readiness.Ready();
-                            app.SessionEnding += (s, e) => window.AllowCloseForSessionEnd();
+                            app.SessionEnding += (s, e) => { Standby.SessionEnding = true; window.AllowCloseForSessionEnd(); };
                             // A second launch sets this event: the running instance comes forward even when it is hidden in the tray.
                             try
                             {
@@ -89,6 +101,17 @@ namespace AnvilAide.App
                                 showWait = ThreadPool.RegisterWaitForSingleObject(showRequest, (state, timedOut) => window.ShowFromTray(), null, Timeout.Infinite, false);
                             }
                             catch (Exception ex) { Log.Warn("Single-instance signal unavailable: " + ex.Message); }
+                            if (!demo && host != null)
+                            {
+                                Standby.SyncStartup(RemoteOptions.Load());
+                                helperAfterExit = true;
+                                if (args.Contains(Standby.StartGameFlag))
+                                {
+                                    // Same as Open on the phone's Controls tab: refused while the "I'm playing" pause is on.
+                                    CommandResult opened = host.Execute(RemoteCommands.OpenInstance, new Dictionary<string, object>());
+                                    if (opened == null || !opened.Ok) Log.Warn("The phone asked for the game, but it was not opened: " + (opened == null ? "no answer" : opened.Message));
+                                }
+                            }
                             return app.Run(window.Window);
                         }
                         finally
@@ -110,6 +133,8 @@ namespace AnvilAide.App
                 if (!readiness.Waiting) MessageBox.Show(ex.Message, "Anvil Aide could not start");
                 return 1;
             }
+            // After the app's mutex is gone, so the helper does not mistake this copy for a running app.
+            finally { if (helperAfterExit) Standby.AfterAppExit(); }
         }
 
         /// <summary>Demo runs keep all their files in a scratch folder so the owner's real settings, state and pairing are never touched.</summary>

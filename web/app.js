@@ -11,6 +11,7 @@
   var S = {
     tab: 'status', sub: null,
     token: null, paired: false, checked: false,
+    standby: false, startMsg: '', startBad: false, startAt: 0,
     status: null, skew: 0, lastOk: 0, fails: 0, offline: false, authMsg: '',
     pvp: null, gear: null, stats: null, clan: null, devices: null,
     log: [], logLast: 0,
@@ -98,7 +99,7 @@
       return r.text().then(function (t) {
         var data = null;
         try { data = t ? JSON.parse(t) : null; } catch (e) { data = null; }
-        if (r.status === 401 && path !== '/api/pair' && S.paired) { lostAuth('Your pairing expired or was revoked. Pair again with a new PIN.'); }
+        if (r.status === 401 && path !== '/api/pair' && S.paired && !(data && data.error === 'standby-unpaired')) { lostAuth('Your pairing expired or was revoked. Pair again with a new PIN.'); }
         return { ok: r.ok, status: r.status, data: data, retryAfter: r.headers.get('Retry-After') };
       });
     }, function () {
@@ -118,14 +119,16 @@
   function updateChrome() {
     var paired = S.paired;
     $('top').hidden = !paired;
-    $('tabs').hidden = !paired;
+    $('tabs').hidden = !paired || S.standby;
     var pill = $('pill');
     var st = S.status;
-    if (S.offline) { pill.className = 'pill offline'; pill.textContent = 'Offline'; }
+    if (S.standby) { pill.className = 'pill offline'; pill.textContent = S.startAt ? 'Starting' : 'Closed'; }
+    else if (S.offline) { pill.className = 'pill offline'; pill.textContent = 'Offline'; }
     else if (st) { pill.className = 'pill ' + (st.state || ''); pill.textContent = st.stateText || st.state || ''; }
     else { pill.className = 'pill'; pill.textContent = '...'; }
     var b = $('banner');
-    if (S.offline) {
+    if (S.standby && (S.startAt || !S.offline)) b.hidden = true;
+    else if (S.offline) {
       b.hidden = false; b.className = 'banner bad';
       b.textContent = 'Cannot reach Anvil Aide on your PC. Check that it is running and that this phone is on the same Wi-Fi. Retrying' + (S.lastOk ? ' (last update ' + ago(S.lastOk) + ')' : '') + '...';
     } else if (S.toast) { b.hidden = false; b.className = 'banner'; b.textContent = S.toast; }
@@ -398,16 +401,14 @@
     if (S.tap) { var mk = h('div', { class: 'marker' }); mk.style.left = (S.tap.fx * 100) + '%'; mk.style.top = (S.tap.fy * 100) + '%'; wrap.appendChild(mk); }
     wrap.addEventListener('click', function (e) {
       var r = img.getBoundingClientRect();
-      if (!r.width || !r.height) return;
+      if (S.tap || !S.frameUrl || !r.width || !r.height) return;   // one tap at a time: the next one waits for this one's answer
       var fx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), fy = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
       S.tap = { fx: fx, fy: fy, x: Math.min(REF_W - 1, Math.round(fx * REF_W)), y: Math.min(REF_H - 1, Math.round(fy * REF_H)) };
       render(true);
+      sendTap();
     });
-    if (S.tap) {
-      add(out, card(h('div', { text: 'Send a tap at ' + S.tap.x + ', ' + S.tap.y + '?' }), h('div', { class: 'muted', text: 'It goes through the same safety checks as the automation. Spots such as the Shop are refused.' }),
-        h('div', { class: 'grid2' }, btn('Send tap', sendTap, 'primary'), btn('Cancel', function () { S.tap = null; render(true); }))));
-    }
     add(out, wrap);
+    add(out, h('div', { class: 'muted', text: 'Touch the picture to tap the game. Anvil Aide checks every tap first and refuses spots such as the Shop.' }));
     if (S.frameMsg) add(out, empty(S.frameMsg));
     add(out, h('div', { class: 'grid2' }, btn('Refresh', function () { loadFrame(true); }),
       btn(S.frameAuto ? 'Auto refresh: on' : 'Auto refresh: off', function () { S.frameAuto = !S.frameAuto; render(true); })));
@@ -418,8 +419,8 @@
   function sendTap() {
     var t = S.tap; if (!t) return;
     api('POST', '/api/tap', { x: t.x, y: t.y }).then(function (r) {
-      S.tap = null;
-      if (r.ok && r.data) toast((r.data.ok ? 'Tapped: ' : 'Refused: ') + (r.data.message || ''));
+      if (S.tap === t) S.tap = null;
+      if (r.ok && r.data) toast(r.data.message || (r.data.ok ? 'Tapped.' : 'Refused.'));
       else toast((r.data && r.data.message) || (r.offline ? 'Not sent: the PC is unreachable.' : 'The tap failed.'));
       render(true);
       setTimeout(function () { loadFrame(true); }, 1200);
@@ -477,6 +478,49 @@
     });
   }
 
+  /* ---------- Anvil Aide closed on the PC ---------- */
+  // The phone helper answers while the app is closed. Nothing starts by itself: the two buttons start the app, with or without the game.
+  function viewStandby() {
+    var out = h('div'), busy = S.startAt > 0;
+    add(out, h('h1', { text: 'Anvil Aide is closed' }));
+    if (!S.paired) { add(out, card(h('p', { class: 'muted', text: 'Anvil Aide is not running on your PC, and this phone is not paired at this address. Open Anvil Aide on the PC, then pair this phone with a PIN.' }))); return out; }
+    add(out, card(
+      h('p', { class: 'muted', text: 'Anvil Aide is not running on your PC. Nothing starts until you press a button.' }),
+      h('div', { class: 'stack' },
+        btn('Start Anvil Aide and the game', function () { startApp(true); }, 'primary', { disabled: busy }),
+        btn('Start Anvil Aide only', function () { startApp(false); }, '', { disabled: busy })),
+      h('p', { class: 'muted', text: 'Opening the game on the PC can sign it out on your phone. Anvil Aide only: it can still open the game later if your round settings say so.' }),
+      S.startMsg ? h('p', { class: S.startBad ? 'bad' : '', role: 'alert', text: S.startMsg }) : null));
+    return out;
+  }
+  function startApp(game) {
+    if (S.startAt) return;
+    S.startAt = Date.now(); S.startBad = false; S.startMsg = 'Asking the PC...'; render(true);
+    api('POST', '/api/standby/start', { game: game }).then(function (r) {
+      if (r.ok && r.data && r.data.ok) S.startMsg = r.data.message || 'Starting...';
+      else { S.startAt = 0; S.startBad = true; S.startMsg = r.offline ? 'Could not reach the PC.' : ((r.data && r.data.message) || 'Could not start Anvil Aide.'); }
+      render(true); loop();
+    });
+  }
+  function enterStandby() {
+    S.standby = true; S.status = null; S.tap = null; S.startAt = 0; S.startMsg = ''; S.startBad = false;
+    render(true);
+  }
+  // Asks who holds the phone port. When the real app answers, the usual page comes back.
+  function pollStandby() {
+    return api('GET', '/api/session').then(function (r) {
+      var closed = r.offline || (r.data && (r.data.standby || r.data.error === 'standby-unpaired'));
+      if (!closed && (r.ok || r.status === 401)) {
+        S.standby = false; S.startAt = 0; S.startMsg = '';
+        if (r.ok && r.data && r.data.paired) { S.paired = true; S.skew = r.data.serverNowMs - Date.now(); render(true); return pollStatus(); }
+        if (S.paired || S.token) lostAuth('Your pairing expired or was revoked. Pair again with a new PIN.'); else render(true);
+        return;
+      }
+      if (S.startAt && Date.now() - S.startAt > 120000) { S.startAt = 0; S.startBad = true; S.startMsg = 'Anvil Aide did not answer within 2 minutes. Check the PC.'; render(true); }
+      else updateChrome();
+    });
+  }
+
   /* ---------- rendering ---------- */
   var PAGES = { status: viewStatus, controls: viewControls, pvp: viewPvp, screen: viewScreen, more: viewMore, gear: viewGear, stats: viewStats, clan: viewClan, log: viewLog, devices: viewDevices };
   function withBack(node, tab) {
@@ -487,6 +531,7 @@
     updateChrome();
     var root = $('view');
     if (!S.checked) { clear(root); root.appendChild(h('p', { class: 'muted', text: 'Connecting...' })); return; }
+    if (S.standby) { clear(root); root.appendChild(viewStandby()); return; }
     if (!S.paired) { var keep = document.activeElement && document.activeElement.id === 'pin' ? $('pin').value : ''; clear(root); root.appendChild(viewPair()); if (keep) $('pin').value = keep; return; }
     var active = document.activeElement;
     if (!force && active && root.contains(active) && (active.tagName === 'SELECT' || active.tagName === 'INPUT')) return;
@@ -510,13 +555,14 @@
         var before = JSON.stringify(sigStatus(S.status));
         S.status = r.data; S.skew = r.data.serverNowMs - Date.now(); S.lastOk = Date.now();
         if (before !== JSON.stringify(sigStatus(S.status)) || S.tab === 'status') render(false); else updateChrome();
-      } else if (r.status >= 500) { S.toast = 'Anvil Aide had an internal error. Retrying...'; updateChrome(); }
+      } else if (r.status === 503 && r.data && r.data.error === 'standby') enterStandby();
+      else if (r.status >= 500) { S.toast = 'Anvil Aide had an internal error. Retrying...'; updateChrome(); }
       else updateChrome();
     });
   }
   function sigStatus(s) { if (!s) return null; var c = {}; Object.keys(s).forEach(function (k) { if (k !== 'serverNowMs' && k !== 'frameMs') c[k] = s[k]; }); return c; }
   function pollTab() {
-    if (!S.paired) return;
+    if (!S.paired || S.standby) return;
     var t = S.tab, path = { pvp: '/api/pvp', gear: '/api/gear', stats: '/api/stats', clan: '/api/clan', devices: '/api/devices' }[t];
     if (t === 'log') {
       api('GET', '/api/log?since=' + S.logLast).then(function (r) {
@@ -537,26 +583,27 @@
   }
   function loop() {
     clearTimeout(timer);
-    if (!S.paired) return;
+    if (!S.paired && !S.standby) return;
     if (document.hidden) { timer = setTimeout(loop, 3000); return; }
     if (inflight) { timer = setTimeout(loop, 1000); return; }
     inflight = true;
-    pollStatus().then(function () { pollTab(); }).then(function () { inflight = false; }, function () { inflight = false; });
-    timer = setTimeout(loop, S.offline ? 8000 : (S.tab === 'pvp' || S.tab === 'clan' ? 5000 : 3000));
+    (S.standby ? pollStandby() : pollStatus()).then(function () { pollTab(); }).then(function () { inflight = false; }, function () { inflight = false; });
+    timer = setTimeout(loop, S.standby ? 2500 : S.offline ? 8000 : (S.tab === 'pvp' || S.tab === 'clan' ? 5000 : 3000));
   }
-  function startPolling() { clearInterval(frameTimer); loop(); frameTimer = setInterval(function () { if (S.tab === 'screen' && S.frameAuto && !document.hidden) loadFrame(false); }, 4000); }
+  function startPolling() { clearInterval(frameTimer); loop(); frameTimer = setInterval(function () { if (S.tab === 'screen' && !S.standby && S.frameAuto && !document.hidden) loadFrame(false); }, 4000); }
 
   /* ---------- start ---------- */
   function start() {
     S.token = store('aa_token');
     Array.prototype.forEach.call($('tabs').querySelectorAll('button'), function (b) { b.addEventListener('click', function () { show(b.getAttribute('data-tab')); }); });
-    document.addEventListener('visibilitychange', function () { if (!document.hidden && S.paired) loop(); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && (S.paired || S.standby)) loop(); });
     setInterval(tickCountdowns, 1000);
     setInterval(function () { if (S.offline) updateChrome(); }, 5000);
     render(true);
     api('GET', '/api/session').then(function (r) {
       S.checked = true;
-      if (r.ok && r.data && r.data.paired) { S.paired = true; S.skew = r.data.serverNowMs - Date.now(); startPolling(); }
+      if (r.status === 401 && r.data && r.data.error === 'standby-unpaired') { S.standby = true; startPolling(); }
+      else if (r.ok && r.data && r.data.paired) { S.paired = true; S.standby = r.data.standby === true; S.skew = r.data.serverNowMs - Date.now(); startPolling(); }
       else if (r.offline) { S.paired = !!S.token; S.offline = true; if (S.paired) startPolling(); }
       else { S.paired = false; if (S.token && r.status === 401) S.authMsg = 'Your pairing expired or was revoked. Pair again with a new PIN.'; S.token = null; store('aa_token', null); }
       render(true);

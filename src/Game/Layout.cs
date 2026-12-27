@@ -1,3 +1,4 @@
+using System;
 using AnvilAide.Vision;
 
 namespace AnvilAide.Game
@@ -95,6 +96,20 @@ namespace AnvilAide.Game
         public static readonly Rect PetSlotRight = new Rect(531, 1380, 125, 150);
         public static readonly Rect PetLabelLeft = new Rect(330, 1500, 165, 60);
         public static readonly Rect PetLabelRight = new Rect(511, 1500, 165, 60);
+        /// <summary>
+        /// The egg slots sit in one row centred on x 502.5, 181 px apart (0.6.19, live 2026-12-07 research\live-w49\eggs3): two slots at 412 and 593, three at
+        /// 322, 503 and 684 once the third is unlocked; Slot +1 sits one pitch right of the last slot. Over each slot hangs a lamp whose dark shade crosses
+        /// y 1300 about 25 px left and right of the slot's centre, whatever the slot shows: that is how the layout is told.
+        /// </summary>
+        public const int PetSlotPitch = 181, PetLampY = 1300;
+        public const double PetSlotRowCentre = 502.5;
+        /// <summary>The egg slot layouts AA knows (measured live); any other count is read as "unknown" and nothing on the row is tapped.</summary>
+        public static readonly int[] PetSlotCounts = { 2, 3 };
+        public static int PetSlotCentreX(int index, int count) { return (int)Math.Round(PetSlotRowCentre + (index - (count - 1) / 2.0) * PetSlotPitch); }
+        /// <summary>The label under a slot ("Empty", "Ready!", "2h 20m"): 165 x 60 centred under the slot; the two-slot rects are <see cref="PetLabelLeft"/> and <see cref="PetLabelRight"/>.</summary>
+        public static Rect PetSlotLabel(int index, int count) { return new Rect(PetSlotCentreX(index, count) - 82, 1500, 165, 60); }
+        /// <summary>"Slot +1 / 400 gems" with three slots (grey button x 810..918, y 1402..1494, its title above): FORBIDDEN.</summary>
+        public static readonly Rect PetSlotPlus3 = new Rect(780, 1370, 180, 150);
         // ---- the pet grid on the Pets page (live 2026-11-19, research\live-w19): five columns of 106 px tiles, a 165 px pitch, scrolling between y 165 and 897
         /// <summary>Left edge of each column's tiles.</summary>
         public static readonly int[] PetColumnX = { 157, 322, 486, 651, 816 };
@@ -168,8 +183,11 @@ namespace AnvilAide.Game
 
         // ---- the mount merge picker (0.6.9; live 2026-12-02 clutch 16..24, 2026-12-02 clutch3): the pet picker's panel, header, Upgrade, grid and margin, with
         // two horseshoes instead of the four paws and narrower columns (106 px tiles on a 144 px pitch, rows 180 px apart).
-        /// <summary>The two quick-select horseshoes (all Common, all Rare: NEVER pressed): grey (186) at x 496 and blue (28,175,255) at x 582, y ~712.</summary>
-        public static readonly Rect MountMergeHorseshoes = new Rect(440, 665, 200, 95);
+        /// <summary>The row of quick-select horseshoes, one per quality owned (each picks every free mount of its quality): 86 px apart, centred on x 539, y ~712.</summary>
+        public static readonly Rect MountMergeHorseshoes = new Rect(360, 665, 360, 95);
+        /// <summary>The horseshoes' centres for 2 and 3 qualities. Two were seen live (496 grey, 582 blue); three too (453 grey, 539 blue, 625 green, 2026-12-23;
+        /// the same pitch and middle). Four would look like the pet picker, so that screen is not taken for the mount one.</summary>
+        public static readonly int[][] MountMergeShoeX = { new[] { 496, 582 }, new[] { 453, 539, 625 } };
         /// <summary>The mount grid's visible part: the pet picker's, but it is cut at y ~1628 (a lower row shows only its top there; live clutch 22).</summary>
         public static readonly Rect MountMergeGrid = new Rect(185, 815, 710, 810);
         /// <summary>The five tile columns' centres of the mount merge grid.</summary>

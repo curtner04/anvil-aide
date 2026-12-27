@@ -24,6 +24,7 @@ namespace AnvilAide.App
      <Border x:Name="PhonePill" Grid.Column="1" CornerRadius="11" Padding="10,2"><TextBlock x:Name="PhoneState" FontSize="12" FontWeight="SemiBold"/></Border>
     </Grid>
     <TextBlock Style="{DynamicResource MutedText}" Margin="0,8,0,0" Text="Phone access is off until you turn it on. When on, Anvil Aide serves a small web page on your home network that shows the same status and buttons as this window. You pair each phone once with a PIN."/>
+    <CheckBox x:Name="PhoneStartsApp" Style="{DynamicResource Switch}" Margin="0,12,0,0" Content="Let my phone start Anvil Aide when it's closed" ToolTip="A small helper starts with Windows and waits while Anvil Aide is closed. The phone page then has buttons to start Anvil Aide, with or without the game. Nothing starts until you press one."/>
     <TextBlock x:Name="PhoneError" Foreground="{DynamicResource Bad}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
     <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
      <TextBlock Text="Port" VerticalAlignment="Center" Style="{DynamicResource MutedText}" Margin="0,0,10,0"/>
@@ -53,7 +54,7 @@ namespace AnvilAide.App
       <TextBlock x:Name="PinInfo" Style="{DynamicResource MutedText}" FontSize="12"/>
      </StackPanel>
     </Grid>
-    <TextBlock x:Name="PairSteps" Style="{DynamicResource MutedText}" Margin="0,10,0,6" Text="On your phone, open one of these addresses and type the PIN. A PIN works once and expires after 5 minutes."/>
+    <TextBlock x:Name="PairSteps" Style="{DynamicResource MutedText}" Margin="0,10,0,6" Text="On your phone, open the first address and type the PIN. A Tailscale address needs Tailscale switched on on the phone. Each address pairs separately, so keep using the same one. A PIN works once and expires after 5 minutes."/>
     <StackPanel x:Name="UrlList"/>
    </StackPanel>
   </Border>
@@ -86,6 +87,9 @@ namespace AnvilAide.App
             RoutedEventHandler phoneChanged = (s, e) => { if (!loading) SetEnabled(Get<CheckBox>("PhoneEnabled").IsChecked == true); };
             Get<CheckBox>("PhoneEnabled").Checked += phoneChanged;
             Get<CheckBox>("PhoneEnabled").Unchecked += phoneChanged;
+            RoutedEventHandler startsChanged = (s, e) => { if (!loading) SetStartsApp(Get<CheckBox>("PhoneStartsApp").IsChecked == true); };
+            Get<CheckBox>("PhoneStartsApp").Checked += startsChanged;
+            Get<CheckBox>("PhoneStartsApp").Unchecked += startsChanged;
             Get<Button>("ApplyPort").Click += (s, e) => SavePort();
             Get<Button>("CreatePin").Click += (s, e) => MakePin();
             Get<Button>("RevokeAll").Click += (s, e) =>
@@ -98,7 +102,7 @@ namespace AnvilAide.App
         }
 
         public override string Title { get { return "Phone"; } }
-        public override string[] RequiredNames { get { return new[] { "PhoneEnabled", "PhoneState", "PortBox", "CreatePin", "PinDigits", "UrlList", "DeviceHost", "RevokeAll" }; } }
+        public override string[] RequiredNames { get { return new[] { "PhoneEnabled", "PhoneStartsApp", "PhoneState", "PortBox", "CreatePin", "PinDigits", "UrlList", "DeviceHost", "RevokeAll" }; } }
 
         bool lastRunning;
 
@@ -112,6 +116,7 @@ namespace AnvilAide.App
                 RemoteOptions o = Options();
                 o.Enabled = on;
                 o.Save();
+                if (!Ctx.IsDemo) Standby.SyncStartup(o);
                 if (on)
                 {
                     if (!remote.IsRunning) remote.SetPort(o.Port);   // a port saved while access was off applies now
@@ -132,6 +137,24 @@ namespace AnvilAide.App
             catch (Exception ex)
             {
                 Log.Error("Phone access toggle failed", ex);
+                Ctx.SetStatus(ex.Message, true);
+            }
+            Reload();
+        }
+
+        void SetStartsApp(bool on)
+        {
+            try
+            {
+                RemoteOptions o = Options();
+                o.PhoneStartsApp = on;
+                o.Save();
+                if (!Ctx.IsDemo) Standby.SyncStartup(o);
+                Ctx.SetStatus(on ? "Your phone can start Anvil Aide when it is closed." : "Your phone can no longer start Anvil Aide.");
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Saving the phone start switch failed", ex);
                 Ctx.SetStatus(ex.Message, true);
             }
             Reload();
@@ -209,7 +232,11 @@ namespace AnvilAide.App
             RemoteService remote = Ctx.Host.Remote;
             RemoteOptions o = Options();
             loading = true;
-            try { Get<CheckBox>("PhoneEnabled").IsChecked = remote.IsRunning || o.Enabled; }
+            try
+            {
+                Get<CheckBox>("PhoneEnabled").IsChecked = remote.IsRunning || o.Enabled;
+                Get<CheckBox>("PhoneStartsApp").IsChecked = o.PhoneStartsApp;
+            }
             finally { loading = false; }
             var box = Get<TextBox>("PortBox");
             if (!box.IsKeyboardFocused) box.Text = (remote.IsRunning ? remote.Port : o.Port).ToString(CultureInfo.InvariantCulture);
@@ -242,8 +269,8 @@ namespace AnvilAide.App
         void RebuildUrls(RemoteService remote)
         {
             var list = Get<StackPanel>("UrlList");
-            List<string> urls = remote.IsRunning ? remote.LanUrls() : new List<string>();
-            string sig = string.Join("|", urls);
+            List<PhoneUrl> urls = remote.IsRunning ? remote.LanUrls() : new List<PhoneUrl>();
+            string sig = string.Join("|", urls.Select(x => x.Url));
             if ((string)list.Tag == sig) return;
             list.Tag = sig;
             list.Children.Clear();
@@ -252,18 +279,19 @@ namespace AnvilAide.App
                 list.Children.Add(Ui.Text(remote.IsRunning ? "No network address was found. Connect this PC to your Wi-Fi or Ethernet." : "Addresses appear here once phone access is on.", "Muted", false, 12.5, true));
                 return;
             }
-            foreach (string url in urls)
+            foreach (PhoneUrl url in urls)
             {
-                string u = url;
+                string u = url.Url;
+                if (url.Note.Length > 0) list.Children.Add(Ui.Text(url.Note, "Muted", false, 12, true));
                 var row = new Grid { Margin = new Thickness(0, 0, 0, 6) };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 var box = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 6, 10, 6) };
                 Ui.Ref(box, Border.BackgroundProperty, "Card2");
-                var t = Ui.Text(url, "Text", true, 14);
+                var t = Ui.Text(u, "Text", true, 14);
                 t.FontFamily = new System.Windows.Media.FontFamily("Consolas");
                 box.Child = t;
-                var copy = Ui.Button("Copy", () => { Ui.CopyText(u); Ctx.SetStatus("Copied " + u); }, "Small");
+                var copy = Ui.Button("Copy", () => { if (Ui.CopyText(u)) Ctx.SetStatus("Copied " + u); else Ctx.SetStatus("Clipboard busy. Try Copy again.", true); }, "Small");
                 copy.Margin = new Thickness(8, 0, 0, 0);
                 Grid.SetColumn(copy, 1);
                 row.Children.Add(box); row.Children.Add(copy);

@@ -27,8 +27,14 @@ public static partial class Tests
             "Only Win32WindowOps.cs posts window messages; nothing moves the real mouse or sends keystrokes");
         Equal("Win32WindowOps.cs", string.Join(",", filesWith(@"taskkill\.exe|\.Kill\(\)|CloseMainWindow\(")).Replace("AdbClient.cs,", "").Replace("Touches.cs,", ""),
             "Only Win32WindowOps.cs closes or kills a BlueStacks process (AdbClient only kills its own adb child on a timeout; Teach's Touches.cs only its own adb getevent child)");
-        Equal("AdbClient.cs,BlueStacksInstance.cs,Win32WindowOps.cs", string.Join(",", filesWith(@"Process\.Start\(")),
-            "Only AdbClient, BlueStacksInstance and Win32WindowOps start processes (adb, the chosen player, taskkill)");
+        Equal("AdbClient.cs,BlueStacksInstance.cs,Standby.cs,Win32WindowOps.cs", string.Join(",", filesWith(@"Process\.Start\(")),
+            "Only AdbClient, BlueStacksInstance, Standby and Win32WindowOps start processes (adb, the chosen player, Anvil Aide itself, taskkill)");
+        // the phone helper may start only this app's own exe, and never reaches the game or the device
+        string standby = files["Standby.cs"];
+        Equal(2, Regex.Matches(standby, @"Process\.Start\(").Count, "Standby starts a process in two places");
+        Check(standby.Contains("string exe = ExePath;") && standby.Contains("Process.Start(new ProcessStartInfo(exe, arguments)") && standby.Contains("Process.Start(new ProcessStartInfo(ExePath, Flag)") && standby.Contains("ExePath { get { return Process.GetCurrentProcess().MainModule.FileName; } }"),
+            "Standby starts only Anvil Aide's own exe");
+        Check(!Regex.IsMatch(standby, @"BlueStacks|Adb|SafeInput|EngineFactory|AnvilAide\.(Device|Engine|Game)"), "Standby never touches BlueStacks, adb or the game");
         Equal("BlueStacksInstance.cs,Program.cs", string.Join(",", filesWith(@"Process\.GetProcesses|Process\.GetProcessById")).Replace("Win32WindowOps.cs,", "").Replace(",Win32WindowOps.cs", ""),
             "Only BlueStacksInstance (title-matched players), Win32WindowOps (re-checks the same pid and start time) and Program (its own name) look at other processes");
         Check(!files["AdbClient.cs"].Contains("\"shell\"") && files["AdbDevice.cs"].Contains("\"shell\""), "Only AdbDevice builds adb shell calls");

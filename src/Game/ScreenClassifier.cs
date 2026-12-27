@@ -74,7 +74,7 @@ namespace AnvilAide.Game
             Classification c = PetReveal(f);
             if (c != null) return c;
             if (PetMergeShown(f)) return Yes(ScreenId.PetMerge, 0.93, "white panel on black with the grey header card and the four rarity paws of the pet merge picker");
-            if (MountMergeShown(f)) return Yes(ScreenId.MountMerge, 0.93, "white panel on black with the grey header card and the two horseshoes of the mount merge picker");
+            if (MountMergeShown(f)) return Yes(ScreenId.MountMerge, 0.93, "white panel on black with the grey header card and the horseshoes of the mount merge picker");
             switch (f.Dimming)
             {
                 case Dimming.Bright: return Bright(f);
@@ -575,7 +575,7 @@ namespace AnvilAide.Game
 
         /// <summary>
         /// The mount merge picker (0.6.9; live research\live-w49\clutch 16..24, clutch3): the pet picker's black backdrop, white margin and grey header, with
-        /// a grey (186, or 220 while on) horseshoe at x 496 and a blue (28,175,255) one at x 582, and nothing at x 410 and 668 where the pet picker has its grey and yellow paws.
+        /// a row of two or three quick-select horseshoes (<see cref="Readers.MountShoes"/>) and nothing where the pet picker has its outer paws.
         /// </summary>
         public static bool MountMergeShown(FrameFacts f)
         {
@@ -583,10 +583,7 @@ namespace AnvilAide.Game
             bool backdrop = f.Has(new Rect(20, 300, 100, 1300), Px.NearBlack, 0.97) && f.Has(new Rect(960, 300, 100, 1300), Px.NearBlack, 0.97);
             bool margin = f.Has(Layout.PetMergeMargin, Px.BrightWhite, 0.97);
             bool header = f.Has(Layout.PetMergeHeader, (r, g, b) => Near(r, 183, 8) && Near(g, 183, 8) && Near(b, 183, 8), 0.85);
-            // the grey horseshoe is 186, or 220 while its quick-select is on (23)
-            bool shoes = f.Has(PawAt(496), (r, g, b) => r >= 178 && r <= 228 && Math.Abs(r - g) <= 6 && Math.Abs(g - b) <= 6, 0.25)
-                && f.Has(PawAt(582), (r, g, b) => b > 220 && r < 60 && g > 140 && g < 200, 0.25)
-                && f.Has(PawAt(410), Px.BrightWhite, 0.9) && f.Has(PawAt(668), Px.BrightWhite, 0.9);
+            bool shoes = Readers.MountShoes(f.Frame).Count >= 2;
             return backdrop && margin && header && shoes;
         }
 

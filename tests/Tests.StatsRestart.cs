@@ -27,8 +27,20 @@ public static partial class Tests
             TaskOutcome o = g.Task.Run(g.Env.Ctx);
             Check(g.Env.Input.Intended.Count == 0 && o.LeftForUser != null && o.LeftForUser.Contains("older than") && o.LeftForStats && o.StopRound,
                 "A popup left because the own card is 8 hours old: nothing tapped, LeftForStats set ('" + o.LeftForUser + "', " + o.LeftForStats + ")");
+            g.Task.ItemReader = (f, x) => { var item = FgWorse(); item.Equipped.Level = 312; return item; };
             TaskOutcome again = g.Task.Run(g.Env.Ctx);
             Check(again.Summary.StartsWith("Still waiting for you", StringComparison.Ordinal) && again.LeftForStats, "...and still flagged when the same popup is met again (" + again.Summary + ")");
+        }
+
+        foreach (bool agrees in new[] { true, false })
+        {
+            FgGame g = FgNew(i => FgWorse(), 5000, s => s.Forge.HammersPerRun = 1);
+            int reads = 0;
+            g.Task.ItemReader = (f, x) => BattForgedInfo(226e3, ++reads == 1 ? -4 : reads == 2 || agrees ? 14.2 : 15);
+            TaskOutcome o = g.Task.Run(g.Env.Ctx);
+            Check(reads == 3 && (agrees ? o.LeftForUser == null && g.Env.Input.Intended.Any(t => t.Name == "ForgedItem.Sell")
+                : o.LeftForUser != null && !o.LeftForStats && !g.Env.Input.Intended.Any(t => t.Name.StartsWith("ForgedItem."))),
+                "Impossible roll requires two matching corrections, agree=" + agrees + ": " + o.Summary);
         }
 
         // the estimate an earlier Equip left
@@ -38,6 +50,17 @@ public static partial class Tests
             g.Env.Ctx.PopupOnly = true;
             TaskOutcome o = g.Task.Run(g.Env.Ctx);
             Check(o.LeftForUser != null && o.LeftForUser.Contains("estimate") && o.LeftForStats, "A popup left on the estimate an Equip left is flagged ('" + o.LeftForUser + "')");
+        }
+
+        // Aging cannot turn a genuine policy hold into a game restart on a later retry.
+        {
+            FgGame g = FgNew(i => BattForgedInfo(226e3, -4), 5000, null, null, new BattSim(BForged).Standard());
+            g.Env.Ctx.PopupOnly = true;
+            TaskOutcome first = g.Task.Run(g.Env.Ctx);
+            g.Env.Clock.Now = g.Env.Clock.Now.AddHours(8);
+            TaskOutcome next = g.Task.Run(g.Env.Ctx);
+            Check(first.LeftForUser != null && next.LeftForUser != null && !first.LeftForStats && !next.LeftForStats &&
+                g.Env.Input.Intended.Count == 0, "A persistent impossible roll remains a manual hold after the card ages");
         }
 
         // the name plate shows a power the card does not have
@@ -136,6 +159,7 @@ public static partial class Tests
             rig.Pump();
             Equal(1, SrRestarts(rig), "The popup left for a fresh card ends the round with one game restart [" + string.Join(", ", rig.Device.Inputs) + "]");
             Check(rig.Device.Taps().Count == 0, "...and nothing is tapped");
+            Check(!(host.GetStatus().Attention ?? "").Contains("Void Necklace"), "automatic recovery does not ask for manual intervention");
             Check(host.Scheduler.Peek("ownCard").NextDue <= rig.Clock.UtcNow.AddMinutes(1), "...and My stats is due at once (next " + host.Scheduler.Peek("ownCard").NextDue + ")");
             rig.Advance(TimeSpan.FromMinutes(3));
             rig.Pump();

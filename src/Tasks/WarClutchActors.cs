@@ -238,9 +238,9 @@ namespace AnvilAide.Tasks
             return null;
         }
 
-        string ScanProblem(TaskContext ctx) { return ScanProblem(Known(ctx), AutoLock(ctx), LockShare(ctx), TaskHelpers.Now(ctx), Noun); }
+        protected string ScanProblem(TaskContext ctx) { return ScanProblem(Known(ctx), AutoLock(ctx), LockShare(ctx), TaskHelpers.Now(ctx), Noun); }
 
-        public int Stock(TaskContext ctx, out string note)
+        public virtual int Stock(TaskContext ctx, out string note)
         {
             string why = ScanProblem(ctx);
             if (why != null) { note = Noun + " merges not counted: " + why; return -1; }
@@ -259,7 +259,7 @@ namespace AnvilAide.Tasks
             return n;
         }
 
-        public int Do(TaskContext ctx, int count, out string note)
+        public virtual int Do(TaskContext ctx, int count, out string note)
         {
             note = null;
             int done = 0;
@@ -313,7 +313,7 @@ namespace AnvilAide.Tasks
         }
 
         /// <summary>From anywhere to the equipped item's merge picker. Null when it is shown; else why not.</summary>
-        string OpenPicker(TaskContext ctx)
+        protected string OpenPicker(TaskContext ctx)
         {
             NavResult nav = TaskHelpers.GoTo(ctx, Task, ListScreen);
             if (!nav.Arrived) return "the " + Plural + " list could not be reached (" + nav.Why + ")";
@@ -342,10 +342,11 @@ namespace AnvilAide.Tasks
         }
 
         /// <summary>Drags the picker's grid until it no longer moves (the end, where the Common items are). Null at the end; else why not.</summary>
-        string ToEnd(TaskContext ctx, out Frame end)
+        protected string ToEnd(TaskContext ctx, out Frame end, Action<Frame> page = null)
         {
             end = null;
             Frame prev = TaskHelpers.WaitStable(ctx, 1500, 250);
+            if (page != null) page(prev);
             for (int i = 0; i < MaxEndDrags; i++)
             {
                 if (!ctx.Continue) return "stopped on request";
@@ -354,6 +355,7 @@ namespace AnvilAide.Tasks
                 if (!drag.Sent) return "dry run";
                 TaskHelpers.Pause(ctx, 700);
                 Frame cur = TaskHelpers.WaitStable(ctx, 2500, 250);
+                if (page != null) page(cur);
                 if (Readers.MergeGridChange(prev, cur) < Still) { end = cur; return null; }
                 prev = cur;
             }
@@ -390,8 +392,11 @@ namespace AnvilAide.Tasks
     /// <summary>
     /// Mount merges for the war clutch (0.6.9, the owner 2026-12-02: "Are the mounts and skill upgrades going to be added for the clutch win?"): the pet merge on
     /// the Mounts popup. The first mount of the list must be the equipped one (its popup's red Remove; else nothing is opened further), its Upgrade opens the
-    /// mount merge picker (research\live-w49\clutch 16..24), and one free Common mount is merged into it a press. Guard "mount-merge", on only with the War
-    /// clutch, the Mounts card's merge choice and Auto lock.
+    /// mount merge picker (research\live-w49\clutch 16..24). Guard "mount-merge", on only with the War clutch, the Mounts card's merge choice and Auto lock.
+    /// Since the owner's 2026-12-23 "it can scrap any of them regardless of quality", once a lock scan ran: a press merges every free mount of one quality, picked
+    /// with its quick-select, lowest quality first. What was picked is checked before the merge (<see cref="PickProblem"/>), so nothing depends on the game
+    /// leaving locked mounts out (it does: live 2026-12-23, research\live-w52\mount-merge). The war scores every mount merged, not the press (the owner 2026-12-23:
+    /// "The war counts bull merge as points per mount merged"), so stock and result are mounts; a whole quality goes at once, also when fewer are needed.
     /// </summary>
     public sealed class MountMergeActor : MergeActor
     {
@@ -402,9 +407,10 @@ namespace AnvilAide.Tasks
         protected override ScreenId InfoScreen { get { return ScreenId.MountInfo; } }
         protected override ScreenId MergeScreen { get { return ScreenId.MountMerge; } }
         protected override Target InfoUpgrade { get { return Catalog.MountInfo.Upgrade; } }
-        protected override Target MergeUpgrade { get { return Catalog.MountMerge.Upgrade; } }
+        // the one-at-a-time merge of the base class is not used for mounts: these two are never tapped
+        protected override Target MergeUpgrade { get { throw new NotSupportedException("mounts merge by quality"); } }
         protected override Corridor MergeGrid { get { return Catalog.MountMerge.Grid; } }
-        protected override Target Fodder(Rect tile) { return Catalog.MountMerge.Fodder(tile); }
+        protected override Target Fodder(Rect tile) { throw new NotSupportedException("mounts merge by quality"); }
         protected override List<Rect> FodderTiles(Frame f) { return Readers.MountMergeFodderTiles(f); }
         protected override TaskOutcome ListToTop(TaskContext ctx) { return MountTask.ToTop(ctx, Task); }
         protected override Frame ListUncovered(TaskContext ctx) { return MountTask.Uncovered(ctx); }
@@ -413,6 +419,109 @@ namespace AnvilAide.Tasks
         protected override PetInventory Known(TaskContext ctx) { return ctx.Knowledge.Mounts; }
         protected override bool AutoLock(TaskContext ctx) { return ctx.Settings.Mounts != null && ctx.Settings.Mounts.AutoLock; }
         protected override double LockShare(TaskContext ctx) { return ctx.Settings.Mounts == null ? 0 : ctx.Settings.Mounts.LockTopPercent; }
+
+        static bool Is(PetCard m, string quality) { return m != null && string.Equals(m.Rarity, quality, StringComparison.OrdinalIgnoreCase); }
+
+        /// <summary>The mounts of a quality the last scan saw unlocked and not equipped. An unread lock counts as locked.</summary>
+        public static int FreeInScan(PetInventory scan, string quality)
+        {
+            return scan == null || scan.Pets == null ? 0 : scan.Pets.Count(m => Is(m, quality) && !m.Equipped && m.Locked == false);
+        }
+
+        /// <summary>
+        /// Why the picked mounts may not be merged; null when they may. <paramref name="selected"/> is the header's count, <paramref name="pages"/> what every
+        /// page of the grid showed from top to end. More picks than the scan saw free means locked mounts were picked or new ones were never checked for a top roll.
+        /// </summary>
+        public static string PickProblem(PetInventory scan, string quality, int? selected, IList<MergeMarks> pages)
+        {
+            if (!selected.HasValue || selected.Value <= 0) return "the number of selected mounts could not be read";
+            int free = FreeInScan(scan, quality);
+            if (selected.Value > free) return selected.Value + " " + quality + " mounts were selected but the last scan saw " + free + " free: new or locked ones are among them, so mounts need a new scan";
+            if (pages == null) return null;
+            if (pages.Any(p => p.PickedLocked > 0)) return "a locked mount was selected";
+            if (pages.Sum(p => p.Picked) == 0) return "no selected mount was seen in the list";
+            if (scan.Pets.Any(m => m != null && !m.Equipped && m.Locked == true) && pages.Sum(p => p.Locked) == 0) return "the locked mounts were not seen in the list";
+            return null;
+        }
+
+        /// <summary>The free mounts in the scan of every quality that has a quick-select.</summary>
+        public override int Stock(TaskContext ctx, out string note)
+        {
+            string why = ScanProblem(ctx);
+            if (why != null) { note = "mount merges not counted: " + why; return -1; }
+            why = OpenPicker(ctx);
+            List<MountShoe> shoes = why == null ? Readers.MountShoes(TaskHelpers.WaitStable(ctx, 1500, 250)) : null;
+            TaskHelpers.GoTo(ctx, Task, ListScreen);
+            if (why == null && shoes.Count == 0) why = "the quality buttons were not seen";
+            if (why != null) { note = "mount merges not known: " + why; return -1; }
+            var have = shoes.Where(s => FreeInScan(Known(ctx), s.Quality) > 0).ToList();
+            note = have.Count == 0 ? "no free mount to merge" : "free mounts to merge: " + string.Join(", ", have.Select(s => FreeInScan(Known(ctx), s.Quality) + " " + s.Quality));
+            return have.Sum(s => FreeInScan(Known(ctx), s.Quality));
+        }
+
+        public override int Do(TaskContext ctx, int count, out string note)
+        {
+            note = null;
+            int done = 0;
+            var tried = new HashSet<string>();
+            var skipped = new List<string>();
+            while (done < count)
+            {
+                if (!ctx.Continue) { skipped.Add("stopped on request"); break; }
+                string why = ScanProblem(ctx) ?? OpenPicker(ctx);   // opened anew for each quality: the list then starts at its top
+                if (why != null) { skipped.Add(why); break; }
+                MountShoe shoe = Readers.MountShoes(TaskHelpers.WaitStable(ctx, 1500, 250)).FirstOrDefault(s => !tried.Contains(s.Quality) && FreeInScan(Known(ctx), s.Quality) > 0);
+                if (shoe == null) { skipped.Add("no other quality has free mounts"); break; }
+                tried.Add(shoe.Quality);
+                bool stop;
+                int merged;
+                why = MergeQuality(ctx, shoe, out stop, out merged);
+                done += merged;
+                if (why == null) continue;
+                skipped.Add(shoe.Quality + ": " + why);
+                if (stop) { note = string.Join("; ", skipped); return done; }
+                TaskHelpers.GoTo(ctx, Task, ListScreen);   // closing the picker drops the picks
+            }
+            TaskHelpers.GoTo(ctx, Task, ListScreen);
+            if (skipped.Count > 0) note = string.Join("; ", skipped);
+            return done;
+        }
+
+        /// <summary>Picks a quality, checks the picks and merges them. Null when merged; <paramref name="stop"/> when nothing more may be tapped, <paramref name="merged"/> the mounts sent.</summary>
+        string MergeQuality(TaskContext ctx, MountShoe shoe, out bool stop, out int merged)
+        {
+            stop = false; merged = 0;
+            InputResult pick = ctx.Input.Tap(Catalog.MountMerge.QuickSelect(shoe), MergeScreen, Task);
+            if (!pick.Ok) return "its quick-select was refused (" + pick.Reason + ")";
+            if (!pick.Sent) return "dry run";
+            TaskHelpers.Pause(ctx, 500);
+            Frame picked = TaskHelpers.WaitStable(ctx, 2000, 250);
+            if (!Readers.MergeUpgradeBlue(picked)) { TaskHelpers.SaveDiagnostic(ctx, picked, Task, "mount-merge-pick"); return "nothing was selected"; }
+            int? n = Readers.MergeSelectedCount(picked, ctx.Ocr);
+            string why = PickProblem(Known(ctx), shoe.Quality, n, null);
+            var pages = new List<MergeMarks>();
+            if (why == null)
+            {
+                Frame end;
+                why = ToEnd(ctx, out end, p => pages.Add(Readers.MountMergeMarks(p))) ?? PickProblem(Known(ctx), shoe.Quality, n, pages);
+            }
+            if (why != null) { TaskHelpers.SaveDiagnostic(ctx, TaskHelpers.WaitStable(ctx, 1000, 250), Task, "mount-merge-check"); return why; }
+            if (!ctx.Continue) return "stopped on request";
+
+            InputResult merge = ctx.Input.Tap(Catalog.MountMerge.UpgradeWith(n.Value), MergeScreen, Task);
+            if (!merge.Ok) return "the merge's Upgrade was refused (" + merge.Reason + ")";
+            if (!merge.Sent) return "dry run";
+            merged = n.Value;
+            // those mounts are gone: a later count must not take new ones for them
+            Known(ctx).Pets.RemoveAll(m => Is(m, shoe.Quality) && !m.Equipped && m.Locked == false);
+            ctx.Info("War clutch: merged " + n.Value + " " + shoe.Quality + " mounts into the equipped one with one press.");
+            TaskHelpers.Pause(ctx, 600);
+            WaitResult after = TaskHelpers.WaitFor(ctx, 4, MergeScreen);
+            if (after.Matched) return null;
+            TaskHelpers.SaveDiagnostic(ctx, after.Frame, Task, "after-mount-merge");
+            stop = true;
+            return "after the merge's Upgrade the screen was not recognised (" + (after.Last == null ? "no frame" : after.Last.Why) + "); nothing more was tapped";
+        }
     }
 
     /// <summary>

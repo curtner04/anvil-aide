@@ -398,6 +398,7 @@ namespace AnvilAide.Engine
                 string message;
                 string error = BattleGear.MarkKept(knowledge, keptNew, clock.UtcNow, out message, settings.Automation.Goals);
                 if (error != null) return CommandResult.Fail(error);
+                if (string.Equals(knowledge.OwnCard?.Source, "hypothetical", StringComparison.OrdinalIgnoreCase)) { Interlocked.Exchange(ref manualGearRefresh, 1); Wake(); }
                 Log.Info("Command markGearKept: " + (keptNew ? "the new item" : "the old item") + ". " + message);
                 PublishSnapshot();
                 return CommandResult.Success(message);

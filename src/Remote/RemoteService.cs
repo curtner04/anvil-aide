@@ -172,26 +172,54 @@ namespace AnvilAide.Remote
         /// <summary>A new PIN for the desktop to show (valid 5 minutes, single use).</summary>
         public PinInfo CreatePin() { return Pairing.CreatePin(); }
 
-        /// <summary>Addresses a phone on the same Wi-Fi can open, for example http://192.168.1.20:8765/.</summary>
-        public List<string> LanUrls()
+        /// <summary>
+        /// Addresses a phone can open, best first: the Tailscale name and number (they work at home and away), then the home network.
+        /// Addresses of virtual adapters (WSL, Hyper-V, VPN tunnels) are left out, because a phone cannot reach them.
+        /// </summary>
+        public List<PhoneUrl> LanUrls()
         {
-            var urls = new List<string>();
+            var found = new List<NetAddress>();
             try
             {
                 foreach (var nic in NetworkInterface.GetAllNetworkInterfaces())
                 {
                     if (nic.OperationalStatus != OperationalStatus.Up || nic.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
-                    foreach (var ua in nic.GetIPProperties().UnicastAddresses)
-                    {
-                        if (ua.Address.AddressFamily != AddressFamily.InterNetwork) continue;
-                        byte[] b = ua.Address.GetAddressBytes();
-                        if (b[0] == 169 && b[1] == 254) continue;   // link-local
-                        urls.Add("http://" + ua.Address + ":" + (Port == 0 ? options.Port : Port) + "/");
-                    }
+                    var props = nic.GetIPProperties();
+                    bool gateway = props.GatewayAddresses.Any(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any));
+                    foreach (var ua in props.UnicastAddresses)
+                        if (ua.Address.AddressFamily == AddressFamily.InterNetwork)
+                            found.Add(new NetAddress { Adapter = nic.Name + " " + nic.Description, DnsSuffix = props.DnsSuffix, HasGateway = gateway, Address = ua.Address });
                 }
             }
-            catch (Exception) { }
-            return urls.Distinct().ToList();
+            catch (Exception ex) { Log.Warn("Could not list this PC's network addresses: " + ex.Message); }
+            return PhoneUrls(found, Environment.MachineName, Port == 0 ? options.Port : Port);
+        }
+
+        /// <summary>One IPv4 address of this PC, as <see cref="PhoneUrls"/> needs it.</summary>
+        public sealed class NetAddress
+        {
+            public string Adapter, DnsSuffix;
+            public bool HasGateway;
+            public IPAddress Address;
+        }
+
+        /// <summary>Picks and orders the addresses to show (see <see cref="LanUrls"/>). If nothing looks reachable, it shows them all.</summary>
+        public static List<PhoneUrl> PhoneUrls(IEnumerable<NetAddress> addresses, string machineName, int port)
+        {
+            var usable = addresses.Where(a => { byte[] b = a.Address.GetAddressBytes(); return !(b[0] == 169 && b[1] == 254); }).ToList();   // not link-local
+            Func<string, string> url = name => "http://" + name + ":" + port + "/";
+            var list = new List<PhoneUrl>();
+            var tailscale = usable.Where(a => (a.Adapter ?? "").IndexOf("Tailscale", StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            foreach (NetAddress a in tailscale)
+            {
+                string suffix = (a.DnsSuffix ?? "").Trim('.');
+                if (suffix.EndsWith(".ts.net", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(machineName))
+                    list.Add(new PhoneUrl(url(machineName.ToLowerInvariant() + "." + suffix), "Tailscale: works at home and away"));
+            }
+            foreach (NetAddress a in tailscale) list.Add(new PhoneUrl(url(a.Address.ToString()), list.Count == 0 ? "Tailscale: works at home and away" : "Tailscale, if the name above does not open"));
+            foreach (NetAddress a in usable.Where(x => x.HasGateway && !tailscale.Contains(x))) list.Add(new PhoneUrl(url(a.Address.ToString()), "Home network only"));
+            if (list.Count == 0) list.AddRange(usable.Select(a => new PhoneUrl(url(a.Address.ToString()), "")));
+            return list.GroupBy(u => u.Url).Select(g => g.First()).ToList();
         }
 
         /// <summary>The single request entry point: /api/ goes to the API, everything else is a static file of the web app.</summary>
@@ -199,10 +227,11 @@ namespace AnvilAide.Remote
         {
             string path = req.Path ?? "/";
             if (path == "/api" || path.StartsWith("/api/", StringComparison.Ordinal)) return api.Handle(req);
-            return Static(req);
+            return StaticFile(assets, req);
         }
 
-        HttpResponse Static(HttpRequest req)
+        /// <summary>A file of the phone app, with its caching and security headers. The standby helper serves the same files.</summary>
+        public static HttpResponse StaticFile(WebAssets assets, HttpRequest req)
         {
             if (req.Method == "OPTIONS") return HttpResponse.Empty(204).Header("Allow", "GET, HEAD, OPTIONS");
             if (req.Method != "GET" && req.Method != "HEAD") return HttpResponse.Text(405, "Method not allowed").Header("Allow", "GET, HEAD, OPTIONS");
@@ -223,5 +252,12 @@ namespace AnvilAide.Remote
             if (inm == a.ETag) return headers(HttpResponse.Empty(304));
             return headers(HttpResponse.Bytes(200, a.ContentType, a.Bytes));
         }
+    }
+
+    /// <summary>An address to open on the phone, with a short note on where it works.</summary>
+    public sealed class PhoneUrl
+    {
+        public readonly string Url, Note;
+        public PhoneUrl(string url, string note) { Url = url; Note = note; }
     }
 }

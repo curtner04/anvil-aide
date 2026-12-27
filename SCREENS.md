@@ -151,6 +151,10 @@ Eggshell balance "674" (160,70); gem balance (980,70) **FORBIDDEN**. Pet grid (1
 Equipped bar (y≈968). **Summon x1 / 100** (540,1130) paid with eggshells. Egg slots: left
 (412,1440) with label (412,1532), right (593,1440) with label (593,1532). Labels: timer "39m 9s",
 "Ready!" (green), "Empty" (white). **Slot +1 / 200 gems (700..850,1385..1510) FORBIDDEN.**
+Three slots (live 2026-12-07, research\live-w49\eggs3\p01-three-empty.png): slots at x 322, 503, 684 (labels y 1522..1546),
+181 px apart and centred on 502.5 like the two-slot row; **Slot +1 / 400 gems (grey 810..918,1402..1494) FORBIDDEN**; the old
+Slot +1 place now holds the third slot. The layout is told by the lamps over the slots: their dark shades cross y 1300 at
+x 297..346, 478..527, 660..708 (two slots: 388..436, 569..617).
 Egg cycle — verified live 2026-11-05 00:27 (captures 23..29f):
 1. Slot label shows a timer ("53s"), then green "Ready!" (24-pets-both-ready.png).
 2. Tap the slot → **ready-egg popup** (25-egg-ready-popup.png, panel 140..940,795..1405): title
@@ -254,7 +258,9 @@ the list (no egg cell from top to end) and records "No eggs"; the other slot's R
   +25,600). Score 215,286 vs 386,188.
 - **Mount merge picker** (`ScreenId.MountMerge`, the first capture's 16..24): the pet picker's black backdrop, white panel, margin, grey header
   (183) and header Upgrade (grey 163 / blue 0,93,255 at the same place), with two **horseshoes** (grey 186 at x 496, 220 while its quick-select is on;
-  blue 28,175,255 at x 582; FORBIDDEN) and nothing at x 410 / 668. Tiles 104 px on a 144 px pitch (columns x 252, 396, 540, 684, 828), rows 180 px
+  blue 28,175,255 at x 582) and nothing at x 410 / 668. Anvil Aide merges by these buttons, one quality at a time, under the `mount-merge` guard; the
+  grid tiles are **FORBIDDEN**. With three qualities (live 2026-12-23, research\live-w52\mount-merge) the buttons are 86 px apart: grey 453, blue 539,
+  green (Epic) 625. A quick-select leaves Locked mounts out, and selections add up. The task still checks the count and the Locked tiles itself. Tiles 104 px on a 144 px pitch (columns x 252, 396, 540, 684, 828), rows 180 px
   apart; the visible grid ends at y ~1628, where a lower row shows only its top (`Layout.MountMergeGrid`). Order (before any Common was locked): Rare, Locked Rare,
   Common; Common tiles are the pets' Common grey (224). The mount merge itself: see the 0.6.9 changelog entry.
 
@@ -465,6 +471,8 @@ the banner in the bottom bar (757,1810) and closes the page (`w5-clan-closed-hom
   (660,1668), **War** (900,1668). The selected tab is blue (0,93,255), the others near-black.
 - Missions tab: "Energy is replenished every day at 19:00" (3/3), mission cards with suggested power, rewards and blue
   **Rally** buttons (**never tap**), the gem balance top right (**FORBIDDEN**), sub-tabs Missions / Rallies.
+  Live 2026-12-25 (`research\live-w52\missions`): a finished mission's card opens with "Success!" and a blue **Collect Rewards** (face about
+  758..932 x 674..755; it moves with the card), and Rally is grey meanwhile. Only a person's tap from the phone may press it (0.6.27).
 
 **Screens:** `ClanMembers` = the clan page with Members selected; `ClanOtherTab` = any other tab selected (the nav X in the
 clan slot, the page's grey band and exactly one selected tab; anything dimmed stays Unknown). FORBIDDEN on both: everything

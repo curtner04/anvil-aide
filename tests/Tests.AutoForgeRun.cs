@@ -204,6 +204,18 @@ public static partial class Tests
         IOcr ocr = GameOcr();
         if (ocr == null) { Check(true, "No OCR engine: the Auto Forge run tests are skipped"); return; }
 
+        foreach (string owner in new[] { "forge", "forgeUpgrade" })
+        {
+            var clock = new TestClock();
+            var game = new AutoGame(clock);
+            ForgeTask task;
+            BattEnv env = AutoEnv(AutoSim(game), game, out task, null, clock);
+            var result = task.AutoRun.Execute(env.Ctx, new AutoForgeSpec { Owner = owner }, task,
+                new ForgeTask.RunState { EquippedAny = true, Owner = owner });
+            Check(result.WaitForCard && result.NotStarted && game.Starts == 0 && !env.Names.Any(),
+                owner + " waits for stats after a pre-run stack Equip without starting a batch");
+        }
+
         // ---- the run starts, is watched and is stopped by the verified icon; the popup's own settings are never tapped
         {
             var clock = new TestClock();
@@ -504,6 +516,15 @@ public static partial class Tests
         IOcr ocr = GameOcr();
         if (ocr == null) { Check(true, "No OCR engine: the forge-for-crowns tests are skipped"); return; }
         string[] full = { "Home.ForgeLevel", "Close", "Home.AutoForge", "AutoForge.Start", "Home.AutoForgeStop", "Home.ForgeLevel", "ForgeUpgrade.TierUp", "ForgeUpgrade.StartUpgrade", "Close" };
+
+        {
+            AutoGame game;
+            ForgeWorld w = UpgradeAutoWorld(out game, g => "tier2", tweak: s => { s.ForgeUpgrade.KeepCrowns = 400000; s.OwnCard.Enabled = true; });
+            w.Env.Ctx.Knowledge.OwnCard.Source = "hypothetical";
+            TaskOutcome o = UpgradeAutoTask(game).Run(w.Env.Ctx);
+            Check(o.WaitForCard && o.LeftForUser == null && game.Starts == 0 && Join(ForgeTaps(w)) == "Home.ForgeLevel > Close",
+                "Upgrade waits on Home for real stats before spending hammers (" + o.Summary + ")");
+        }
 
         // ---- the last Tier Up block costs 30k, 395k crowns are not enough with 400k kept: forge until 431k, buy it, start the upgrade, stop forging
         {

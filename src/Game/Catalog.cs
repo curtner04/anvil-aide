@@ -273,8 +273,36 @@ namespace AnvilAide.Game
                 };
             }
 
-            public static readonly Target LeftSlot = new Target("Pets.LeftSlot", S(ScreenId.Pets), Around(412, 1440, 62, 70), SlotReady(Layout.PetLabelLeft), null, "Left egg slot: only when its label says Ready! or Empty.");
-            public static readonly Target RightSlot = new Target("Pets.RightSlot", S(ScreenId.Pets), Around(593, 1440, 62, 70), SlotReady(Layout.PetLabelRight), null, "Right egg slot: only when its label says Ready! or Empty.");
+            /// <summary>The slot row must show this many slots on the fresh frame (0.6.19): a slot of one layout is never tapped on the other.</summary>
+            static Func<FrameFacts, string> SlotLayout(int count)
+            {
+                return f =>
+                {
+                    int n = Readers.EggSlotCount(f.Frame);
+                    return n == count ? null : "the Pets tab shows " + (n == 0 ? "an egg slot row AA does not know" : n + " egg slots") + ", not " + count;
+                };
+            }
+
+            static Target MakeSlot(int index, int count)
+            {
+                string name = count == 2 ? (index == 0 ? "Pets.LeftSlot" : "Pets.RightSlot") : "Pets.Slot" + (index + 1) + "of" + count;
+                string label = PetsInfo.SlotName(index, count);
+                return new Target(name, S(ScreenId.Pets), Around(Layout.PetSlotCentreX(index, count), 1440, 62, 70),
+                    V.All(SlotLayout(count), SlotReady(Layout.PetSlotLabel(index, count))), null,
+                    char.ToUpperInvariant(label[0]) + label.Substring(1) + " egg slot of " + count + ": only when its label says Ready! or Empty.");
+            }
+
+            public static readonly Target LeftSlot = MakeSlot(0, 2);
+            public static readonly Target RightSlot = MakeSlot(1, 2);
+            public static readonly Target Slot1of3 = MakeSlot(0, 3), Slot2of3 = MakeSlot(1, 3), Slot3of3 = MakeSlot(2, 3);
+
+            /// <summary>The egg slot <paramref name="index"/> (0 = left) of a row of <paramref name="count"/> slots (2 or 3).</summary>
+            public static Target Slot(int index, int count)
+            {
+                if (count == 2) return index == 0 ? LeftSlot : RightSlot;
+                if (count == 3 && index >= 0 && index < 3) return index == 0 ? Slot1of3 : index == 1 ? Slot2of3 : Slot3of3;
+                throw new ArgumentOutOfRangeException("count", "no egg slot " + index + " of " + count);
+            }
 
             /// <summary>
             /// The slow drag that scrolls the pet grid: the white margin left of the tiles (x 60..140), where nothing is drawn. An upward drag of 330 px over
@@ -507,9 +535,8 @@ namespace AnvilAide.Game
 
         // ================================================================ the mount merge picker (0.6.9, the war clutch)
         /// <summary>
-        /// The merge picker of the equipped mount (<see cref="ScreenId.MountMerge"/>): the pet picker's rules. ONE free Common mount (never a Locked or the
-        /// Equipped one, never with the horseshoes) is picked and the header Upgrade pressed. Everything else is forbidden: the horseshoes, the header card
-        /// and the panel's edges.
+        /// The merge picker of the equipped mount (<see cref="ScreenId.MountMerge"/>). One quick-select horseshoe picks every free mount of a quality, the actor
+        /// checks what it picked, then the header Upgrade merges them. Everything else is forbidden: the tiles, the header card and the panel's edges.
         /// </summary>
         public static class MountMerge
         {
@@ -519,33 +546,48 @@ namespace AnvilAide.Game
             public static readonly Corridor Grid = new Corridor("MountMerge.Grid", S(ScreenId.MountMerge), Layout.PetMergeMargin, "Drag the white margin left of the mount merge grid to scroll it.", 600);
 
             /// <summary>
-            /// A free Common mount found by <see cref="Readers.MountMergeFodderTiles"/>: picking it spends nothing. Guard "mount-merge". Refused unless the fresh
-            /// frame is the picker with nothing picked yet (the header Upgrade grey) and a Common tile is drawn at this very place.
+            /// The quick-select of one quality: picks all its free mounts, spends nothing. Guard "mount-merge". Refused unless the fresh frame is the picker with
+            /// nothing picked yet (the header Upgrade grey) and that quality's horseshoe is at this very place.
             /// </summary>
-            public static Target Fodder(Rect tile)
+            public static Target QuickSelect(MountShoe shoe) { return Shoe(shoe, false); }
+
+            /// <summary>The same horseshoe again: drops the picks. Refused unless something is picked.</summary>
+            public static Target QuickClear(MountShoe shoe) { return Shoe(shoe, true); }
+
+            static Target Shoe(MountShoe shoe, bool clear)
             {
-                return new Target("MountMerge.Fodder@" + tile.CenterX + "," + tile.CenterY, S(ScreenId.MountMerge), Around(tile.CenterX, tile.CenterY, 25, 25), f =>
+                return new Target("MountMerge." + (clear ? "QuickClear" : "QuickSelect") + "@" + shoe.Quality, S(ScreenId.MountMerge), Around(shoe.X, 710, 14, 12), f =>
                 {
                     if (!ScreenClassifier.MountMergeShown(f)) return "the mount merge picker is not shown";
-                    if (!Readers.MergeUpgradeGrey(f.Frame)) return "a mount is picked already (the header Upgrade is not grey)";
-                    foreach (Rect t in Readers.MountMergeFodderTiles(f.Frame))
-                        if (Math.Abs(t.X - tile.X) <= 4 && Math.Abs(t.Y - tile.Y) <= 10) return null;
-                    return "no free Common mount at " + tile;
-                }, "mount-merge", "Picks one free Common mount as merge material.");
+                    if (Px.Count(f.Frame, new Rect(0, 0, 1080, 1920), Px.PinkGem) > SafeInput.GemPixelLimit) return "a pink gem mark is on the screen";
+                    if (!clear && !Readers.MergeUpgradeGrey(f.Frame)) return "a mount is picked already (the header Upgrade is not grey)";
+                    if (clear && !Readers.MergeUpgradeBlue(f.Frame)) return "nothing is picked (the header Upgrade is not blue)";
+                    foreach (MountShoe s in Readers.MountShoes(f.Frame))
+                        if (s.X == shoe.X && s.Quality == shoe.Quality) return null;
+                    return "no " + shoe.Quality + " quick-select at x " + shoe.X;
+                }, "mount-merge", clear ? "Drops the picked mounts." : "Picks every free " + shoe.Quality + " mount as merge material.");
             }
 
             /// <summary>
-            /// The header's Upgrade: merges the picked mount into the equipped mount. Guard "mount-merge". Refused unless the fresh frame is the picker, the button
-            /// is blue, the header reads exactly "1 Selected", and no pink gem mark is anywhere on the screen.
+            /// The header's Upgrade: merges the picked mounts into the equipped mount. Guard "mount-merge". Refused unless the fresh frame is the picker, the button
+            /// is blue, the header reads exactly "<paramref name="selected"/> Selected" (the number the actor checked), and no pink gem mark is on the screen.
             /// </summary>
-            public static readonly Target Upgrade = new Target("MountMerge.Upgrade", S(ScreenId.MountMerge), Around(Layout.PetMergeUpgrade.CenterX, Layout.PetMergeUpgrade.CenterY, 55, 22), f =>
+            public static Target UpgradeWith(int selected)
             {
-                if (!ScreenClassifier.MountMergeShown(f)) return "the mount merge picker is not shown";
-                if (Px.Count(f.Frame, new Rect(0, 0, 1080, 1920), Px.PinkGem) > SafeInput.GemPixelLimit) return "a pink gem mark is on the screen";
-                if (!Readers.MergeUpgradeBlue(f.Frame)) return "the header Upgrade is not blue (nothing is picked)";
-                if (f.Ocr == null) return "no text recognition available to read '1 Selected'";
-                return Readers.MergeOneSelected(f.Frame, f.Ocr) ? null : "the header does not read '1 Selected'";
-            }, "mount-merge", "Merges the one picked mount into the equipped mount.");
+                return new Target("MountMerge.Upgrade", S(ScreenId.MountMerge), UpgradeRect, f =>
+                {
+                    if (!ScreenClassifier.MountMergeShown(f)) return "the mount merge picker is not shown";
+                    if (Px.Count(f.Frame, new Rect(0, 0, 1080, 1920), Px.PinkGem) > SafeInput.GemPixelLimit) return "a pink gem mark is on the screen";
+                    if (!Readers.MergeUpgradeBlue(f.Frame)) return "the header Upgrade is not blue (nothing is picked)";
+                    if (f.Ocr == null) return "no text recognition available to read the number selected";
+                    int? n = Readers.MergeSelectedCount(f.Frame, f.Ocr);
+                    return selected > 0 && n == selected ? null : "the header does not read '" + selected + " Selected' (" + (n.HasValue ? n.Value.ToString() : "not read") + ")";
+                }, "mount-merge", "Merges the picked mounts into the equipped mount.");
+            }
+
+            internal static readonly Rect UpgradeRect = Around(Layout.PetMergeUpgrade.CenterX, Layout.PetMergeUpgrade.CenterY, 55, 22);
+            /// <summary>The places a quick-select may be (its verifier says whether one is there).</summary>
+            internal static readonly Rect[] ShoeRects = Layout.MountMergeShoeX.SelectMany(xs => xs).Select(x => Around(x, 710, 14, 12)).ToArray();
         }
 
         public static class EggPopup
@@ -1105,7 +1147,11 @@ namespace AnvilAide.Game
                 Layout.SkillsSummonRow, Skills.Summon.Rect)).ToArray() },
             { ScreenId.TechRoot, new[] { PanelBalance } },
             { ScreenId.TechTree, new[] { PanelBalance } },
-            { ScreenId.Pets, new[] { PanelBalance, new Zone("SlotPlus", new Rect(690, 1380, 170, 140), "Slot +1 costs 200 gems") } },
+            // Slot +1 sits one pitch right of the last egg slot (0.6.19): with two slots at x 690..860 (200 gems), where the third slot's own place is once
+            // it is unlocked, so that zone applies unless the row shows three slots; with three slots at x 810..918 (400 gems), a zone that always applies.
+            { ScreenId.Pets, new[] { PanelBalance,
+                new Zone("SlotPlus", Layout.PetSlotPlus, "Slot +1 costs gems (200 for the third slot)", f => Readers.EggSlotCount(f.Frame) != 3),
+                new Zone("SlotPlus3", Layout.PetSlotPlus3, "Slot +1 costs gems (400 for the fourth slot)") } },
             { ScreenId.TechPanel, new[] {
                 PanelBalance,
                 new Zone("SkipLeft", new Rect(140, 1040, 295, 230), "Skip research (gems)"),
@@ -1141,9 +1187,9 @@ namespace AnvilAide.Game
             // A mount's info popup: only its X, the Equip / Remove button and (0.5.5, Auto lock, only while unlocked) the padlock; Upgrade spends.
             // 0.6.9: and the middle of Upgrade for the verified MountInfo.Upgrade (war clutch, guard "mount-merge", the equipped mount only; it opens the picker).
             { ScreenId.MountInfo, Carve("MountInfoContent", "a mount's info popup: only the X, Equip / Remove, the padlock and (war clutch) the equipped mount's Upgrade are pressed", new Rect(0, 0, 1080, 1920), MountInfo.Close.Rect, MountInfo.Equip.Rect, MountInfo.Lock.Rect, MountInfo.Upgrade.Rect) },
-            // The mount merge picker (0.6.9): as the pet one; the two horseshoes (they pick every mount of a rarity) are never pressed.
-            { ScreenId.MountMerge, Carve("MountMergeContent", "the mount merge picker: the horseshoes, the header card and the edges are never pressed", new Rect(0, 0, 1080, 1920),
-                MountMerge.Close.Rect, MountMerge.Upgrade.Rect, Layout.PetMergeGrid, Layout.PetMergeMargin) },
+            // The mount merge picker: only the X, the header Upgrade's middle, the horseshoes' middles (each behind its verifier) and the scroll margin are open.
+            { ScreenId.MountMerge, Carve("MountMergeContent", "the mount merge picker: the tiles, the header card and the edges are never pressed", new Rect(0, 0, 1080, 1920),
+                new[] { MountMerge.Close.Rect, MountMerge.UpgradeRect, Layout.PetMergeMargin }.Concat(MountMerge.ShoeRects).ToArray()) },
             { ScreenId.PetReady, new[] { new Zone("PossibleSkip", new Rect(160, 1000, 760, 80), "any progress/skip control while an egg is still hatching") } },
             { ScreenId.ClanJoin, new[] { new Zone("CreateClan", new Rect(360, 1365, 360, 195), "Create a Clan costs gems") } },
             // The clan page (live 2026-11-05). Members tab: the header with the settings gear (about 950..1080 x 110..205), the announcement with its pencil and

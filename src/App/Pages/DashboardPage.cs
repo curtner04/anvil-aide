@@ -658,8 +658,11 @@ namespace AnvilAide.App
             }
             else
             {
-                Txt("EggLeft").Text = "Left: " + Slot(eggs.Left, now);
-                Txt("EggRight").Text = "Right: " + Slot(eggs.Right, now);
+                // every slot on its own line (two, or three once the third is unlocked); the last one in the second block
+                List<EggSlotState> slots = eggs.AllSlots();
+                List<string> lines = slots.Select((s, i) => { string n = AnvilAide.Game.PetsInfo.SlotName(i, slots.Count); return char.ToUpperInvariant(n[0]) + n.Substring(1) + ": " + Slot(s, now); }).ToList();
+                Txt("EggLeft").Text = string.Join("\n", lines.Take(lines.Count - 1));
+                Txt("EggRight").Text = lines[lines.Count - 1];
                 Txt("EggNote").Text = ((eggs.NoEggs ? "No eggs left to start. " : "") + (eggs.HatchedToday > 0 ? eggs.HatchedToday + " hatched today. " : "") + (eggs.Plan ?? "") + (string.IsNullOrEmpty(eggs.Reserve) ? "" : " " + eggs.Reserve)).Trim();
             }
         }

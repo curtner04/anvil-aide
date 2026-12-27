@@ -77,6 +77,8 @@ namespace AnvilAide.Tasks
             try
             {
                 var options = new ItemDeltaOptions { OddsSeeds = Math.Max(50, OddsSeeds) };
+                // the worn item's share of your base, from the base measured on earlier Equips (a narrow band), when one is known
+                GearBase.Apply(ctx.Knowledge.GearBase, info.Equipped, ctx.Clock.UtcNow, options);
                 PvpScan scan = ctx.Knowledge.Pvp;
                 if (scan != null && scan.Candidates != null)
                 {
@@ -216,24 +218,25 @@ namespace AnvilAide.Tasks
 
         // ---------------------------------------------------------------- a popup that was left for the owner
 
-        sealed class Waiting { public string Signature, Reason; }
+        sealed class Waiting { public string Signature, Reason; public bool StatsOnly; }
 
         static readonly ConditionalWeakTable<Knowledge, Waiting> waiting = new ConditionalWeakTable<Knowledge, Waiting>();
 
         /// <summary>Remembers that the popup with this <see cref="Signature"/> (and this own card) was left for the owner, so it is not decided and recorded again.</summary>
-        public static void Wait(TaskContext ctx, string signature, string reason)
+        public static void Wait(TaskContext ctx, string signature, string reason, bool statsOnly)
         {
             Waiting w = waiting.GetValue(ctx.Knowledge, k => new Waiting());
-            lock (w) { w.Signature = signature; w.Reason = reason; }
+            lock (w) { w.Signature = signature; w.Reason = reason; w.StatsOnly = statsOnly; }
         }
 
         /// <summary>True when the popup with this signature is the one last left for the owner and the own card has not changed since (the signature holds the own card).</summary>
-        public static bool IsWaiting(TaskContext ctx, string signature, out string reason)
+        public static bool IsWaiting(TaskContext ctx, string signature, out string reason, out bool statsOnly)
         {
+            statsOnly = false;
             reason = null;
             Waiting w;
             if (string.IsNullOrEmpty(signature) || !waiting.TryGetValue(ctx.Knowledge, out w)) return false;
-            lock (w) { if (w.Signature != signature) return false; reason = w.Reason; return true; }
+            lock (w) { if (w.Signature != signature) return false; reason = w.Reason; statsOnly = w.StatsOnly; return true; }
         }
 
         /// <summary>Forgets the popup that was left (it was decided, or the game left the popup).</summary>
@@ -304,10 +307,11 @@ namespace AnvilAide.Tasks
         }
 
         /// <summary>A key that is the same for the same popup read twice (used to skip a popup that is still on screen).</summary>
-        public static string Signature(ForgedItemInfo info, StatCard own)
+        public static string Signature(ForgedItemInfo info, StatCard own, bool waitingOnly = false)
         {
             if (info == null) return "";
-            Func<ItemCard, string> one = c => c == null ? "-" : (c.Age + "|" + c.Name + "|" + c.Level + "|" + c.PrimaryStat + "|" + c.PrimaryValue.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "|"
+            Func<ItemCard, string> one = c => c == null ? "-" : (c.Age + "|" + c.Name + "|" +
+                (waitingOnly ? c.Weapon + "/" + c.GameArrow + "/" + c.IsNew : "" + c.Level) + "|" + c.PrimaryStat + "|" + c.PrimaryValue.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "|"
                 + string.Join(",", (c.Stats ?? new Dictionary<string, double>()).OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase).Select(k => k.Key + "=" + k.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture))));
             return one(info.Equipped) + "||" + one(info.New) + "||" + (own == null ? "noown" : own.CapturedUtc.Ticks + "/" + own.TotalDamage.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "/" + own.TotalHealth.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "/" + own.Source);
         }
@@ -421,6 +425,7 @@ namespace AnvilAide.Tasks
         public static void AfterEquip(TaskContext ctx, GearCompare gear)
         {
             StatCard own = ctx.Knowledge.OwnCard;
+            if (gear != null && own != null) GearBase.NoteEquip(ctx, own, gear.Equipped, gear.New);
             if (gear == null || gear.Delta == null || gear.Delta.Hypothetical == null || own == null) return;
             StatCard h = gear.Delta.Hypothetical.Clone();
             h.Source = "hypothetical"; h.Complete = false; h.CapturedUtc = own.CapturedUtc;

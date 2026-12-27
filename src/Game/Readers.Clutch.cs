@@ -86,6 +86,21 @@ namespace AnvilAide.Game
         protected override string Unit { get { return "skill ticket"; } }
     }
 
+    /// <summary>One quick-select horseshoe of the mount merge picker.</summary>
+    public sealed class MountShoe
+    {
+        public int X;
+        /// <summary>"Common", "Rare", "Epic" or "Legendary", as the mount scan names it.</summary>
+        public string Quality;
+    }
+
+    /// <summary>What one page of the mount merge grid shows (<see cref="Readers.MountMergeMarks"/>).</summary>
+    public sealed class MergeMarks
+    {
+        public int Locked, Picked, PickedLocked;
+        public override string ToString() { return Locked + " locked, " + Picked + " picked, " + PickedLocked + " picked and locked"; }
+    }
+
     public static partial class Readers
     {
         /// <summary>The digits of the key balance pill (white on a dark pill; the key icon sits left of it).</summary>
@@ -200,6 +215,112 @@ namespace AnvilAide.Game
             }
             tiles.Sort((a, b) => a.Y != b.Y ? a.Y.CompareTo(b.Y) : a.X.CompareTo(b.X));
             return tiles;
+        }
+
+        // ================================================================ the mount picker's quick-selects and what they picked
+
+        static readonly string[] ShoeQualities = { "Common", "Rare", "Epic", "Legendary" };
+
+        static int ShoeColour(Frame f, int x)
+        {
+            var r = new Rect(x - 30, 690, 60, 40);
+            if (Px.Fraction(f, r, (p, g, b) => p >= 178 && p <= 242 && Math.Abs(p - g) <= 6 && Math.Abs(g - b) <= 6) >= 0.25) return 0;   // 186 or 224; while on half way to white, 220 or 239
+            if (Px.Fraction(f, r, (p, g, b) => b > 220 && ((p < 60 && g > 140 && g < 200) || (p > 120 && p < 165 && g > 200 && g < 230))) >= 0.25) return 1;   // 28,175,255; on 141,215,255
+            if (Px.Fraction(f, r, (p, g, b) => (g > 170 && p < 90 && b < 90) || (g > 240 && p > 120 && p < 165 && b > 140 && b < 180)) >= 0.25) return 2;   // 28,255,65; on 141,255,160
+            if (Px.Fraction(f, r, (p, g, b) => p > 220 && g > 220 && b < 165) >= 0.25) return 3;   // not seen live on this screen
+            return -1;
+        }
+
+        /// <summary>
+        /// The mount picker's quick-select horseshoes, lowest quality first: grey Common, blue Rare, green Epic, yellow Legendary (the pets' paw colours).
+        /// Empty unless every place of a known row shows a colour, the qualities rise from left to right and the rest of the row is white. Never throws.
+        /// </summary>
+        public static List<MountShoe> MountShoes(Frame frame)
+        {
+            Frame f;
+            if (frame == null || !frame.TryNormalise(out f)) return new List<MountShoe>();
+            foreach (int[] xs in Layout.MountMergeShoeX)
+            {
+                var row = new List<MountShoe>();
+                int last = -1;
+                foreach (int x in xs)
+                {
+                    int q = ShoeColour(f, x);
+                    if (q <= last) { row.Clear(); break; }
+                    last = q;
+                    row.Add(new MountShoe { X = x, Quality = ShoeQualities[q] });
+                }
+                if (row.Count == 0) continue;
+                Rect all = Layout.MountMergeHorseshoes;
+                int left = xs[0] - 42, right = xs[xs.Length - 1] + 42;
+                if (Px.Fraction(f, Rect.FromEdges(all.X, 690, left, 730), Px.BrightWhite) >= 0.97 && Px.Fraction(f, Rect.FromEdges(right, 690, all.Right, 730), Px.BrightWhite) >= 0.97) return row;
+            }
+            return new List<MountShoe>();
+        }
+
+        static readonly Regex SelectedText = new Regex(@"^\s*([0-9lI|]{1,4})\s*Se[l1I]ected\b", RegexOptions.IgnoreCase);
+
+        /// <summary>N of the header's "N Selected"; null unless at least two readings agree and none differs.</summary>
+        public static int? MergeSelectedCount(Frame frame, IOcr ocr)
+        {
+            Frame f;
+            if (ocr == null || frame == null || !frame.TryNormalise(out f)) return null;
+            int? n = null;
+            int votes = 0;
+            foreach (Attempt a in new[] { Attempt.Plain3, Attempt.Plain2, Attempt.Invert3, Attempt.Invert2 })
+            {
+                Match m = SelectedText.Match(Rd.Text(ocr, f, Layout.PetMergeSelected, a) ?? "");
+                int v;
+                if (!m.Success || !int.TryParse(Regex.Replace(m.Groups[1].Value, "[lI|]", "1"), out v)) continue;
+                if (n.HasValue && n.Value != v) return null;
+                n = v; votes++;
+            }
+            return votes >= 2 ? n : null;
+        }
+
+        /// <summary>
+        /// The Locked tags and green checks on the visible part of the mount picker's grid. Measured on live w49 16..23 in a 100x32 px window: a Locked tag is
+        /// 78% dark or more, a free tile 42% at most, a picked one 24% at most. A check whose tile is over 45% dark counts as a picked Locked mount. Never throws.
+        /// </summary>
+        public static MergeMarks MountMergeMarks(Frame frame)
+        {
+            var marks = new MergeMarks();
+            Frame f;
+            if (frame == null || !frame.TryNormalise(out f)) return marks;
+            Rect grid = Layout.MountMergeGrid;
+            const int Rows = 16;
+            int n = (grid.Height - 1) / 2;
+            foreach (int cx in Layout.MountMergeColumnX)
+            {
+                var dark = new int[n]; var green = new int[n];
+                for (int i = 0; i < n; i++)
+                    for (int x = cx - 50; x < cx + 50; x += 2)
+                    {
+                        var p = f.Px(x, grid.Y + 2 * i);
+                        if (p.r < 50 && p.g < 50 && p.b < 50) dark[i]++;
+                        if (p.g > 200 && p.r < 20 && p.b < 25) green[i]++;   // the check is 4,255,0; an Epic tile is 28,255,65, picked 65,255,95
+                    }
+                int nextLock = 0, nextCheck = 0;
+                for (int i = 0; i + Rows <= n; i++)
+                {
+                    int d = 0, g = 0;
+                    for (int k = i; k < i + Rows; k++) { d += dark[k]; g += green[k]; }
+                    if (i >= nextLock && d >= 0.6 * 50 * Rows) { marks.Locked++; nextLock = i + 60; }
+                    if (i >= nextCheck && g >= 30)
+                    {
+                        marks.Picked++;
+                        nextCheck = i + 60;
+                        // the tag sits where the check is drawn: look over the whole tile's middle
+                        for (int j = Math.Max(0, i - 20); j <= Math.Min(n - Rows, i + 30); j++)
+                        {
+                            int dd = 0;
+                            for (int k = j; k < j + Rows; k++) dd += dark[k];
+                            if (dd >= 0.45 * 50 * Rows) { marks.PickedLocked++; break; }
+                        }
+                    }
+                }
+            }
+            return marks;
         }
 
         static double GreyShare(Frame f, int cx, int cy)

@@ -232,13 +232,14 @@ namespace AnvilAide.App
             return root.FindName(name) as T;
         }
 
-        public static void CopyText(string text)
+        public static bool CopyText(string text)
         {
             for (int attempt = 0; attempt < 3; attempt++)
             {
-                try { Clipboard.SetText(text ?? ""); return; }
+                try { Clipboard.SetText(text ?? ""); return true; }
                 catch (System.Runtime.InteropServices.COMException) { System.Threading.Thread.Sleep(40); }
             }
+            return false;
         }
     }
 

@@ -105,6 +105,8 @@ namespace AnvilAide.Tasks
         /// (live 2026-12-07: a Void Necklace waited from 23:03 to the morning, "the own stat card is older than 7 hours"). Added in 0.6.18.
         /// </summary>
         public bool LeftForStats;
+        /// <summary>No popup is blocking Home. Read My stats before trying to forge again.</summary>
+        public bool WaitForCard;
         /// <summary>
         /// The <see cref="NextDueUtc"/> is the task's own short watch (0.6.13: the rally task's look when the joined rally ends), not a game timer the player
         /// waits for: the scheduler adds no random wait to it, and lets it come as soon as 5 s after the run (not 60). Added in 0.6.13.
@@ -245,8 +247,14 @@ namespace AnvilAide.Tasks
     public sealed class EggStatus
     {
         public DateTime ObservedUtc;
+        /// <summary>The leftmost and the rightmost slot (kept for older readers of the saved knowledge; <see cref="Slots"/> has every slot).</summary>
         public EggSlotState Left = new EggSlotState();
         public EggSlotState Right = new EggSlotState();
+        /// <summary>Every egg slot, left to right (0.6.19: two, or three once the third is unlocked); null in knowledge saved before 0.6.19.</summary>
+        public List<EggSlotState> Slots;
+
+        /// <summary>Every slot known: <see cref="Slots"/>, or Left and Right from knowledge saved before 0.6.19.</summary>
+        public List<EggSlotState> AllSlots() { return Slots != null && Slots.Count > 0 ? Slots : new List<EggSlotState> { Left, Right }; }
         /// <summary>The empty-slot popup offered no egg.</summary>
         public bool NoEggs;
         /// <summary>When an empty slot last offered no egg (added by tasks-core): the answer stands for a few hours before AA asks again.</summary>
@@ -254,8 +262,10 @@ namespace AnvilAide.Tasks
         public int HatchedToday;
 
         // ---- 0.6.1: the egg lined up for a war day (EggOptions.LineUpForWar). The egg in this slot is kept unhatched until the day starts.
-        /// <summary>0 left, 1 right; -1 when no egg is lined up.</summary>
+        /// <summary>The slot, counted from 0 at the left; -1 when no egg is lined up or the slot was not seen.</summary>
         public int LinedUpSide = -1;
+        /// <summary>How many slots the row had when <see cref="LinedUpSide"/> was noted (0.6.19; 0 in knowledge saved before it, which had two).</summary>
+        public int LinedUpSlotCount;
         /// <summary>"Legendary".</summary>
         public string LinedUpRarity;
         /// <summary>When the war day it waits for starts.</summary>

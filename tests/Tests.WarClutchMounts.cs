@@ -60,15 +60,15 @@ public static partial class Tests
         // ---- zones
         IReadOnlyList<Zone> mz = Catalog.Forbidden(ScreenId.MountMerge);
         Func<int, int, bool> mergeForbidden = (x, y) => mz.Any(z => z.Rect.Contains(x, y));
-        Check(mergeForbidden(496, 712) && mergeForbidden(582, 712) && mergeForbidden(240, 300) && mergeForbidden(540, 470) && mergeForbidden(920, 575),
-            "MountMerge: the horseshoes, the header card and Upgrade's edges are forbidden");
-        Check(!mergeForbidden(801, 575) && !mergeForbidden(540, 1200) && !mergeForbidden(164, 1200) && !mergeForbidden(540, 1710), "MountMerge: Upgrade's middle, the grid, its margin and the X are open");
+        Check(mergeForbidden(540, 1200) && mergeForbidden(240, 300) && mergeForbidden(540, 470) && mergeForbidden(920, 575) && mergeForbidden(410, 712) && mergeForbidden(668, 712),
+            "MountMerge: the tiles, the header card, Upgrade's edges and the ends of the horseshoe row are forbidden");
+        Check(!mergeForbidden(801, 575) && !mergeForbidden(496, 710) && !mergeForbidden(582, 710) && !mergeForbidden(164, 1200) && !mergeForbidden(540, 1710), "MountMerge: Upgrade's middle, the horseshoes' middles, the margin and the X are open");
         IReadOnlyList<Zone> iz = Catalog.Forbidden(ScreenId.MountInfo);
         Check(!iz.Any(z => z.Rect.Contains(368, 1195)) && iz.Any(z => z.Rect.Contains(240, 1140)), "MountInfo: the middle of Upgrade is open for MountInfo.Upgrade only, its edges stay forbidden");
         IReadOnlyList<Zone> sz = Catalog.Forbidden(ScreenId.Skills);
         Check(!sz.Any(z => z.Rect.Contains(408, 1282)), "Skills: Upgrade All is not in a zone (its verifier guards it)");
-        Check(Catalog.MountInfo.Upgrade.Guard == MountMergeActor.Guard && Catalog.MountMerge.Upgrade.Guard == MountMergeActor.Guard
-            && Catalog.MountMerge.Fodder(new Rect(199, 851, 106, 106)).Guard == MountMergeActor.Guard, "every mount merge tap needs the 'mount-merge' guard");
+        Check(Catalog.MountInfo.Upgrade.Guard == MountMergeActor.Guard && Catalog.MountMerge.UpgradeWith(1).Guard == MountMergeActor.Guard
+            && Catalog.MountMerge.QuickSelect(GreyShoe).Guard == MountMergeActor.Guard && Catalog.MountMerge.QuickClear(GreyShoe).Guard == MountMergeActor.Guard, "every mount merge tap needs the 'mount-merge' guard");
         Check(Catalog.Skills.UpgradeAll.Guard == SkillUpgradeActor.Guard, "Upgrade All needs the 'skill-upgrade' guard");
 
         // ---- the guards follow the War clutch switch, the choices and Auto lock
@@ -103,23 +103,28 @@ public static partial class Tests
         }
 
         // ---- taps on the captures
+        foreach (var c in new[] { new { File = "W49:16-mount-upgrade.png", Select = true, Clear = false }, new { File = "W49:22-merge-scrolled4.png", Select = true, Clear = false },
+            new { File = "W49:17-merge-select-one.png", Select = false, Clear = true }, new { File = "W49:23-merge-grey-horseshoe.png", Select = false, Clear = true } })
         {
-            SafeInput input = NewSafeInput(new FakeDevice(GameFrame("W49:22-merge-scrolled4.png")));
+            SafeInput input = NewSafeInput(new FakeDevice(GameFrame(c.File)));
             input.EnableGuard(MountMergeActor.Guard);
-            Rect t = Readers.MountMergeFodderTiles(GameFrame("W49:22-merge-scrolled4.png")).Last();
-            Check(input.Tap(Catalog.MountMerge.Fodder(t), ScreenId.MountMerge, TaskIds.WarClutch).Ok, "a free Common mount may be picked (" + t + ")");
-            input = NewSafeInput(new FakeDevice(GameFrame("W49:16-mount-upgrade.png")));
-            input.EnableGuard(MountMergeActor.Guard);
-            Check(!input.Tap(Catalog.MountMerge.Fodder(new Rect(199, 851, 106, 106)), ScreenId.MountMerge, TaskIds.WarClutch).Ok, "...never a Rare mount");
-            input = NewSafeInput(new FakeDevice(GameFrame("W49:17-merge-select-one.png")));
-            input.EnableGuard(MountMergeActor.Guard);
-            Check(!input.Tap(Catalog.MountMerge.Fodder(t), ScreenId.MountMerge, TaskIds.WarClutch).Ok, "...never while one is picked");
-            input = NewSafeInput(new FakeDevice(GameFrame("W49:22-merge-scrolled4.png")));
-            Check(input.Tap(Catalog.MountMerge.Fodder(t), ScreenId.MountMerge, TaskIds.WarClutch).Refusal == Refusal.GuardOff, "...and nothing without the 'mount-merge' guard");
-            input = NewSafeInput(new FakeDevice(GameFrame("W49:22-merge-scrolled4.png")));
-            input.EnableGuard(PetMergeActor.Guard);
-            Check(!input.Tap(Catalog.PetMerge.Fodder(t), ScreenId.PetMerge, TaskIds.WarClutch).Ok, "...and the pet targets never act on the mount picker");
+            foreach (MountShoe shoe in Readers.MountShoes(GameFrame(c.File)))
+            {
+                Check(input.Tap(Catalog.MountMerge.QuickSelect(shoe), ScreenId.MountMerge, TaskIds.WarClutch).Ok == c.Select, c.File + ": the " + shoe.Quality + " quick-select is " + (c.Select ? "accepted" : "refused (picked already)"));
+                Check(input.Tap(Catalog.MountMerge.QuickClear(shoe), ScreenId.MountMerge, TaskIds.WarClutch).Ok == c.Clear, c.File + ": the " + shoe.Quality + " quick-clear is " + (c.Clear ? "accepted" : "refused"));
+            }
         }
+        {
+            SafeInput input = NewSafeInput(new FakeDevice(GameFrame("W49:16-mount-upgrade.png")));
+            Check(input.Tap(Catalog.MountMerge.QuickSelect(GreyShoe), ScreenId.MountMerge, TaskIds.WarClutch).Refusal == Refusal.GuardOff, "no quick-select without the 'mount-merge' guard");
+            input.EnableGuard(MountMergeActor.Guard);
+            Check(!input.Tap(Catalog.MountMerge.QuickSelect(new MountShoe { X = 496, Quality = "Rare" }), ScreenId.MountMerge, TaskIds.WarClutch).Ok, "...nor where another quality's horseshoe is");
+            Check(!input.Tap(Catalog.MountMerge.QuickSelect(new MountShoe { X = 539, Quality = "Rare" }), ScreenId.MountMerge, TaskIds.WarClutch).Ok, "...nor between two horseshoes");
+            input = NewSafeInput(new FakeDevice(GameFrame("W49B:06-pet-merge-screen.png")));
+            input.EnableGuard(MountMergeActor.Guard);
+            Check(!input.Tap(Catalog.MountMerge.QuickSelect(GreyShoe), ScreenId.MountMerge, TaskIds.WarClutch).Ok, "...nor on the pet picker");
+        }
+        QuickSelectReaderTests(cls);
         {
             SafeInput input = NewSafeInput(new FakeDevice(GameFrame("W49:15-mount-tile-popup.png")));
             input.EnableGuard(MountMergeActor.Guard);
@@ -145,14 +150,136 @@ public static partial class Tests
         }
         Check(Readers.SkillSummon(GameFrame("W49C:02-skills-tab.png"), ocr).Tickets == 13800 && Readers.SkillSummon(GameFrame("W49C:03-upgrade-all-10.png"), ocr).Tickets == 13800,
             "Upgrade All took no tickets: 13.8k before and after");
-        foreach (var c in new[] { new { File = "W49:17-merge-select-one.png", Ok = true }, new { File = "W49:16-mount-upgrade.png", Ok = false }, new { File = "W49:23-merge-grey-horseshoe.png", Ok = false },
-            new { File = "W49B:08-pet-merge-select-common.png", Ok = false } })
+        foreach (var c in new[] { new { File = "W49:17-merge-select-one.png", N = 1, Ok = true }, new { File = "W49:17-merge-select-one.png", N = 2, Ok = false }, new { File = "W49:16-mount-upgrade.png", N = 1, Ok = false },
+            new { File = "W49:23-merge-grey-horseshoe.png", N = 134, Ok = true }, new { File = "W49:23-merge-grey-horseshoe.png", N = 133, Ok = false }, new { File = "W49:23-merge-grey-horseshoe.png", N = 1, Ok = false },
+            new { File = "W49B:08-pet-merge-select-common.png", N = 1, Ok = false } })
         {
             SafeInput input = NewSafeInput(new FakeDevice(GameFrame(c.File)));
             input.EnableGuard(MountMergeActor.Guard);
-            InputResult r = input.Tap(Catalog.MountMerge.Upgrade, ScreenId.MountMerge, TaskIds.WarClutch);
-            Check(r.Ok == c.Ok, c.File + ": MountMerge.Upgrade is " + (c.Ok ? "accepted" : "refused") + " (" + r + ")");
+            InputResult r = input.Tap(Catalog.MountMerge.UpgradeWith(c.N), ScreenId.MountMerge, TaskIds.WarClutch);
+            Check(r.Ok == c.Ok, c.File + ": merging " + c.N + " is " + (c.Ok ? "accepted" : "refused") + " (" + r + ")");
         }
+    }
+
+    static readonly MountShoe GreyShoe = new MountShoe { X = 496, Quality = "Common" };
+
+    static void QuickSelectReaderTests(ScreenClassifier cls)
+    {
+        Func<Frame, string> row = f => string.Join(" ", Readers.MountShoes(f).Select(s => s.Quality + "@" + s.X));
+        foreach (string p in W49MountPickers) Check(row(GameFrame(p)) == "Common@496 Rare@582", p + ": the grey and the blue horseshoe (" + row(GameFrame(p)) + ")");
+        foreach (string p in W49BPickers) Check(row(GameFrame(p)) == "", p + ": the pets' paws are not horseshoes (" + row(GameFrame(p)) + ")");
+        foreach (string p in new[] { "03-picker", "04-common-on", "06-rare-on", "08-epic-on", "09-epic-and-rare-on", "12-all-on", "13-scroll-05", "13-scroll-10", "14-all-off-bottom" })
+        {
+            Frame three = GameFrame("W52:" + p + ".png");
+            Check(row(three) == "Common@453 Rare@539 Epic@625" && cls.Classify(three).Id == ScreenId.MountMerge, "W52:" + p + ": three horseshoes (" + row(three) + ", " + cls.Classify(three) + ")");
+        }
+
+        // ---- the Locked tags and the checks
+        var marks = new[] { new { File = "W49:16-mount-upgrade.png", Locked = 0, Picked = 0 }, new { File = "W49:17-merge-select-one.png", Locked = 0, Picked = 1 }, new { File = "W49:20-merge-scrolled2.png", Locked = 8, Picked = 0 },
+            new { File = "W49:21-merge-scrolled3.png", Locked = 8, Picked = 0 }, new { File = "W49:22-merge-scrolled4.png", Locked = 0, Picked = 0 }, new { File = "W49:23-merge-grey-horseshoe.png", Locked = 0, Picked = 25 },
+            new { File = "W52:03-picker.png", Locked = 0, Picked = 0 }, new { File = "W52:12-all-on.png", Locked = 0, Picked = 20 }, new { File = "W52:08-epic-on.png", Locked = 0, Picked = 10 },
+            new { File = "W52:06-rare-on.png", Locked = 0, Picked = 10 }, new { File = "W52:14-all-off-bottom.png", Locked = 1, Picked = 0 } };
+        foreach (var e in marks)
+        {
+            MergeMarks m = Readers.MountMergeMarks(GameFrame(e.File));
+            Check(m.Locked == e.Locked && m.Picked == e.Picked && m.PickedLocked == 0, e.File + ": " + e.Locked + " locked, " + e.Picked + " picked (" + m + ")");
+        }
+        foreach (var e in new[] { new { P = "01", Locked = 0 }, new { P = "03", Locked = 1 }, new { P = "05", Locked = 1 }, new { P = "07", Locked = 3 }, new { P = "08", Locked = 1 }, new { P = "10", Locked = 1 } })
+        {
+            MergeMarks m = Readers.MountMergeMarks(GameFrame("W52:13-scroll-" + e.P + ".png"));
+            Check(m.Locked == e.Locked && m.Picked >= 17 && m.PickedLocked == 0, "W52:13-scroll-" + e.P + ": everything picked but the " + e.Locked + " locked (" + m + ")");
+        }
+        // the live check of 23 pasted on a locked tile of 20: its middle is 54 px under the tile's top in both
+        Frame both = ClCopy(GameFrame("W49:20-merge-scrolled2.png")), check = GameFrame("W49:23-merge-grey-horseshoe.png");
+        for (int y = 840; y < 945; y++)
+            for (int x = 199; x < 305; x++) { var p = check.Px(x, y); if (p.g > 200 && p.r < 80 && p.b < 80) both.Fill(new Rect(x + 288, y + 514, 1, 1), p.r, p.g, p.b); }
+        MergeMarks mixed = Readers.MountMergeMarks(both);
+        Check(mixed.PickedLocked == 1, "a check on a locked mount is seen (" + mixed + ")");
+
+        IOcr ocr = GameOcr();
+        if (ocr != null)
+            foreach (var e in new[] { new { File = "W49:16-mount-upgrade.png", N = -1 }, new { File = "W49:17-merge-select-one.png", N = 1 }, new { File = "W49:23-merge-grey-horseshoe.png", N = 134 },
+                new { File = "W52:03-picker.png", N = -1 }, new { File = "W52:04-common-on.png", N = 69 }, new { File = "W52:06-rare-on.png", N = 227 }, new { File = "W52:08-epic-on.png", N = 10 },
+                new { File = "W52:09-epic-and-rare-on.png", N = 237 }, new { File = "W52:12-all-on.png", N = 306 } })
+            {
+                int? n = Readers.MergeSelectedCount(GameFrame(e.File), ocr);
+                Check((n ?? -1) == e.N, e.File + ": the header's count (" + n + ")");
+            }
+
+        // ---- what may be merged
+        PetInventory scan = MountsScan(134, 2);
+        Func<int, int, int, MergeMarks[]> pages = (locked, picked, wrong) => new[] { new MergeMarks { Locked = locked }, new MergeMarks { Picked = picked, PickedLocked = wrong } };
+        Check(MountMergeActor.FreeInScan(scan, "Common") == 134 && MountMergeActor.FreeInScan(scan, "Epic") == 0, "the scan's free mounts leave out locked, equipped and unread locks");
+        Check(MountMergeActor.PickProblem(scan, "Common", 134, pages(2, 25, 0)) == null, "134 picked of 134 free, the locked ones not picked: merge");
+        Check(MountMergeActor.PickProblem(scan, "Common", 135, null) != null, "one more than the scan saw free: no merge");
+        Check(MountMergeActor.PickProblem(scan, "Common", null, null) != null && MountMergeActor.PickProblem(scan, "Rare", 1, null) != null, "no count, or a quality with nothing free: no merge");
+        Check(MountMergeActor.PickProblem(scan, "Common", 134, pages(2, 25, 1)) != null, "a locked mount is picked: no merge");
+        Check(MountMergeActor.PickProblem(scan, "Common", 134, pages(0, 25, 0)) != null && MountMergeActor.PickProblem(scan, "Common", 134, pages(2, 0, 0)) != null, "the locked or the picked mounts were not seen: no merge");
+    }
+
+    /// <summary>A fresh lock scan: an equipped Rare, <paramref name="free"/> free Commons, <paramref name="locked"/> locked ones and one whose lock was not read.</summary>
+    static PetInventory MountsScan(int free, int locked, bool unread = true)
+    {
+        var inv = new PetInventory { ScannedUtc = DateTime.UtcNow, Complete = true, LockTopPercent = 10 };
+        inv.Pets.Add(new PetCard { Rarity = "Rare", Equipped = true, Locked = false });
+        for (int i = 0; i < free; i++) inv.Pets.Add(new PetCard { Rarity = "Common", Locked = false });
+        for (int i = 0; i < locked; i++) inv.Pets.Add(new PetCard { Rarity = "Common", Locked = true });
+        if (unread) inv.Pets.Add(new PetCard { Rarity = "Common", Locked = null });
+        return inv;
+    }
+
+    /// <summary>Every input of a mount merge outside the forbidden zones, and only on the targets the merge needs.</summary>
+    static void MountMergeSafe(string scenario, CoreEnv env)
+    {
+        var bad = env.Input.Intended.Where(i => Catalog.Forbidden(i.Screen).Any(z => z.Rect.Contains(i.X1, i.Y1) || (i.Kind == "swipe" && z.Rect.Contains(i.X2, i.Y2)))
+            || (NeverTapped.IsMatch(i.Name) && i.Name != "MountInfo.Upgrade" && i.Name != "MountMerge.Upgrade")).ToList();
+        Check(bad.Count == 0, scenario + ": no input in a forbidden zone, no Upgrade but the merge's own (" + env.Input.Intended.Count + " inputs, " + string.Join(", ", bad) + ")");
+    }
+
+    /// <summary>The merge world: the equipped mount's popup, the picker (16), all Common picked (23: its list does not move), and 16 again after the merge.</summary>
+    static CoreEnv NewQualityMergeWorld(PetInventory scan, Func<Frame> picked = null)
+    {
+        CoreEnv env = NewMountMergeWorld();
+        CoreSim sim = env.Sim;
+        const string List = "W49:02-mounts-popup.png", Picker = "W49:16-mount-upgrade.png", All = "W49:23-merge-grey-horseshoe.png";
+        sim.LinkAt(List, new Rect(130, 530, 820, 720), (x, y) => "W25:mi01.png");
+        sim.Link("W25:mi01.png", Catalog.MountInfo.Close, List);
+        sim.Link("W25:mi01.png", Catalog.MountInfo.Upgrade, Picker);
+        sim.Link(Picker, Catalog.MountMerge.Close, "W25:mi01.png");
+        sim.Link(Picker, Catalog.MountMerge.QuickSelect(GreyShoe), All);
+        if (picked != null) sim.Frame(All, picked);
+        sim.Link(All, Catalog.MountMerge.Close, "W25:mi01.png");
+        sim.Link(All, Catalog.MountMerge.UpgradeWith(134), Picker);
+        scan.ScannedUtc = sim.Clock.Now.AddHours(-1);
+        env.Ctx.Knowledge.Mounts = scan;
+        return env;
+    }
+
+    /// <summary>The live picker with three horseshoes (W52); a merge shows the picker again. The list does not move, so the scan has no locked mounts.</summary>
+    static CoreEnv NewThreeQualityWorld(int common, int rare, int epic)
+    {
+        PetInventory scan = MountsScan(common, 0, false);
+        for (int i = 0; i < rare; i++) scan.Pets.Add(new PetCard { Rarity = "Rare", Locked = false });
+        for (int i = 0; i < epic; i++) scan.Pets.Add(new PetCard { Rarity = "Epic", Locked = false });
+        CoreEnv env = NewMountMergeWorld();
+        CoreSim sim = env.Sim;
+        const string List = "W49:02-mounts-popup.png", Popup = "W52:02-equipped.png", Picker = "W52:03-picker.png";
+        sim.LinkAt(List, new Rect(130, 530, 820, 720), (x, y) => Popup);
+        sim.Link(Popup, Catalog.MountInfo.Close, List);
+        sim.Link(Popup, Catalog.MountInfo.Upgrade, Picker);
+        sim.Link(Picker, Catalog.MountMerge.Close, Popup);
+        var picked = new[] { "W52:04-common-on.png", "W52:06-rare-on.png", "W52:08-epic-on.png" };
+        var count = new[] { 69, 227, 10 };
+        List<MountShoe> shoes = Readers.MountShoes(GameFrame(Picker));
+        for (int i = 0; i < 3; i++)
+        {
+            sim.Link(Picker, Catalog.MountMerge.QuickSelect(shoes[i]), picked[i]);
+            sim.Link(picked[i], Catalog.MountMerge.Close, Popup);
+            sim.Link(picked[i], Catalog.MountMerge.UpgradeWith(count[i]), Picker);
+        }
+        scan.ScannedUtc = sim.Clock.Now.AddHours(-1);
+        env.Ctx.Knowledge.Mounts = scan;
+        return env;
     }
 
     /// <summary>The live Upgrade All: the Skills tab with two full bars (02), one press, the settled tab with none (03-10); a second press shows 03-10 again.</summary>
@@ -200,6 +327,49 @@ public static partial class Tests
             Check(n == -1 && !env.Taps.Contains("MountInfo.Upgrade") && !env.Taps.Any(t => t.StartsWith("MountMerge")) && note.Contains("not equipped"),
                 "the first mount is not equipped: no stock, its Upgrade is never pressed (" + n + ": " + note + "; " + string.Join(",", env.Taps) + ")");
             TasksSafe("War clutch: a mount merge with no mount equipped", env);
+        }
+        if (GameOcr() != null)
+        {
+            // every free Common at once; the war scores each of them (the owner 2026-12-23)
+            CoreEnv env = NewQualityMergeWorld(MountsScan(134, 0));
+            string note;
+            int stock = new MountMergeActor().Stock(env.Ctx, out note);
+            Check(stock == 134 && !env.Taps.Any(t => t.StartsWith("MountMerge.Quick") || t == "MountMerge.Upgrade"), "134 free Commons are 134 merges in stock, counted without picking any (" + stock + ": " + note + ")");
+            int n = new MountMergeActor().Do(env.Ctx, 1, out note);
+            Check(n == 134 && env.Taps.Count(t => t == "MountMerge.QuickSelect@Common") == 1 && env.Taps.Count(t => t == "MountMerge.Upgrade") == 1, "...picked and merged with one press (" + n + ": " + note + "; " + string.Join(",", env.Taps) + ")");
+            Check(MountMergeActor.FreeInScan(env.Ctx.Knowledge.Mounts, "Common") == 0 && env.Ctx.Knowledge.Mounts.Pets.Any(m => m.Equipped), "...and they leave the known mounts, the equipped one stays");
+            Check(new MountMergeActor().Do(env.Ctx, 1, out note) == 0 && env.Taps.Count(t => t == "MountMerge.Upgrade") == 1, "...so a second merge finds nothing (" + note + ")");
+            MountMergeSafe("War clutch: a mount merge by quality", env);
+        }
+        if (GameOcr() != null)
+        {
+            // the live picker of 2026-12-23 with three qualities: only as many as needed, lowest first, each mount counted
+            string note;
+            CoreEnv env = NewThreeQualityWorld(0, 227, 10);
+            int stock = new MountMergeActor().Stock(env.Ctx, out note);
+            Check(stock == 237 && note.Contains("227 Rare") && note.Contains("10 Epic"), "stock: every free mount of every quality (" + stock + ": " + note + ")");
+            int n = new MountMergeActor().Do(env.Ctx, 5, out note);
+            Check(n == 227 && env.Taps.Count(t => t == "MountMerge.Upgrade") == 1 && !env.Taps.Contains("MountMerge.QuickSelect@Epic"), "5 needed: the Rares go in one press and count as 227, no Epic is touched (" + n + ": " + note + ")");
+            MountMergeSafe("War clutch: Rares merged at once", env);
+            env = NewThreeQualityWorld(0, 227, 10);
+            n = new MountMergeActor().Do(env.Ctx, 230, out note);
+            Check(n == 237 && string.Join(",", env.Taps.Where(t => t.StartsWith("MountMerge.QuickSelect"))) == "MountMerge.QuickSelect@Rare,MountMerge.QuickSelect@Epic", "230 needed: the Rares, then the Epics (" + n + ": " + note + "; " + string.Join(",", env.Taps) + ")");
+            MountMergeSafe("War clutch: two qualities merged", env);
+        }
+        if (GameOcr() != null)
+        {
+            string note;
+            CoreEnv env = NewQualityMergeWorld(MountsScan(133, 0));
+            Check(new MountMergeActor().Do(env.Ctx, 1, out note) == 0 && !env.Taps.Contains("MountMerge.Upgrade") && note.Contains("new scan"), "one Common more than the scan saw: nothing is merged (" + note + ")");
+            MountMergeSafe("War clutch: a mount merge with new mounts", env);
+            env = NewQualityMergeWorld(MountsScan(134, 1));
+            Check(new MountMergeActor().Do(env.Ctx, 1, out note) == 0 && !env.Taps.Contains("MountMerge.Upgrade") && note.Contains("locked"), "the scan's locked mount is not seen in the list: nothing is merged (" + note + ")");
+            Frame wrong = ClCopy(GameFrame("W49:23-merge-grey-horseshoe.png")), locks = GameFrame("W49:20-merge-scrolled2.png");
+            for (int y = 1380; y < 1424; y++)
+                for (int x = 487; x < 593; x++) { var p = locks.Px(x, y); var q = wrong.Px(x, y - 514); if (!(q.g > 200 && q.r < 80)) wrong.Fill(new Rect(x, y - 514, 1, 1), p.r, p.g, p.b); }
+            env = NewQualityMergeWorld(MountsScan(134, 1), () => wrong);
+            Check(new MountMergeActor().Do(env.Ctx, 1, out note) == 0 && !env.Taps.Contains("MountMerge.Upgrade") && note.Contains("a locked mount was selected"), "the game picks a locked mount too: nothing is merged (" + note + ")");
+            MountMergeSafe("War clutch: a mount merge that picked a locked one", env);
         }
 
         // ---- skill upgrades

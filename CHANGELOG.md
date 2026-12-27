@@ -1,5 +1,83 @@
 # Anvil Aide changelog
 
+## 0.6.27 - 2026-12-25
+
+- **New: collect mission rewards from your phone.** On the phone's Screen page you can now press a finished mission's blue **Collect Rewards**
+  on the clan's Missions tab. Anvil Aide finds the button and reads its words before each tap. Everything else on that tab, such as Rally, the
+  info buttons and the gem balance, stays blocked, and Anvil Aide never presses Collect Rewards by itself.
+- **Fixed:** a refused tap no longer says "Refused:" twice.
+
+## 0.6.26 - 2026-12-25
+
+- **Fixed: The Holiday Giveaway popup stopped every round.** Anvil Aide now closes giveaway notices that have emojis in the title, with one
+  press on Okay. "Account > Settings", "make sure", "Round 2" and "prize" in such a notice no longer count as account or buying words.
+  Popups with a close X, a price, a gem or buying words are still left alone.
+
+## 0.6.25 - 2026-12-23
+
+- **Changed: the phone's Screen page taps at once.** Touching the picture sends the tap without asking you to confirm it. Anvil Aide on the
+  PC still checks every tap first and refuses blocked spots, screens it does not know and anything near a pink gem.
+
+## 0.6.24 - 2026-12-23
+
+- **Changed: war clutch mount merges use the quality buttons.** When merging mounts wins the war day, Anvil Aide now picks every free mount
+  of one quality with one press on "Select mounts to merge with", lowest quality first, instead of one mount at a time. Any quality may be
+  used, but only after a complete mount lock scan from the last 24 hours, with the mount lock switch on and a mount equipped. A whole
+  quality is merged even when fewer mounts would do, and every merged mount counts for the war score.
+- **Your good mounts stay.** Before it presses Upgrade, Anvil Aide reads how many mounts are selected and looks through the list. More than
+  the scan's free mounts, or a Locked mount among them, and nothing is merged. Mounts you got after the last scan stop that quality until
+  the next scan.
+- **Fixed: mount merges with three qualities.** Since you own Epic mounts the merge screen shows three quality buttons, and Anvil Aide only
+  knew the screen with two, so it could not merge mounts there.
+
+## 0.6.23 - 2026-12-23
+
+- **Changed: opening Anvil Aide no longer starts anything.** It waits until you press Start. The **Start automatically** option is gone;
+  Restart still carries on if it was running.
+- **Changed: My stats always runs first**, also with **Randomize task order** on and ahead of the War clutch and rallies, and pressing Start
+  always reads it afresh.
+
+## 0.6.22 - 2026-12-23
+
+- **New: start Anvil Aide from your phone.** When Anvil Aide is closed on the PC, the phone page now opens and shows two buttons,
+  **Start Anvil Aide and the game** and **Start Anvil Aide only**. Nothing starts until you press one. A small helper with no
+  window waits while Anvil Aide is closed, and starts with Windows. It works for paired phones only, while phone access is on and
+  you are signed in to the PC. **Let my phone start Anvil Aide when it's closed** on the Phone page switches it off.
+- **Phone addresses:** the Phone page lists the Tailscale address first, because it works at home and away, then the home network.
+  Addresses a phone cannot reach (WSL, Hyper-V) are no longer listed.
+
+## 0.6.21 - 2026-12-21
+
+- **Auto forge gear and Forge upgrade** request My stats before spending hammers on an outdated card. Sorting an existing stack and equipping gear before the first Start also waits for a refresh. An eligible automatic recovery gets a chance before a red alert.
+- **Item checks** retry an impossible stat on two fresh frames. Both must agree. A changing level alone no longer repeats a blocked comparison, and a safety hold stays a hold when stats age.
+- **Desktop Log** now searches recent messages by text alongside task and warning filters. Esc clears Find. Reset filters brings back all recent lines. Counts show when only the newest matches fit.
+- **Fixed** old matches lingering after they expired and missing early messages when the engine log counter reset. Copy log and phone link copying now report a busy clipboard.
+
+## 0.6.20 - 2026-12-11
+
+- **Fixed: The forge upgrade stopped early.** After the game refused to forge past its full stack of kept items and the stack was sorted,
+  the hammer count on Home was taken as read, so slips like "12,512" (it rose) or "2,313" (a lost leading 1) were believed and the report
+  said thousands of hammers were used. That count is now checked like the one after a run: one that rose, or fell faster than the game
+  forges, is read again, and if it stays wrong the last believed count is kept and forging goes on. A count that could not be read at all
+  is looked at again at once instead of 20 minutes later, and the forge upgrade goes on as soon as a forged item it stopped for is dealt
+  with (or My stats has read the card that item waited for).
+- **New: forged items are judged on your real base damage and health.** Your profile shows totals only, so a comparison had to guess how
+  much of your base the worn item supplies, and an item far from the worn one came out as "may be stronger, the estimate cannot tell"
+  (for example -29% to +213%). Every Equip Anvil Aide makes is now a measurement: My stats before and after it tells the base damage or
+  health, and later comparisons use it, so "cannot tell" becomes rare. A measurement is used for 21 days.
+- **Changed: skill stats are ignored by default.** Skill damage and skill cooldown are not simulated, and an item that looked better but
+  would lose one was left on screen for you. It is now judged on damage and survivability alone. A new choice on the Auto forge gear
+  card, "A better item that loses a skill stat", brings the old behaviour back ("Leave it on screen for me").
+
+## 0.6.19 - 2026-12-07
+
+- **New: the third egg slot.** Once the third slot is unlocked the Pets tab shows three slots, and Anvil Aide now reads, hatches and
+  refills all three (left, middle and right). It tells the layout from the lamps over the slots, so two slots still work as before, and
+  a row it does not recognise is not tapped at all. The Dashboard shows every slot.
+- **Safety: Slot +1 moved, and so did its guard.** With three slots Slot +1 (400 gems) sits further right; that place is now forbidden,
+  and the old Slot +1 place is forbidden whenever the row does not show three slots. A slot of one layout is never tapped on the other.
+- An egg lined up for a war day before the third slot was unlocked is still kept for its day: its slot is found again by its rarity.
+
 ## 0.6.18 - 2026-12-07
 
 - **Fixed: A forged item could wait for you for hours with "the own stat card is older than 7 hours".** When a forged item could not be

@@ -238,7 +238,9 @@ Algorithm:
    there. Otherwise (none, two, or still moving) the stored map's node is brought on screen, else the tree is surveyed.
 
 ## 7. Eggs
-Pets tab: read both slot labels. Timer → deadline (left/right). "Ready!" → tap slot → handle the
+Pets tab: read every slot label (two slots, or three once the third is unlocked: 0.6.19 tells the layout from the lamps over
+the slots, `Readers.EggSlotCount`, and taps `Catalog.Pets.Slot(i, n)` only on a row of that size; an unknown row is never
+tapped). Timer → deadline (per slot). "Ready!" → tap slot → handle the
 popup (choose Hatch, never anything gem-priced) → reveal screen (wait until stable, one tap at
 (540,960)) → slot "Empty" → tap slot → start an egg (Hatch) if an egg is available; if no eggs,
 record "No eggs" and set a long recheck. Never touch Slot +1. With no egg left the game opens no popup at all: when the tap
@@ -424,6 +426,15 @@ open/close instance, task toggles and research mode, PvP odds (last scan, scan n
 live screen view (latest frame) with tap pass-through (still through SafeInput's forbidden zones),
 activity log. Optional push via ntfy topic / Discord webhook: round done, eggs/research started,
 needs attention, gem-risk refusal, daily reset reminder.
+
+Standby helper: `Anvil Aide.exe --standby` (`src/App/Standby.cs`, `src/Remote/StandbyApi.cs`) holds the phone port only while the app is
+closed, when `remote.json` has `Enabled` and `PhoneStartsApp`. It serves the same web files, `/api/session` with `standby: true`, and
+`POST /api/standby/start` (paired phones only), which starts the app with `--from-phone` or `--from-phone-game`; every other API route
+answers 503 `standby`. The page never starts anything by itself. The helper never touches BlueStacks: the app opens the game through
+`openInstance`, so the "I'm playing" pause still refuses it. The app stops the helper before it takes its mutex, keeps the HKCU Run entry
+in step, and starts the helper after its mutex is released on exit (not at sign-out).
+
+Addresses: `RemoteService.PhoneUrls` orders them (Tailscale name, Tailscale number, then adapters with a gateway) and hides the rest.
 
 Port and handles: every listening and accepted socket is made non-inheritable (`SocketGuard`, `SetHandleInformation`). The Restart
 button and the adb children start processes with redirected output, and Windows then hands them every inheritable handle: a restarted
@@ -787,7 +798,14 @@ that keeps me strong." The dashboard's forge switch therefore became two chores,
     `am force-stop` then launch. The game keeps the undecided item waiting on the anvil, so the next round reaches Home, My stats
     (expedited) reads the card, and the forge task opens and decides the item. Not with My stats off, paused, on hold, in a dry
     run, or within 3 hours of the last such restart.
-    My stats is expedited after an Equip only when that run made the card an estimate. A chore switched on in Settings is made due.
+    In 0.6.21 a stats-only popup defers the alert until the guarded restart is refused or the popup returns.
+    The original stats-only flag is cached with a held comparison. Its key ignores displayed level alone, which varied between
+    12, 112 and 312. Full signatures still apply to OCR confirmation. A complete impossible roll on an unswapped pair
+    gets two fresh trusted reads with matching identities, stat keys and values before ordinary policy checks.
+    Both forging tasks flag WaitForCard when Home is reachable and stats are unusable. The engine expedites My stats
+    once per outstanding request, including after a manual gear estimate, then wakes the waiting task on success.
+    An Equip while sorting before the first Start also waits. A run already started keeps its shared hammer budget.
+    My stats is expedited after an automatic Equip only when that run made the card an estimate. A chore switched on in Settings is made due.
     Settings number boxes accept grouping separators and k/m/b suffixes and refuse ambiguous input.
 
 ## 20. BlueStacks GPU pin (0.3.5)
@@ -1178,7 +1196,10 @@ The owner, 2026-11-27: "The log is kinda messy to look for anything. Can that ha
   and the phone's log page are as before; an engine without topics (null) is classified by the page itself.
 - **Page**: `App\Pages\LogView`: a **Show** list (Everything, every task in round order, Rounds, Passive watch, App and device, Other) and a
   **Warnings and errors only** switch. The page keeps up to 6,000 lines of every topic and shows the newest 1,500 that pass; changing the filter
-  rebuilds the list from what it kept. Copy log copies the lines shown. The engine's ring holds 2,000 lines (was 500).
+  rebuilds the list from what it kept. Copy log copies the lines shown.
+  Since 0.6.21 Find matches literal message text (ordinal, case-insensitive, trimmed). The match count includes hidden matches
+  within the retained window. Expiring matches reduce that count and trim visible rows. A counter rollback clears the view
+  and requests the new engine's ring from zero. Reset filters preserves follow mode and the buffer. See SelfTest.CheckLog. The engine's ring holds 2,000 lines (was 500).
 - **Tests**: `tests\Tests.Live27.cs`: real lines of 2026-11-27 and the topic each gets, and the list of topics.
 
 ## 32. Teach: routines and screens taught by showing (0.6.0)
@@ -1359,10 +1380,14 @@ mounts/pets/skill would get us over the hump, and if so, do it all in the last f
     Stock = the free Common pets on the list's last page (a lower bound).
   - **Mount merges** (0.6.9, `MountMergeActor`, guard `mount-merge`, derived from the clutch switch, the Mounts card's merge choice and its Auto lock):
     the same walk, shared in `MergeActor`, on the Mounts popup (`MountTask.ToTop` / `Uncovered`, the first tile), `MountInfo.Upgrade` (only on the
-    popup with the red Remove: the equipped mount) and the mount merge picker (`ScreenId.MountMerge`: the pet picker's panel with two quick-select
-    horseshoes, grey 186 / 220 while on at x 496 and blue at x 582, never pressed). Its grid is cut lower (`Layout.MountMergeGrid`, to y 1625) and its
-    columns are narrower (`Layout.MountMergeColumnX`, 144 px pitch); `Readers.MountMergeFodderTiles`, `MountMerge.Fodder` and `MountMerge.Upgrade` mirror
-    the pet ones. With no mount equipped the first popup shows Equip, its Upgrade is refused and nothing is merged.
+    popup with the red Remove: the equipped mount) and the mount merge picker (`ScreenId.MountMerge`). With no mount equipped the first popup shows
+    Equip, its Upgrade is refused and nothing is merged. Since the owner's 2026-12-23 "it can scrap any of them regardless of quality" a press merges every
+    free mount of one quality, lowest first: `Readers.MountShoes` finds the quick-select horseshoes (one per quality owned; two and three seen live), `MountMerge.QuickSelect` picks, `MountMerge.UpgradeWith(n)` merges only while the header still reads the checked
+    "n Selected". Between the two, `MountMergeActor.PickProblem` refuses unless n is at most the unlocked, unequipped mounts of that quality in the last
+    scan (more means a locked or never-checked mount is among them), and a walk over the whole grid (`Readers.MountMergeMarks`) sees picks, sees the
+    Locked tags the scan knows of, and sees no pick on a Locked tile. A refusal closes the picker, which drops the picks. The merged mounts leave
+    `Knowledge.Mounts`. Stock and result are mounts, not presses: the war scores every mount merged (the owner 2026-12-23), and a whole quality goes at once
+    even when fewer are needed. Live 2026-12-23 (research\live-w52\mount-merge) the quick-selects left Locked mounts out and the counts equalled the scan's. The tiles themselves are a forbidden zone.
   - **The scan rule for merges** (0.6.9, the owner 2026-12-02, `MergeActor.ScanProblem`, pets and mounts): a merge is counted and done only when that
     category's last scan is complete, ran with Auto lock on (`PetInventory.LockTopPercent` set) at least at today's share, had no failed lock ("Not
     locked" in its note), and is less than 24 hours old. Otherwise the stock is -1 with "needs a mount (pet) scan with Lock mounts (pets) on": the items
@@ -1374,8 +1399,8 @@ mounts/pets/skill would get us over the hump, and if so, do it all in the last f
     at least one full bar) and counts the bars that are no longer full. `KeepSkillTickets` is not touched by it; a ticket drop after a press is logged
     as a warning and it is not pressed again.
 - **Safety**: only the middles of Summon x1, Summon x5, the pet and mount popups' Upgrade and the pickers' header Upgrade are carved out of forbidden
-  zones, each for its one verified target under its own guard; toggles, odds "i", button edges, balances, the pickers' paws, horseshoes and header card
-  stay forbidden. The dismiss tap needs the dark background at the tap point. Upgrade All lies in no zone; its verifier and the `skill-upgrade` guard
+  zones, each for its one verified target under its own guard; toggles, odds "i", button edges, balances, the pet picker's paws, the mount picker's tiles
+  and both header cards stay forbidden; the middles of the mount picker's horseshoes are open for the quality merge (Mount merges, above). The dismiss tap needs the dark background at the tap point. Upgrade All lies in no zone; its verifier and the `skill-upgrade` guard
   (only with the clutch) keep it.
 - **Also in 0.6.8**: Home's mount slot is verified by relative edge contrast (`ScreenClassifier.MountSlotProblem`): the stage's purple glow made every
   Mounts run refuse on 2026-12-02, and the empty dashed slot is accepted. The pet and mount swaps finish their Equips after a Remove even when a stop
@@ -1436,3 +1461,38 @@ pressing join could be faster. And the time between it completing and clicking d
   currency bar, so the global `GemBalance` zone (the top-right corner on every other screen) is not applied to it; the pink gem check still runs.
 - **Tests**: `tests\Tests.Rally.cs` (`RallyScreenTests`: screens, icon, faces, words with a frame-keyed recogniser, taps and zones; `RallyTaskTests`:
   the task in a coordinate-driven sim over the six captures, the trigger rule and the scheduler's NoRandomWait).
+
+## 39. Forge upgrade passes, the measured gear base and skill stats (0.6.20)
+
+The owner, 2026-12-11: "Forge upgrade keeps failing to finish its job until the forge is being upgraded or it's out of hammers", then about an item left as
+"may be stronger, the estimate cannot tell": "Figure out why it can't be judged... seems like that should've been an option", and on the skill stat card he
+chose "Ignore skill stats".
+
+- **Count after a stack sort** (`AutoForgeRun.ReadHammersNear`, `AutoForgeRun.Believable`): sorting spends no hammers, so the count read on Home after the
+  game refused to forge past its full stack is believed only when it is not above the last believed reading (plus `CeilingSlack`) and has not fallen faster
+  than `MaxRate`. Otherwise it is read again (`RecheckLooks`); a count that stays unbelievable keeps the last believed figure (a lower bound, so the
+  reserve still holds). A count that cannot be read at all ends the pass with `AutoForgeResult.HammersUnread`, and `ForgeUpgradeTask` goes on at once
+  (the panel is opened again while `MaxForgeRuns` allows, else `ForgeOnRecheck`) instead of `ForgeAgainRecheck`.
+- **After a left item** (`EngineHost.forgeUpgradeWaitsOnItem`): when the forge upgrade's run ends with a forged item left on screen, the forge upgrade
+  is expedited once the item is dealt with (`ClearLeftForUser`), or, when the item waited only for My stats, once My stats has read the card.
+- **Measured base** (`Tasks.GearBase`, knowledge section `gearBase`): every Equip Anvil Aide makes with a real (not estimated) own card is noted
+  (`GearBase.NoteEquip`); the next complete My stats read within 8 hours measures the base damage or health that explains the change
+  (`ItemDelta.LearnBase`, `GearBase.Learn`). For 21 days a comparison uses the worn item's primary over that base as its share, with a band of
+  x 0.85 to x 1.15 (`GearBase.Apply`, `ItemDeltaOptions.ShareBand` / `ShareMeasured`) instead of the guessed 25..75% (weapon), 10..45% (gloves) or
+  4..15% (health) shares, so "may be stronger, the estimate cannot tell" becomes rare. A known base moves by the primary change of each Equip until it
+  is measured again.
+- **Skill stats** (`ForgeOptions.SkillStatLoss`, "ignore" by default, or "leave"; the Auto forge gear card's "A better item that loses a skill stat"):
+  the combat model does not simulate skill damage or skill cooldown. With "ignore" `GearPolicy.LostSkillStat` no longer stops an Equip; with
+  "leave" such an item is left on screen as before 0.6.20.
+- **Tests**: `tests\Tests.HammerMisread.cs` (`HammerMisread`, `ForgeUpgradeAfterItem`), `tests\Tests.GearBase.cs` (`GearBase`), and the updated
+  `ForgeGearReview` / `GreenEquips` groups.
+
+## 40. Collect Rewards on the Missions tab, from the phone (0.6.27)
+
+The owner, 2026-12-25, about the blue Collect Rewards on the clan's Missions tab: "Can I be able to click here to claim my daily rally rewards".
+
+- `ClanOtherTab` still forbids everything above the tab bar. `SafeInput.TapManual` alone passes that zone, and only when
+  `Readers.MissionCollectProblem` finds nothing wrong: on the fresh frame the point is on a blue face in the rally button column whose words read
+  "Collect Rewards" (one slip). A blue Rally is refused by its word; without OCR everything is refused. The pink gem check still runs.
+- No catalog target exists for it, so no task can press it.
+- **Tests**: `tests\Tests.MissionCollect.cs` (`MissionCollect`), on the live capture of 2026-12-25.

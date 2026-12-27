@@ -615,7 +615,9 @@ public static partial class Tests
         Check(js.Contains("data-due") && js.Contains("setTimeout(loop") && js.Contains("visibilitychange"), "app.js has live countdowns and polling that pauses in the background");
         foreach (string cmdName in RemoteCommands.All) Check(js.Contains("'" + cmdName + "'"), "app.js can send the " + cmdName + " command");
         foreach (string screen in new[] { "Status", "Controls", "PvP", "Gear", "Stat roll ranges", "Clan activity", "Screen", "Log", "Pair this phone" }) Check(js.Contains(screen) || html.Contains(screen), "The '" + screen + "' screen exists");
-        Check(js.Contains("window.confirm") && js.Contains("Send tap"), "Taps and risky commands have a confirm step");
+        Check(js.Contains("window.confirm"), "Risky commands have a confirm step");
+        // 0.6.25 (the owner, 2026-12-23: "When using the screen feature I shouldn't be asked to confirm the press"): the PC's own checks guard the tap
+        Check(!js.Contains("Send tap") && Regex.IsMatch(js, @"render\(true\);\s*sendTap\(\);") && js.Contains("if (S.tap || !S.frameUrl"), "A touch on the Screen picture is sent at once, one at a time");
 
         // content types are right for everything that ships
         foreach (string n in names)
@@ -630,7 +632,7 @@ public static partial class Tests
         Check(stripped.Count(c => c == '{') == stripped.Count(c => c == '}') && stripped.Count(c => c == '(') == stripped.Count(c => c == ')') && stripped.Count(c => c == '[') == stripped.Count(c => c == ']'), "app.js has balanced brackets");
 
         // the real exe embeds the same files under the names the server expects (Build.ps1 embeds web\ as web/<path>)
-        string exe = Path.Combine(project, "build", "out", "Anvil Aide.exe");
+        string exe = Path.Combine(project, "build", "next", "Anvil Aide.exe");   // what tests\Run-Tests.ps1 has just built
         if (File.Exists(exe))
         {
             Assembly asm = Assembly.LoadFrom(exe);

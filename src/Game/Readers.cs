@@ -112,18 +112,68 @@ namespace AnvilAide.Game
 
         // ================================================================ pets
 
-        /// <summary>The two egg slots of the Pets tab.</summary>
+        /// <summary>
+        /// The centres of the lamps over the egg slots (0.6.19): the dark shade of each lamp crosses <see cref="Layout.PetLampY"/> as two short runs about
+        /// 50 px apart (x 297..346 over the first of three slots, live 2026-12-07). The navy band behind them is not counted (its blue is far above its red).
+        /// </summary>
+        public static List<int> PetLampCentres(Frame frame)
+        {
+            var centres = new List<int>();
+            Frame f;
+            if (frame == null || !frame.TryNormalise(out f)) return centres;
+            int first = -1, last = -1;
+            for (int x = 150; x <= 960; x++)
+            {
+                var p = f.Px(x, Layout.PetLampY);
+                bool shade = p.r < 90 && Math.Abs(p.r - p.b) < 20;
+                if (!shade) continue;
+                if (first >= 0 && x - last > 60) { if (last - first >= 35 && last - first <= 65) centres.Add((first + last + 1) / 2); first = -1; }
+                if (first < 0) first = x;
+                last = x;
+            }
+            if (first >= 0 && last - first >= 35 && last - first <= 65) centres.Add((first + last + 1) / 2);
+            return centres;
+        }
+
+        /// <summary>
+        /// How many egg slots the Pets tab shows (0.6.19): 2, or 3 once the third slot is unlocked, told by the lamps over them (<see cref="PetLampCentres"/>);
+        /// 0 when the lamps match no known layout. Nothing on the slot row is tapped while the layout is unknown.
+        /// </summary>
+        public static int EggSlotCount(Frame frame)
+        {
+            List<int> lamps = PetLampCentres(frame);
+            foreach (int n in Layout.PetSlotCounts)
+            {
+                if (lamps.Count != n) continue;
+                bool all = true;
+                for (int i = 0; i < n && all; i++) all = Math.Abs(lamps[i] - Layout.PetSlotCentreX(i, n)) <= 10;
+                if (all) return n;
+            }
+            return 0;
+        }
+
+        /// <summary>The egg slots of the Pets tab, left to right (two, or three once the third is unlocked).</summary>
         public static PetsInfo Pets(Frame frame, IOcr ocr)
         {
             var info = new PetsInfo();
             Frame f = Prep(frame, info);
             if (f == null) return info;
-            info.Left = ReadSlot(f, ocr, Layout.PetLabelLeft);
-            info.Right = ReadSlot(f, ocr, Layout.PetLabelRight);
-            int known = (info.Left.State != SlotState.Unknown ? 1 : 0) + (info.Right.State != SlotState.Unknown ? 1 : 0);
-            info.Confidence = known / 2.0;
-            if (info.Left.State == SlotState.Unknown) info.Note("left slot label not read ('" + info.Left.Text + "')");
-            if (info.Right.State == SlotState.Unknown) info.Note("right slot label not read ('" + info.Right.Text + "')");
+            int n = EggSlotCount(f);
+            if (n == 0)
+            {
+                info.Note("the egg slot row matches no known layout (lamps at " + string.Join(", ", PetLampCentres(f)) + ")");
+                info.Confidence = 0;
+                return info;
+            }
+            int known = 0;
+            for (int i = 0; i < n; i++)
+            {
+                EggSlot s = ReadSlot(f, ocr, Layout.PetSlotLabel(i, n));
+                info.Slots.Add(s);
+                if (s.State != SlotState.Unknown) known++;
+                else info.Note(PetsInfo.SlotName(i, n) + " slot label not read ('" + s.Text + "')");
+            }
+            info.Confidence = known / (double)n;
             return info;
         }
 

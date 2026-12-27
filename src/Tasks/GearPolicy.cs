@@ -112,7 +112,7 @@ namespace AnvilAide.Tasks
                 // (the pessimistic end of the band no longer stops it) and whatever the minimum gain is. Only a reading doubt or a lost skill line stops it.
                 if (!kindKnown)
                     return Result(GearAction.Leave, "it looks better but is not equipped because the weapon type (ranged or melee) was not read on both items (" + numbers + ").", gain, skillHeavy);
-                string lostSkill = LostSkillStat(equipped, candidate);
+                string lostSkill = LostSkillStat(equipped, candidate, opt);
                 if (lostSkill != null)
                     return Result(GearAction.Leave, "it looks better but is not equipped because " + lostSkill + " (" + numbers + ").", gain, skillHeavy);
                 return Result(GearAction.Equip, numbers + " (better: neither gets worse and one improves)." + skillNote, gain, skillHeavy);
@@ -147,7 +147,7 @@ namespace AnvilAide.Tasks
                         + Signed(dpsLow) + " to " + Signed(dpsHigh) + ", survivability " + Signed(survLow) + " to " + Signed(survHigh) + "; middle estimate " + numbers + ").", gain, skillHeavy);
 
                 // The combat model counts no skill stats: an Equip that gives up a skill line the worn item has is not judged on the numbers alone.
-                string lost = LostSkillStat(equipped, candidate);
+                string lost = LostSkillStat(equipped, candidate, opt);
                 if (lost != null)
                     return Result(GearAction.Leave, lost + " (" + numbers + ").", gain, skillHeavy);
                 string target = focus == EquipFocusIds.Dps ? "damage per second up at least " + Pct(minDps)
@@ -210,7 +210,7 @@ namespace AnvilAide.Tasks
                 bool kindKnown = (candidate.Weapon != WeaponKind.Unknown) == (equipped.Weapon != WeaponKind.Unknown);
                 bool kindChange = candidate.Weapon != WeaponKind.Unknown && equipped.Weapon != WeaponKind.Unknown && candidate.Weapon != equipped.Weapon;
                 if (!kindKnown || kindChange) return basic;
-                if (LostSkillStat(equipped, candidate) != null) return basic;
+                if (LostSkillStat(equipped, candidate, opt) != null) return basic;
                 double maxDps = Limit(opt.DpsLossLimit(), 10), maxSurv = Limit(opt.SurvivabilityLossLimit(), 10);
                 double dpsLow = Math.Min(Finite(d.DpsChangeLow) ? d.DpsChangeLow : dps, dps), survLow = Math.Min(Finite(d.SurvivabilityChangeLow) ? d.SurvivabilityChangeLow : surv, surv);
                 if (dps < -maxDps || surv < -maxSurv || dpsLow < -maxDps || survLow < -maxSurv) return basic;
@@ -271,6 +271,8 @@ namespace AnvilAide.Tasks
         /// A substat value outside what the game can roll (above the stat's maximum x 1.05, or negative for any stat but Skill Cooldown) is a misread
         /// number (a dropped decimal point, a lost sign): the item is not decided on. Null when every line is a possible roll.
         /// </summary>
+        internal static bool ImpossibleRoll(ItemCard c) { return ImpossibleRoll(c, "") != null; }
+
         static string ImpossibleRoll(ItemCard c, string which)
         {
             if (c == null || c.Stats == null) return null;
@@ -290,8 +292,10 @@ namespace AnvilAide.Tasks
         /// The skill stat (Skill Damage, Skill Cooldown) the worn item has and the candidate lacks or has less of, as a sentence, or null. The combat
         /// model does not count skill stats, so an Equip must not silently give one up.
         /// </summary>
-        static string LostSkillStat(ItemCard equipped, ItemCard candidate)
+        static string LostSkillStat(ItemCard equipped, ItemCard candidate, ForgeOptions opt)
         {
+            // "ignore" (the default since 0.6.20): skill stats are not simulated, so the item is judged on damage and survivability alone
+            if (opt == null || !string.Equals(opt.SkillStatLoss, "leave", StringComparison.OrdinalIgnoreCase)) return null;
             if (equipped == null || equipped.Stats == null) return null;
             foreach (var kv in equipped.Stats)
             {

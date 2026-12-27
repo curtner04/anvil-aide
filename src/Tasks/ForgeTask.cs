@@ -381,6 +381,7 @@ namespace AnvilAide.Tasks
             };
             AutoForgeResult r = AutoRun.Execute(ctx, spec, this, st);
 
+            if (r.WaitForCard) return NeedsStats(ctx, st, r.WhyNot);
             if (r.Unavailable)
             {
                 if (anvilGuard) { ctx.Info("Auto forge gear: " + r.WhyNot + "; forging with the anvil instead."); return null; }
@@ -447,14 +448,17 @@ namespace AnvilAide.Tasks
             }
 
             // ---- the same popup that was already left (and the own card has not changed since): nothing to decide, nothing to record
-            string signature = readable ? BattleGear.Signature(info, ctx.Knowledge.OwnCard) : null;
+            // The same waiting Delta Armor read as level 112, 12 and 312. Level is not used in a decision.
+            // Ignore it only when retaining a refusal. Swap checks and OCR agreement keep exact levels.
+            string signature = readable ? BattleGear.Signature(info, ctx.Knowledge.OwnCard, waitingOnly: true) : null;
             string earlier;
-            if (signature != null && BattleGear.IsWaiting(ctx, signature, out earlier))
+            bool statsOnly;
+            if (signature != null && BattleGear.IsWaiting(ctx, signature, out earlier, out statsOnly))
             {
                 st.Waiting = true;
                 st.LeftText = itemName + " (" + Trim(earlier) + ")";
                 st.LeftForUser = itemName + ": " + Trim(earlier);
-                st.LeftForStats = OwnCardNeeded(ctx) != null || (earlier ?? "").Contains(PowerChangedText);
+                st.LeftForStats = statsOnly && swapWhy == null && info.Confidence >= 1 && ctx.Input.IsGuardEnabled(DecisionGuard);
                 return StepEnd.Left;
             }
 
@@ -463,11 +467,16 @@ namespace AnvilAide.Tasks
             bool lasting = true;   // false for a pause the user caused (guard off, Stop): the popup is decided again once it is over
             GearCompare gear = null;
             GearDecision decision = null;
+            st.LeftForStats = false;
             if (swapWhy != null) whyNot = swapWhy;
-            else if (!readable || info.Confidence < 1) whyNot = "the popup was not read completely";
+            else if (!readable || !(info.Confidence >= 1)) whyNot = "the popup was not read completely";
             else if (!ctx.Input.IsGuardEnabled(DecisionGuard)) { whyNot = "the '" + DecisionGuard + "' safety guard is off"; lasting = false; }
             // after an Equip of this run the own card is that Equip's estimate and the name plate shows the new power: both are expected for the queued popups
-            else whyNot = OwnCardNeeded(ctx, st.EquippedAny) ?? (st.EquippedAny ? null : PowerChanged(ctx, popup));
+            else
+            {
+                whyNot = OwnCardNeeded(ctx, st.EquippedAny) ?? (st.EquippedAny ? null : PowerChanged(ctx, popup));
+                st.LeftForStats = whyNot != null;
+            }
 
             if (whyNot == null)
             {
@@ -491,14 +500,13 @@ namespace AnvilAide.Tasks
                 if (gear == null) gear = BattleGear.Unjudged(ctx, info);
                 gear.Decision = "left for the owner";
                 BattleGear.Record(ctx, gear, "left for the owner: " + whyNot);
-                if (lasting && signature != null) BattleGear.Wait(ctx, signature, whyNot);
+                // Only a card check that blocked comparison can trigger recovery. A genuine policy refusal
+                // during a queue after Equip must stay a refusal, even though the card is now an estimate.
+                if (lasting && signature != null) BattleGear.Wait(ctx, signature, whyNot, st.LeftForStats);
                 else BattleGear.ClearWaiting(ctx);
                 st.Handled++;
                 st.LeftText = itemName + " (" + Trim(whyNot) + ")";
                 st.LeftForUser = itemName + ": " + Trim(whyNot);
-                // a fresh My stats read may decide it (the estimate an Equip left, a stale card, a changed power); not a guard the user switched off, a
-                // popup that was not read, or a swap Anvil Aide did not make
-                st.LeftForStats = lasting && swapWhy == null && readable && info.Confidence >= 1 && (OwnCardNeeded(ctx) != null || whyNot == PowerChangedText);
                 ctx.Info(BattleGear.Describe(gear) + " Left for you: " + Trim(whyNot) + ".");
                 return StepEnd.Left;
             }
@@ -688,14 +696,53 @@ namespace AnvilAide.Tasks
             return Stopped(st, TaskStatus.Blocked, "After the tap the game showed " + last.Id + " instead of " + expected + "; stopped.", BattleSupport.SaveFrame(ctx, lastFrame, "forge-after-decision-" + last.Id));
         }
 
-        /// <summary>Reads the popup, giving the pop-in animation a moment to settle (up to three looks).</summary>
+        // A complete read can still contain e.g. Critical Damage -4%. Accept a correction only on two
+        // fresh, matching reads of the same pair, with the same stat rows. Never infer a missing number.
+        ForgedItemInfo ConfirmRollCorrection(TaskContext ctx, ref Frame popup, ForgedItemInfo original)
+        {
+            string first = null;
+            for (int i = 0; i < 2 && ctx.Continue; i++)
+            {
+                ctx.Sleep(PopupPollMs);
+                Frame frame;
+                if (!BattleSupport.Trusted(BattleSupport.Look(ctx, out frame), ScreenId.ForgedItem)) break;
+                var next = ItemReader(frame, ctx.Ocr);
+                if (!BattleGear.Readable(next) || !(next.Confidence >= 1) || BattleGear.LooksSwapped(next)
+                    || !SameRollCard(original.New, next.New) || !SameRollCard(original.Equipped, next.Equipped)) break;
+                string key = BattleGear.Signature(next, null);
+                if (i == 1 && key == first)
+                {
+                    popup = frame;
+                    ctx.Info("Two fresh readings agreed after an impossible gear stat. Checking the corrected card.");
+                    return next;
+                }
+                first = key;
+            }
+            return original;
+        }
+
+        static bool SameRollCard(ItemCard before, ItemCard after)
+        {
+            return before.Name == after.Name && before.Age == after.Age && before.Level == after.Level
+                && before.Weapon == after.Weapon && before.GameArrow == after.GameArrow && before.IsNew == after.IsNew
+                && before.PrimaryStat == after.PrimaryStat && before.PrimaryValue == after.PrimaryValue
+                && before.Stats != null && after.Stats != null && before.Stats.Count == after.Stats.Count
+                && before.Stats.Keys.All(after.Stats.ContainsKey) && !GearPolicy.ImpossibleRoll(after);
+        }
+
+        /// <summary>Reads the popup, giving the pop-in animation a moment to settle.</summary>
         ForgedItemInfo ReadPopup(TaskContext ctx, ref Frame popup)
         {
             ForgedItemInfo info = null;
             for (int i = 0; i < 3; i++)
             {
                 info = ItemReader(popup, ctx.Ocr);
-                if (BattleGear.Readable(info) && info.Confidence >= 1) break;
+                if (BattleGear.Readable(info) && info.Confidence >= 1)
+                {
+                    if (!BattleGear.LooksSwapped(info) && (GearPolicy.ImpossibleRoll(info.Equipped) || GearPolicy.ImpossibleRoll(info.New)))
+                        return ConfirmRollCorrection(ctx, ref popup, info);
+                    break;
+                }
                 if (i == 2) break;
                 ctx.Sleep(PopupPollMs);
                 Frame again;
@@ -765,7 +812,7 @@ namespace AnvilAide.Tasks
         }
 
         /// <summary>Why the own card cannot be decided on, or null. It must be complete, recent and a real read (not the estimate an Equip leaves).</summary>
-        static string OwnCardNeeded(TaskContext ctx, bool acceptEstimate = false)
+        internal static string OwnCardNeeded(TaskContext ctx, bool acceptEstimate = false)
         {
             StatCard own = ctx.Knowledge.OwnCard;
             // Gear decisions are made on a card at most one refresh interval (and an hour of slack) old, not twice as old as PvP tolerates.
@@ -818,7 +865,9 @@ namespace AnvilAide.Tasks
         {
             bool myStatsOn = ctx.Settings.OwnCard != null && ctx.Settings.OwnCard.Enabled;
             string text = "Auto forge gear needs my stats: " + problem + "." + (myStatsOn ? " It waits for the next My stats read." : " Turn on 'Read my stats' so it can read them.");
-            return TaskOutcome.Nothing(Summary(st, text), ctx.Clock.UtcNow + (myStatsOn ? NeedsStatsRecheck : NeedsStatsOffRecheck));
+            var wait = TaskOutcome.Nothing(Summary(st, text), ctx.Clock.UtcNow + (myStatsOn ? NeedsStatsRecheck : NeedsStatsOffRecheck));
+            wait.WaitForCard = myStatsOn;
+            return wait;
         }
 
         // ================================================================ results

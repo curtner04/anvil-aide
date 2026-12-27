@@ -71,6 +71,8 @@ namespace AnvilAide.Tasks
         static TaskOutcome Publish(TaskContext ctx, DateTime now, StatCard card, ProfileRead read, string fairyNote, TaskOutcome navProblem)
         {
             ctx.Knowledge.OwnCard = card;
+            // an Equip waiting to be measured: the change in totals tells your base damage or health (forged items are judged on it)
+            string measured = GearBase.Learn(ctx, card);
             try
             {
                 if (ctx.History != null) ctx.History.Append("own-card", card);
@@ -83,6 +85,7 @@ namespace AnvilAide.Tasks
                 + (card.Complete ? "" : " (incomplete: " + (read.UnconfirmedPartialLines.Count > 0 ? string.Join(", ", read.UnconfirmedPartialLines) + " not confirmed" : "end of the list not confirmed") + ")")
                 + ".";
             if (!string.IsNullOrEmpty(fairyNote)) summary += " Fairy: " + fairyNote + ".";
+            if (measured != null) summary += " " + measured;
             if (navProblem != null)
             {
                 // The card was read; only the way back failed. Report it, but keep the result.

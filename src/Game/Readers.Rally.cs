@@ -264,6 +264,26 @@ namespace AnvilAide.Game
             return !string.IsNullOrEmpty(word) && word.Length <= 12 && Fuzzy.Whole(word, "collectall") <= 1;
         }
 
+        /// <summary>"Collect Rewards" on a finished mission's card (one slip allowed over the whole "collectrewards").</summary>
+        public static bool ReadsCollectRewards(string word)
+        {
+            return !string.IsNullOrEmpty(word) && word.Length <= 16 && Fuzzy.Whole(word, "collectrewards") <= 1;
+        }
+
+        /// <summary>
+        /// Null when (<paramref name="x"/>, <paramref name="y"/>) is on the blue Collect Rewards button of a finished mission (the clan page's Missions tab,
+        /// 0.6.27), otherwise why not. The button moves with the card that is open, so its face is found on this very frame. Rally is blue too: the word decides.
+        /// </summary>
+        public static string MissionCollectProblem(FrameFacts f, int x, int y)
+        {
+            if (f == null || f.Frame == null) return "no frame";
+            if (f.Ocr == null) return "no text recognition available to read the button";
+            RallyButton b = RallyButtonFaces(f.Frame).FirstOrDefault(q => !q.Red && q.Rect.Contains(x, y));
+            if (b == null) return "no blue button there";
+            string word = RallyButtonWord(f.Frame, f.Ocr, b.Rect);
+            return ReadsCollectRewards(word) ? null : "the button does not read Collect Rewards (read '" + word + "')";
+        }
+
         /// <summary>
         /// The "Rallying... 2m 46s" line of the card whose button is <paramref name="face"/>: it is on the card's green band, right aligned, about 156..120 px
         /// above the button's top (live: button top 412, the line's ink y 256..292).

@@ -51,6 +51,9 @@ namespace AnvilAide.Engine
         bool homeCollectedReward;
         // "My stats" refresh when the home screen's power differs from the card (the owner equipped new gear), and after every Start (from the caller's thread).
         volatile bool ownCardRefreshWanted;
+        // The forge upgrade's last run stopped for a forged item left on screen; once it is dealt with (or My stats has read the card it waited for), the
+        // forge upgrade is brought forward. Engine thread only.
+        bool forgeUpgradeWaitsOnItem;
         DateTime lastPowerCheck = DateTime.MinValue;
         // The power value that last asked for a refresh, and when: the same value never asks again within PowerRefreshCooldown, so an
         // OCR misread (or a card whose power the game shows differently) cannot make My stats run over and over.
@@ -67,7 +70,9 @@ namespace AnvilAide.Engine
         // A forged-item popup was left for the user during this round (a task's LeftForUser, or the game stuck on the popup). Engine thread only.
         bool roundPopupLeft;
         // The popup was left only because the own card was not a fresh read (TaskOutcome.LeftForStats): the round ends with a game restart (0.6.18). Engine thread only.
-        bool roundStatsRestart;
+        string roundStatsRestart;
+        bool forgeWaitsOnCard;
+        int manualGearRefresh;
         DateTime lastStatsRestartUtc = DateTime.MinValue;
         bool roundPowerChanged;                                  // the Home frame at the start of this round showed a power the card does not have
         int roundStopSerial;                                     // stopSerial when the round began: a later Stop makes ctx.Continue false
@@ -224,6 +229,7 @@ namespace AnvilAide.Engine
             DrainWork();
             if (disposed) return TimeSpan.FromSeconds(1);
             ApplySettingsChange();
+            if (Interlocked.Exchange(ref manualGearRefresh, 0) != 0) RequestForgeCard();
             SyncInput();
             ExpirePause(now);
             string setup = null;
@@ -579,7 +585,7 @@ namespace AnvilAide.Engine
             {
                 roundIsReopen = reopenRound && !forceRound; reopenAborted = false;   // a person's Start is never limited by the watch's checks
                 roundCts = cts; forceRound = false; reopenRound = false; currentTask = null; homeCollectedReward = false;
-                roundStopSerial = stopSerial; roundPopupLeft = false; roundPowerChanged = false; roundStatsRestart = false;
+                roundStopSerial = stopSerial; roundPopupLeft = false; roundPowerChanged = false; roundStatsRestart = null;
                 // A pause or a hold that arrived between planning and starting must still stop this round (Pause only cancels a round that is registered).
                 if (disposed || hold != null || (pausedUntil.HasValue && pausedUntil.Value > clock.UtcNow)) cts.Cancel();
             }
@@ -738,10 +744,15 @@ namespace AnvilAide.Engine
                     completed = !token.IsCancellationRequested;
                     closeAllowed = completed && !roundPopupLeft;   // never close BlueStacks under a forged-item popup that waits for the user
                 } while (false);
-                if (roundStatsRestart && !token.IsCancellationRequested)
+                if (roundStatsRestart != null)
                 {
-                    string restarted = RestartGameForStats();
-                    if (restarted != null) endActivity = restarted;
+                    string restarted = null;
+                    try { if (!token.IsCancellationRequested) restarted = RestartGameForStats(); }
+                    finally
+                    {
+                        if (restarted == null) ShowForgedItemAttention(roundStatsRestart);
+                        else { ClearLeftForUser(); endActivity = restarted; }
+                    }
                 }
             }
             catch (OperationCanceledException) { }
@@ -1132,8 +1143,14 @@ namespace AnvilAide.Engine
                 if (task.Id == TaskIds.OwnCard && outcome.Status == TaskStatus.Done)
                 {
                     ownCardRefreshWanted = false;
+                    if (forgeWaitsOnCard) { forgeWaitsOnCard = false; scheduler.Expedite(TaskIds.Forge, clock.UtcNow); }
                     knowledge.OwnCardStaleSinceUtc = null;   // the card was read again: decisions on it are allowed
+                    // the forge upgrade stopped for a forged item that waited only for this read: it goes on now, not at its booked look
+                    if (forgeUpgradeWaitsOnItem) { forgeUpgradeWaitsOnItem = false; scheduler.Expedite(TaskIds.ForgeUpgrade, clock.UtcNow); }
                 }
+                if (task.Id == TaskIds.ForgeUpgrade) forgeUpgradeWaitsOnItem = outcome.WaitForCard || !string.IsNullOrWhiteSpace(outcome.LeftForUser);
+                if (task.Id == TaskIds.Forge) forgeWaitsOnCard = outcome.WaitForCard;
+                if (outcome.WaitForCard) RequestForgeCard();
             }
             catch (OperationCanceledException) { outcome = TaskOutcome.Fail("Cancelled"); }
             catch (DeviceException ex)
@@ -1214,7 +1231,7 @@ namespace AnvilAide.Engine
             {
                 // The game cannot reach Home until the user taps Sell or Equip: look again in a couple of minutes (a soft hold).
                 lock (gate) roundRetryAt = clock.UtcNow.AddMinutes(ForgedPopupRetryMinutes);
-                SetActivity("A forged item waits for your decision");
+                SetActivity(outcome.LeftForStats ? "Checking whether My stats can refresh for the waiting item" : "A forged item waits for your decision");
             }
             switch (outcome.Blocker)
             {
@@ -1236,7 +1253,7 @@ namespace AnvilAide.Engine
                     // A forged item popup came up under this task: nothing more can be navigated. The next round's GoHome hands it to the Forge task.
                     roundPopupLeft = true;
                     lock (gate) roundRetryAt = clock.UtcNow.AddMinutes(ForgedPopupRetryMinutes);
-                    SetActivity("A forged item waits for your decision");
+                    SetActivity(outcome.LeftForStats ? "Checking whether My stats can refresh for the waiting item" : "A forged item waits for your decision");
                     return true;
             }
             return outcome.StopRound || left;
@@ -1251,7 +1268,23 @@ namespace AnvilAide.Engine
             string what = outcome == null ? null : outcome.LeftForUser;
             if (string.IsNullOrWhiteSpace(what)) return false;
             roundPopupLeft = true;
-            if (outcome.LeftForStats) roundStatsRestart = true;
+            if (outcome.LeftForStats) roundStatsRestart = what;
+            else ShowForgedItemAttention(what);
+            return true;
+        }
+
+        // One request per outstanding refresh. A failed read keeps its own retry back-off.
+        void RequestForgeCard()
+        {
+            ITask own = scheduler.Find(TaskIds.OwnCard);
+            if (ownCardRefreshWanted || own == null || !own.IsEnabled(settings.Automation)) return;
+            ownCardRefreshWanted = true;
+            scheduler.Expedite(TaskIds.OwnCard, clock.UtcNow);
+            Log.Info("Gear decisions need a fresh card. My stats is due now.");
+        }
+
+        void ShowForgedItemAttention(string what)
+        {
             bool isNew;
             lock (gate)
             {
@@ -1269,7 +1302,6 @@ namespace AnvilAide.Engine
                 notifier.Notify(NotifyKinds.Attention, "A forged item waits for you: " + name, what, 4, "warning");
             }
             PublishSnapshot();
-            return true;
         }
 
         /// <summary>The game is past the popup (Home was reached again): the banner goes, and the next item is pushed afresh.</summary>
@@ -1283,6 +1315,9 @@ namespace AnvilAide.Engine
                 extraAttention.Remove(ForgedPopupKey);
             }
             if (had) { Log.Info("The forged item was dealt with."); PublishSnapshot(); }
+            // the forge upgrade stopped for that item: it goes on now (live 2026-12-11, it waited 10 to 20 minutes for its booked look). Not while My stats
+            // still has to read the card: the item would only be left again, so My stats' own end brings it forward then.
+            if (forgeUpgradeWaitsOnItem && !ownCardRefreshWanted) { forgeUpgradeWaitsOnItem = false; scheduler.Expedite(TaskIds.ForgeUpgrade, clock.UtcNow); }
         }
 
         /// <summary>At most one game restart for My stats in this many hours: a restart that did not help (the popup came back, My stats failed) is not repeated in a loop.</summary>
