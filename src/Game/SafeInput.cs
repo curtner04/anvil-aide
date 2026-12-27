@@ -315,8 +315,9 @@ namespace AnvilAide.Game
                 if (Catalog.NoTapScreen(c.Id) || c.Confidence < ScreenClassifier.Trusted)
                     return Refuse(frame, c, Refusal.NoTapScreen, "the screen is " + c.Id + " (" + c.Why + "): nothing may be tapped", action, null, true);
                 string zone = ZoneHit(c.Id, new Rect(x - 20, y - 20, 40, 40), x, y, facts);
-                // 0.6.27 (the owner, 2026-12-25): the one spot of the Missions tab a person may press is a finished mission's blue Collect Rewards, verified on this frame
-                if (zone != null && !(c.Id == ScreenId.ClanOtherTab && Readers.MissionCollectProblem(facts, x, y) == null))
+                // The only spots of the Missions tab a person may press, verified on this frame: a finished mission's blue Collect Rewards (0.6.27, the owner, 2026-12-25)
+                // and a mission's blue Rally (0.6.29, the owner, 2026-12-27)
+                if (zone != null && !(c.Id == ScreenId.ClanOtherTab && Readers.MissionTapProblem(facts, x, y) == null))
                     return Refuse(frame, c, Refusal.ForbiddenZone, "the point is in the forbidden zone " + zone, action, null, true);
                 if (Px.Count(frame, new Rect(x - 24, y - 24, 48, 48).Inflate(GemMargin), Px.PinkGem) > GemPixelLimit)
                     return Refuse(frame, c, Refusal.GemRisk, "a pink gem mark is under the finger", action, null, true);

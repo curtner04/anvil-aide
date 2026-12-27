@@ -270,18 +270,25 @@ namespace AnvilAide.Game
             return !string.IsNullOrEmpty(word) && word.Length <= 16 && Fuzzy.Whole(word, "collectrewards") <= 1;
         }
 
+        /// <summary>"Rally" on a mission's card (one slip allowed): it starts a rally for that mission.</summary>
+        public static bool ReadsRally(string word)
+        {
+            return !string.IsNullOrEmpty(word) && word.Length <= 6 && Fuzzy.Whole(word, "rally") <= 1;
+        }
+
         /// <summary>
-        /// Null when (<paramref name="x"/>, <paramref name="y"/>) is on the blue Collect Rewards button of a finished mission (the clan page's Missions tab,
-        /// 0.6.27), otherwise why not. The button moves with the card that is open, so its face is found on this very frame. Rally is blue too: the word decides.
+        /// Null when (<paramref name="x"/>, <paramref name="y"/>) is on a blue button of the clan page's Missions tab that a person may press: Collect Rewards of a
+        /// finished mission (0.6.27) or Rally, which starts a mission (0.6.29). Otherwise why not. The buttons move with the cards, so the face is found on this very
+        /// frame and its word decides. Only <see cref="SafeInput.TapManual"/> asks this: no task presses either button.
         /// </summary>
-        public static string MissionCollectProblem(FrameFacts f, int x, int y)
+        public static string MissionTapProblem(FrameFacts f, int x, int y)
         {
             if (f == null || f.Frame == null) return "no frame";
             if (f.Ocr == null) return "no text recognition available to read the button";
             RallyButton b = RallyButtonFaces(f.Frame).FirstOrDefault(q => !q.Red && q.Rect.Contains(x, y));
             if (b == null) return "no blue button there";
             string word = RallyButtonWord(f.Frame, f.Ocr, b.Rect);
-            return ReadsCollectRewards(word) ? null : "the button does not read Collect Rewards (read '" + word + "')";
+            return ReadsCollectRewards(word) || ReadsRally(word) ? null : "the button does not read Rally or Collect Rewards (read '" + word + "')";
         }
 
         /// <summary>

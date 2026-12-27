@@ -470,7 +470,7 @@ the banner in the bottom bar (757,1810) and closes the page (`w5-clan-closed-hom
 - Tab bar (grey band, y about 1632..1712, pill x 52..1020): **Members** (178,1668), **Missions** (420,1668), a locked tab
   (660,1668), **War** (900,1668). The selected tab is blue (0,93,255), the others near-black.
 - Missions tab: "Energy is replenished every day at 19:00" (3/3), mission cards with suggested power, rewards and blue
-  **Rally** buttons (**never tap**), the gem balance top right (**FORBIDDEN**), sub-tabs Missions / Rallies.
+  **Rally** buttons (only a person's tap from the phone, 0.6.29; no task presses them), the gem balance top right (**FORBIDDEN**), sub-tabs Missions / Rallies.
   Live 2026-12-25 (`research\live-w52\missions`): a finished mission's card opens with "Success!" and a blue **Collect Rewards** (face about
   758..932 x 674..755; it moves with the card), and Rally is grey meanwhile. Only a person's tap from the phone may press it (0.6.27).
 

@@ -1494,7 +1494,16 @@ chose "Ignore skill stats".
 The owner, 2026-12-25, about the blue Collect Rewards on the clan's Missions tab: "Can I be able to click here to claim my daily rally rewards".
 
 - `ClanOtherTab` still forbids everything above the tab bar. `SafeInput.TapManual` alone passes that zone, and only when
-  `Readers.MissionCollectProblem` finds nothing wrong: on the fresh frame the point is on a blue face in the rally button column whose words read
-  "Collect Rewards" (one slip). A blue Rally is refused by its word; without OCR everything is refused. The pink gem check still runs.
+  `Readers.MissionTapProblem` finds nothing wrong: on the fresh frame the point is on a blue face in the rally button column whose words read
+  "Collect Rewards" (one slip). A blue Rally was refused by its word until section 41; without OCR everything is refused. The pink gem check still runs.
 - No catalog target exists for it, so no task can press it.
 - **Tests**: `tests\Tests.MissionCollect.cs` (`MissionCollect`), on the live capture of 2026-12-25.
+
+## 41. Rally on the Missions tab, from the phone (0.6.29)
+
+The owner, 2026-12-27, about a refused tap on Rally: "I need to be able to start missions from here, too."
+
+- `Readers.MissionTapProblem` (it replaces `MissionCollectProblem` of section 40) also accepts a blue face that reads "Rally" (one slip). The
+  face, word and pink gem checks are the same, so a grey Rally, a cut-off button at the list's end and everything beside the button stay refused.
+- A person's tap only: there is no catalog target, so no task can start a mission.
+- **Tests**: `tests\Tests.MissionCollect.cs` (`MissionRally`), on the live capture of 2026-12-27.

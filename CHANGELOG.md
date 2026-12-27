@@ -1,5 +1,11 @@
 # Anvil Aide changelog
 
+## 0.6.29 - 2026-12-27
+
+- **New: start clan missions from your phone.** On the phone's Screen page you can now press a mission's blue **Rally** on the clan's Missions
+  tab. Anvil Aide finds the button and reads its word before each tap. The info buttons, the gem balance and the rest of that tab stay blocked,
+  and Anvil Aide never presses Rally by itself.
+
 ## 0.6.28 - 2026-12-27
 
 - **Changed: the PvP scan stops at a sure 5-star win.** When the opponent worth 5 stars gives you a 90% or better chance to win, Anvil Aide

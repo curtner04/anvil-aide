@@ -24,6 +24,42 @@ public static partial class Tests
         });
     }
 
+    // 0.6.29 (the owner, 2026-12-27: "I need to be able to start missions from here, too"): a person's tap may also press a mission's blue Rally.
+    [TestGroup("MissionRally")]
+    static void MissionRallyTests()
+    {
+        Check(Readers.ReadsRally("rally") && Readers.ReadsRally("raly") && !Readers.ReadsRally("rallies") && !Readers.ReadsRally("daily") && !Readers.ReadsRally("join")
+            && !Readers.ReadsRally("buy") && !Readers.ReadsRally("skip") && !Readers.ReadsRally("collectrewards") && !Readers.ReadsRally(""), "Only Rally reads as Rally");
+        IOcr ocr = GameOcr();
+        if (ocr == null) { Check(true, "No OCR engine: the mission Rally checks are skipped"); return; }
+
+        Frame live = GameFrame("W52M:w52-missions-rally.png");   // the frame Anvil Aide refused on 2026-12-27: levels 28, 29, 30 and a cut-off 32
+        Classification c = new ScreenClassifier(ocr).Classify(live);
+        Check(c.Id == ScreenId.ClanOtherTab && c.Confidence >= ScreenClassifier.Trusted, "The Missions list is a ClanOtherTab (" + c + ")");
+        var faces = Readers.RallyButtonFaces(live).Where(b => !b.Red).ToList();
+        Check(faces.Count == 3, "The three whole Rally buttons are found (" + string.Join(", ", faces) + ")");
+        var device = new FakeDevice(live);
+        var input = new SafeInput(device, ocr) { DryRun = true };
+        foreach (RallyButton b in faces)
+            foreach (var p in new[] { new Point(b.Rect.CenterX, b.Rect.CenterY), new Point(b.Rect.X + 12, b.Rect.Y + 12), new Point(b.Rect.Right - 12, b.Rect.Bottom - 12) })
+            {
+                InputResult t = input.TapManual(p.X, p.Y);
+                Check(t.Ok, "Rally is pressed at " + p.X + "," + p.Y + " (" + t.Reason + ")");
+            }
+        foreach (RallyButton b in faces)
+            foreach (var p in new[] { new Point(b.Rect.CenterX, b.Rect.Y - 40), new Point(b.Rect.CenterX, b.Rect.Bottom + 40), new Point(b.Rect.X - 60, b.Rect.CenterY), new Point(906, b.Rect.Y - 117) })
+                Check(!input.TapManual(p.X, p.Y).Ok, "Beside Rally (the card, its info button) stays refused at " + p.X + "," + p.Y);
+        foreach (var p in new[] { new Point(880, 72), new Point(960, 72), new Point(130, 72), new Point(416, 1488), new Point(662, 1488), new Point(70, 1524) })
+            Check(!input.TapManual(p.X, p.Y).Ok, "The balances, the switch and the back arrow stay refused at " + p.X + "," + p.Y);
+
+        Color blue = Color.FromArgb(0, 93, 255);
+        InputResult drawn = new SafeInput(new FakeDevice(McButton("Rally", 674, blue)), ocr) { DryRun = true }.TapManual(845, 715);
+        Check(drawn.Ok, "A blue Rally on another card is pressed (" + drawn.Reason + ")");
+        Check(!new SafeInput(new FakeDevice(McButton("Rally", 674, Color.FromArgb(160, 160, 160))), ocr) { DryRun = true }.TapManual(845, 715).Ok, "A grey Rally is refused");
+        Check(!new SafeInput(new FakeDevice(McButton("Rally", 674, blue, true)), ocr) { DryRun = true }.TapManual(845, 690).Ok, "A Rally with a pink gem mark is refused");
+        Check(!new SafeInput(new FakeDevice(live), null) { DryRun = true }.TapManual(faces[0].Rect.CenterX, faces[0].Rect.CenterY).Ok, "Without text recognition Rally is refused");
+    }
+
     [TestGroup("MissionCollect")]
     static void MissionCollectTests()
     {
@@ -49,7 +85,7 @@ public static partial class Tests
         InputResult m = second.TapManual(845, 1340);
         Check(m.Ok, "The button is found where another card puts it (" + m.Reason + ")");
         Check(!second.TapManual(845, 715).Ok, "...and its old place is refused");
-        foreach (string word in new[] { "Rally", "Buy", "Collect", "Skip" })
+        foreach (string word in new[] { "Buy", "Leave", "Cancel", "Collect", "Skip" })
             Check(!new SafeInput(new FakeDevice(McButton(word, 674, blue)), ocr) { DryRun = true }.TapManual(845, 715).Ok, "A blue " + word + " there is refused");
         Check(!new SafeInput(new FakeDevice(McButton("Collect\nRewards", 674, Color.FromArgb(160, 160, 160))), ocr) { DryRun = true }.TapManual(845, 715).Ok, "A grey one is refused");
         Check(!new SafeInput(new FakeDevice(McButton("Collect\nRewards", 674, blue, true)), ocr) { DryRun = true }.TapManual(845, 690).Ok, "A pink gem mark on it is refused");
