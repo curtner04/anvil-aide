@@ -322,9 +322,9 @@ public static partial class Tests
             // My stats runs before PvP, so the scan in the same round already has the own card
             TaskSlot pvp = rig.Slot("pvp");
             PvpScan scan = host.Knowledge.Pvp;
-            Check(pvp.LastOk == true && scan != null && scan.Candidates.Count == 5 && scan.Own != null, "PvP scans the five opponents against the own card in the first round (" + pvp.LastSummary + ")");
+            Check(pvp.LastOk == true && scan != null && scan.Candidates.Count == 1 && scan.Candidates[0].Stars == 5 && scan.Candidates[0].WinProbability >= 0.9 && scan.Own != null, "PvP scans against the own card in the first round and stops at the sure +5 opponent (" + pvp.LastSummary + ")");
             Check(scan != null && scan.Tickets == 4, "PvP read the ticket count 4/5 (" + (scan == null ? "null" : scan.Tickets.ToString()) + ")");
-            Check(rig.Names.Count(n => n.StartsWith("ChooseOpponent.Avatar")) == 5 && !rig.Names.Any(n => n.StartsWith("ChooseOpponent.Challenge")), "Five avatars opened, no Challenge pressed");
+            Check(rig.Names.Count(n => n.StartsWith("ChooseOpponent.Avatar")) == 1 && !rig.Names.Any(n => n.StartsWith("ChooseOpponent.Challenge")), "One avatar opened (a sure +5 win ends the scan), no Challenge pressed");
             Check(pvp.NextDue.HasValue && pvp.NextDue.Value > rig.Clock.Now.AddHours(1), "PvP is next due hours away, at the reset or the rescan interval (" + pvp.NextDue + ")");
 
             Check(rig.Game.Sim.State == HomeFrame, "The round leaves the game on Home (state " + rig.Game.Sim.State + ")");

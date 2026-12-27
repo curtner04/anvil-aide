@@ -11,7 +11,8 @@ game's screen and takes care of the routine work:
 - collects the free **offline reward**, or, with **Only collect the offline reward when it is full** on the Dashboard's
   AFK rewards card, only once it is full (for the achievements that count full offline rewards);
 - reads **your stats** (home "i" and the fairy);
-- scans the five **PvP** opponents and estimates your **chance to win** against each one. It can also fight the best
+- scans the five **PvP** opponents and estimates your **chance to win** against each one, stopping
+  early at a 5-star opponent you should beat at least 90% of the time. It can also fight the best
   safe opponent with spare tickets; this is off by default.
 - keeps the **forge level** upgrading: claims the new level when the timer ends, fills the tier blocks with crowns
   (keeping the crown reserve you choose) and starts the next upgrade. It never presses Skip (gems). Off by default;

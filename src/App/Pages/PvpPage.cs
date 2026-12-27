@@ -34,7 +34,7 @@ namespace AnvilAide.App
       <TextBlock Text="LAST SCAN" Style="{DynamicResource Cap}"/>
       <TextBlock x:Name="ScanInfo" Style="{DynamicResource MutedText}" Margin="0,0,0,8"/>
      </StackPanel>
-     <Button x:Name="ScanNow" Grid.Column="1" Content="Scan now" Style="{DynamicResource Primary}" VerticalAlignment="Top" MinWidth="96" ToolTip="Open the five offered opponents' profiles (free) and recompute the odds"/>
+     <Button x:Name="ScanNow" Grid.Column="1" Content="Scan now" Style="{DynamicResource Primary}" VerticalAlignment="Top" MinWidth="96" ToolTip="Open the offered opponents' profiles (free) and recompute the odds. Stops early at a +5 opponent you beat at least 90% of the time"/>
     </Grid>
     <StackPanel x:Name="ScanHost"/>
     <TextBlock x:Name="Recommendation" FontWeight="SemiBold" Margin="0,10,0,0" TextWrapping="Wrap"/>

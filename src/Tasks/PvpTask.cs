@@ -13,7 +13,8 @@ namespace AnvilAide.Tasks
     /// PvP odds and the optional auto-fight (DESIGN section 9). League, Challenge (free: it only opens Choose an Opponent), then for each
     /// of the five rows the avatar is tapped (free) to open the opponent's profile, the whole card is read (the stat list is scrolled
     /// through SafeInput) and the profile is closed. Odds come from <see cref="OpponentRanking"/> against <see cref="Knowledge.OwnCard"/>;
-    /// the scan is published to <see cref="Knowledge.Pvp"/> and appended to the "pvp-scans" history.
+    /// the scan is published to <see cref="Knowledge.Pvp"/> and appended to the "pvp-scans" history. A scan ends early at an opponent worth the
+    /// full <see cref="TopStars"/> stars with at least <see cref="SureWin"/> to win: no later row can be worth more, so the rest is not opened.
     /// <para>
     /// Auto-fight (settings Pvp.AutoFight, SafeInput guard "pvp-fight" which the engine enables only from the settings) spends a ticket
     /// on the recommended opponent when tickets exceed KeepTickets and the chance to win is at least MinWinProbability; the own card and the
@@ -26,6 +27,12 @@ namespace AnvilAide.Tasks
 
         /// <summary>A hard cap on the fights of one run (a run never needs more than the five tickets).</summary>
         public const int MaxFightsPerRun = 5;
+
+        /// <summary>The most stars a win can give (the top row of the list).</summary>
+        public const int TopStars = 5;
+
+        /// <summary>The chance to win at which a <see cref="TopStars"/> opponent ends the scan (the owner, 2026-12-27: "90% or higher").</summary>
+        public const double SureWin = 0.9;
 
         static readonly TimeSpan FightTimeout = TimeSpan.FromSeconds(100);
 
@@ -95,7 +102,7 @@ namespace AnvilAide.Tasks
             for (int round = 0; ; round++)
             {
                 if (BattleSupport.IsCancelled(ctx)) { stop = BattleSupport.Cancelled(); break; }
-                stop = ScanOnce(ctx, own, rank, out last);
+                stop = ScanOnce(ctx, own, rank, autoFight ? Math.Max(SureWin, opt.MinWinProbability) : SureWin, out last);
                 if (stop != null) break;
                 BattlePvp.Record(ctx, last.Published);
                 if (round == 0) summary.Add(ScanSummary(last.Published));
@@ -153,7 +160,8 @@ namespace AnvilAide.Tasks
 
         // ================================================================ scan
 
-        TaskOutcome ScanOnce(TaskContext ctx, StatCard own, int rank, out Scan result)
+        /// <summary>Reads the opponents in row order. <paramref name="enough"/> is the chance to win at which a top-star opponent ends the scan.</summary>
+        TaskOutcome ScanOnce(TaskContext ctx, StatCard own, int rank, double enough, out Scan result)
         {
             result = null;
             Frame frame;
@@ -171,6 +179,7 @@ namespace AnvilAide.Tasks
             var cards = new List<StatCard>();
             var stars = new List<int>();
             var notes = new List<string>();
+            string early = null;
             foreach (OpponentRow row in list.Rows.OrderBy(r => r.Index))
             {
                 if (BattleSupport.IsCancelled(ctx)) return BattleSupport.Cancelled();
@@ -181,6 +190,14 @@ namespace AnvilAide.Tasks
                 int rowStars = row.Stars.HasValue && row.Stars.Value > 0 ? row.Stars.Value : Math.Max(1, 5 - i);
                 if (!row.Stars.HasValue) notes.Add("row " + (i + 1) + ": stars not read, assumed +" + rowStars);
                 rows.Add(i); cards.Add(card); stars.Add(rowStars);
+
+                // Only stars that were really read and a whole profile may end the scan; anything less certain keeps comparing.
+                int unread = list.Rows.Count - rows.Count;
+                if (unread == 0 || row.Stars != TopStars || card == null || !card.Complete) continue;
+                PvpCandidate top = BattlePvp.Rank(own, new[] { i }, new[] { card }, new[] { rowStars }, Odds)[0];
+                if (top.Odds == null || !top.Odds.Valid || top.WinProbability < enough) continue;
+                early = "Stopped there: +" + TopStars + " at " + BattleSupport.Pct(top.WinProbability) + " to win is good enough, so the other " + unread + " opponent(s) were not opened.";
+                break;
             }
 
             List<PvpCandidate> candidates = BattlePvp.Rank(own, rows, cards, stars, Odds);
@@ -190,6 +207,7 @@ namespace AnvilAide.Tasks
                 ScannedUtc = now, Own = own, Candidates = candidates, Tickets = list.Tickets.HasValue ? list.Tickets.Value : -1, Rank = rank
             };
             string note = BattlePvp.Recommendation(candidates);
+            if (early != null) note += " " + early;
             if (BattlePvp.OwnCardAging(own, now, ctx.Settings)) note += " (The own stat card is " + Math.Round((now - own.CapturedUtc).TotalHours, 1).ToString(CultureInfo.InvariantCulture) + " h old.)";
             if (notes.Count > 0) note += " " + string.Join("; ", notes) + ".";
             scan.Note = note;
