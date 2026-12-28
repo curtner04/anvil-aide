@@ -30,6 +30,7 @@ public static partial class Tests
             if (file.IndexOf(Path.Combine("live-w49", "clutch") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) >= 0
                 && (name == "39-clan-page.png" || name == "40-clan-war-tab.png")) continue;   // 0.6.8: the war clutch's walk to the War tab (2026-12-02)
             if (name == "w52-missions-collect-rewards.png") continue;   // 0.6.27: the Missions tab with a finished mission (2026-12-25)
+            if (name == "w52-missions-rally.png") continue;   // 0.6.30: the Missions tab with Rally buttons (2026-12-27)
             Frame f;
             try { f = Frame.FromPng(file); } catch (Exception) { continue; }
             scanned++;

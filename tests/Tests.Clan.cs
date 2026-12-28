@@ -224,7 +224,7 @@ public static partial class Tests
             ("announcement pencil", Capture(ClMembers), 980, 452), ("announcement card button", Capture(ClMembers), 1038, 452), ("announcement text", Capture(ClMembers), 150, 282),
             ("the member KRV9", Capture(ClMembers), 540, 552), ("the member's avatar", Capture(ClMembers), 100, 552), ("the own row", Capture(ClMembers), 540, 694), ("a role label", Capture(ClMembers), 960, 551),
             ("the red back button", Capture(ClMembers), 70, 1525), ("empty list space", Capture(ClMembers), 540, 1100),
-            ("Rally 1", Capture(ClMissions), 837, 488), ("Rally 2", Capture(ClMissions), 837, 801), ("Rally 3", Capture(ClMissions), 837, 1114), ("a cut-off Rally", Capture(ClMissions), 837, 1410),
+            ("a cut-off Rally", Capture(ClMissions), 837, 1410),
             ("mission info button", Capture(ClMissions), 907, 330), ("gem balance", Capture(ClMissions), 975, 70), ("gem plus", Capture(ClMissions), 900, 90), ("energy", Capture(ClMissions), 140, 70),
             ("the Missions sub-tab", Capture(ClMissions), 416, 1488), ("the Rallies sub-tab", Capture(ClMissions), 664, 1488), ("the mission card", Capture(ClMissions), 540, 450), ("the back button", Capture(ClMissions), 70, 1525),
             ("Shop (Members)", Capture(ClMembers), 970, 1810), ("Shop (Missions)", Capture(ClMissions), 970, 1810)
@@ -235,16 +235,25 @@ public static partial class Tests
             InputResult m = NewSafeInput(new FakeDevice(p.f), dryRun: true).TapManual(p.x, p.y);
             Check(!m.Ok && m.Refusal == Refusal.ForbiddenZone, "A tap on the " + p.what + " (" + p.x + "," + p.y + ") is refused as a forbidden zone (" + (m.Ok ? "ACCEPTED" : m.Refusal.ToString()) + ")");
         }
-        // the grid sweep: nothing above the tab bar of either clan page can be tapped at all
+        // the grid sweep: above the tab bar of either clan page a person can tap nothing but the three whole blue Rally buttons (0.6.30)
+        List<RallyButton> rally = Readers.RallyButtonFaces(Capture(ClMissions));
+        Check(rally.Count == 3 && rally.All(b => !b.Red) && new[] { 488, 801, 1114 }.All(y => rally.Any(b => b.Rect.Contains(837, y))), "The Missions page has three whole Rally buttons (" + string.Join(", ", rally) + ")");
         foreach (string file in new[] { ClMembers, ClMissions })
         {
             SafeInput person = NewSafeInput(new FakeDevice(Capture(file)), dryRun: true);
             person.SaveDiagnostics = false;
-            int accepted = 0; string first = null;
+            var pressed = new HashSet<int>();
+            int wrong = 0; string first = null;
             for (int y = 2; y < Layout.ClanTabBarTop; y += 9)
                 for (int x = 2; x < 1080; x += 9)
-                    if (person.TapManual(x, y).Ok) { accepted++; if (first == null) first = x + "," + y; }
-            Check(accepted == 0, "A manual tap anywhere above the tab bar of " + file + " is refused (" + accepted + " accepted, first " + first + ")");
+                {
+                    if (!person.TapManual(x, y).Ok) continue;
+                    int at = file == ClMissions ? rally.FindIndex(b => b.Rect.Contains(x, y)) : -1;
+                    if (at >= 0) pressed.Add(at);
+                    else { wrong++; if (first == null) first = x + "," + y; }
+                }
+            Check(wrong == 0, "A manual tap above the tab bar of " + file + " is refused" + (file == ClMissions ? " outside the Rally buttons" : "") + " (" + wrong + " accepted, first " + first + ")");
+            if (file == ClMissions) Check(GameOcr() == null || pressed.Count == 3, "...and each of the three Rally buttons can be pressed by hand (" + pressed.Count + ")");
         }
         // what is tappable: the tab bar and the X
         InputResult tab = NewSafeInput(new FakeDevice(Capture(ClMissions)), dryRun: true).TapManual(178, 1668);
